@@ -1,4 +1,4 @@
-import { Card, Statistic, Row, Col, Segmented, Typography, Collapse, Table, Tag } from 'antd';
+import { Card, Statistic, Row, Col, Segmented, Typography, Collapse, Table, Tag, Button } from 'antd';
 import {
   FireOutlined,
   ThunderboltOutlined,
@@ -6,6 +6,7 @@ import {
   ArrowLeftOutlined,
   RadiusSettingOutlined,
   DashboardOutlined,
+  FilePdfOutlined,
 } from '@ant-design/icons';
 import { useState } from 'react';
 import ResultsTable from '../../components/ResultsTable/ResultsTable';
@@ -151,9 +152,21 @@ export default function DrumDryerResultsView({ data, onBack }) {
 
   return (
     <div className="results-view">
-      <a className="back-link" onClick={onBack} id="btn-back-to-drum-form">
-        <ArrowLeftOutlined /> Назад к форме
-      </a>
+      {/* Header with back link and export button */}
+      <div className="results-header-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
+        <a className="back-link" onClick={onBack} id="btn-back-to-drum-form" style={{ marginBottom: 0 }}>
+          <ArrowLeftOutlined /> Назад к форме
+        </a>
+        <Button
+          type="primary"
+          icon={<FilePdfOutlined />}
+          onClick={() => window.print()}
+          id="btn-export-drum-pdf"
+          className="export-btn"
+        >
+          Экспорт в PDF
+        </Button>
+      </div>
 
       {/* Summary Cards — 2 rows for drum dryer (more metrics) */}
       <Row gutter={[16, 16]} className="summary-cards animate-fade-in-up">

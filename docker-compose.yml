@@ -1,15 +1,140 @@
 version: '3.8'
 
 services:
-  keycloak:
-    image: quay.io/keycloak/keycloak:23.0.0
-    container_name: auth-server
+  postgres:
+    image: postgres:15-alpine
+    container_name: heatbalance-db
     environment:
-      - KEYCLOAK_ADMIN=admin
-      - KEYCLOAK_ADMIN_PASSWORD=admin
-    command: start-dev
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=heat_balance_auth
     ports:
-      - "8080:8080"
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  auth:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Auth/HeatBalance.Auth/Dockerfile
+    container_name: heatbalance-auth
+    environment:
+      - Database__Provider=Postgres
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=postgres;Password=postgres
+    ports:
+      - "5001:8080"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  dataset:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.DatasetService/Dockerfile
+    container_name: heatbalance-dataset
+    environment:
+      - Database__Provider=Postgres
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=postgres;Password=postgres
+      - Auth__Authority=http://auth:8080
+    ports:
+      - "5100:8080"
+    depends_on:
+      - postgres
+      - auth
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Gateway/HeatBalance.Gateway/Dockerfile
+    container_name: heatbalance-gateway
+    environment:
+      - ReverseProxy__Clusters__auth__Destinations__d1__Address=http://auth:8080
+      - ReverseProxy__Clusters__datasets__Destinations__d1__Address=http://dataset:8080
+      - ReverseProxy__Clusters__runs__Destinations__d1__Address=http://run-service:8080
+      - ReverseProxy__Clusters__reports__Destinations__d1__Address=http://report:8080
+      - ReverseProxy__Clusters__conveyor__Destinations__d1__Address=http://conveyor:8080
+      - ReverseProxy__Clusters__chamber__Destinations__d1__Address=http://chamber:8080
+      - ReverseProxy__Clusters__electric__Destinations__d1__Address=http://electric:8080
+      - ReverseProxy__Clusters__drum__Destinations__d1__Address=http://drum:8080
+    ports:
+      - "5000:8080"
+    depends_on:
+      - auth
+      - dataset
+    restart: unless-stopped
+
+  conveyor:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.ConveyorKilnService/Dockerfile
+    container_name: heatbalance-conveyor
+    ports:
+      - "5101:8080"
+    restart: unless-stopped
+
+  chamber:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.ChamberKilnService/Dockerfile
+    container_name: heatbalance-chamber
+    ports:
+      - "5102:8080"
+    restart: unless-stopped
+
+  electric:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.ElectricKilnService/Dockerfile
+    container_name: heatbalance-electric
+    ports:
+      - "5103:8080"
+    restart: unless-stopped
+
+  drum:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.DrumDryerService/Dockerfile
+    container_name: heatbalance-drum
+    ports:
+      - "5104:8080"
+    restart: unless-stopped
+
+  run-service:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.RunService/Dockerfile
+    container_name: heatbalance-run
+    environment:
+      - Auth__Authority=http://auth:8080
+    ports:
+      - "5200:8080"
+    depends_on:
+      - auth
+    restart: unless-stopped
+
+  report:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.ReportService/Dockerfile
+    container_name: heatbalance-report
+    environment:
+      - Auth__Authority=http://auth:8080
+    ports:
+      - "5300:8080"
+    depends_on:
+      - auth
+    restart: unless-stopped
+
+  web-bff:
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: ProductWebApp/Dockerfile
+    container_name: heatbalance-web-bff
+    ports:
+      - "5262:8080"
+    restart: unless-stopped
 
   frontend:
     build:
@@ -19,5 +144,8 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - keycloak
+      - gateway
     restart: unless-stopped
+
+volumes:
+  pgdata:

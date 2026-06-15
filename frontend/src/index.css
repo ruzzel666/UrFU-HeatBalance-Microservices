@@ -175,3 +175,77 @@ body {
 .delay-3 { animation-delay: 0.3s; }
 .delay-4 { animation-delay: 0.4s; }
 .delay-5 { animation-delay: 0.5s; }
+
+/* ===== Print Media Styles ===== */
+@media print {
+  /* Скрываем все элементы интерфейса (боковую панель, шапку, кнопки навигации и экспорта) */
+  .main-sider,
+  .mobile-drawer,
+  .main-header,
+  .main-footer,
+  .results-header-nav,
+  .ant-segmented,
+  #balance-mode-toggle,
+  #drum-balance-mode-toggle,
+  .back-link,
+  .export-btn,
+  #btn-export-pdf,
+  #btn-export-drum-pdf,
+  button,
+  .ant-btn {
+    display: none !important;
+  }
+
+  /* Сбрасываем контейнеры и отступы под полную ширину листа */
+  .ant-layout,
+  .main-layout,
+  .main-content-layout,
+  .main-content,
+  .results-view {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    position: static !important;
+    overflow: visible !important;
+  }
+
+  /* Отключаем трансформации при наведении и тени для карточек при печати */
+  .ant-card {
+    border: 1px solid #ddd !important;
+    box-shadow: none !important;
+    transform: none !important;
+    page-break-inside: avoid;
+    margin-bottom: 20px !important;
+    background: #fff !important;
+  }
+
+  /* Улучшаем читаемость сворачивающихся панелей при печати */
+  .ant-collapse {
+    border: none !important;
+    background: transparent !important;
+  }
+  .ant-collapse-item {
+    border: 1px solid #ddd !important;
+    margin-bottom: 10px !important;
+    page-break-inside: avoid;
+  }
+  .ant-collapse-header {
+    background: #f5f5f5 !important;
+  }
+  .ant-table {
+    background: transparent !important;
+  }
+
+  /* Настройки страницы печати */
+  @page {
+    size: auto;
+    margin: 15mm 15mm 15mm 15mm;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+}

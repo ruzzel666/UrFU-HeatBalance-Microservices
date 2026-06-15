@@ -4,11 +4,30 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Dataset")
-                       ?? "Data Source=App_Data/datasets.db";
-Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
+var dbProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
+var isPostgres = dbProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) || 
+                 dbProvider.Equals("Npgsql", StringComparison.OrdinalIgnoreCase);
 
-builder.Services.AddDbContext<DatasetDbContext>(options => options.UseSqlite(connectionString));
+var connectionString = isPostgres 
+    ? (builder.Configuration.GetConnectionString("Postgres") ?? "Host=localhost;Port=5432;Database=heat_balance_datasets;Username=postgres;Password=postgres")
+    : (builder.Configuration.GetConnectionString("Sqlite") ?? "Data Source=App_Data/datasets.db");
+
+if (!isPostgres)
+{
+    Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
+}
+
+builder.Services.AddDbContext<DatasetDbContext>(options =>
+{
+    if (isPostgres)
+    {
+        options.UseNpgsql(connectionString);
+    }
+    else
+    {
+        options.UseSqlite(connectionString);
+    }
+});
 builder.Services.AddHeatBalanceApiDefaults();
 builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Layout, Menu, Typography, Button, Drawer } from 'antd';
+import { Layout, Menu, Typography, Button, Drawer, message } from 'antd';
 import {
   HomeOutlined,
   FireOutlined,
@@ -7,6 +7,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   CloseOutlined,
+  LogoutOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import './MainLayout.css';
@@ -40,6 +41,13 @@ export default function MainLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+
+  const handleLogout = () => {
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('username');
+    message.success('Вы вышли из системы.');
+    navigate('/login');
+  };
 
   /* Detect mobile */
   useEffect(() => {
@@ -188,10 +196,25 @@ export default function MainLayout() {
             id="sidebar-toggle"
           />
           <div className="header-right">
+            {localStorage.getItem('username') && (
+              <Text style={{ marginRight: 16, color: '#94a3b8' }} className="header-user-welcome">
+                Привет, <strong>{localStorage.getItem('username')}</strong>
+              </Text>
+            )}
             <div className="header-badge">
               <span className="badge-dot" />
               <Text className="badge-text">Система расчётов</Text>
             </div>
+            <Button
+              type="text"
+              danger
+              icon={<LogoutOutlined />}
+              onClick={handleLogout}
+              className="logout-btn"
+              style={{ marginLeft: 16, display: 'flex', alignItems: 'center' }}
+            >
+              {!isMobile && 'Выйти'}
+            </Button>
           </div>
         </Header>
 

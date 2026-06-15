@@ -5,6 +5,9 @@ import MainLayout from './components/MainLayout/MainLayout';
 import HomePage from './pages/HomePage/HomePage';
 import ChamberFurnacePage from './pages/ChamberFurnace/ChamberFurnacePage';
 import DrumDryerPage from './pages/DrumDryer/DrumDryerPage';
+import LoginPage from './pages/Login/LoginPage';
+import RegisterPage from './pages/Register/RegisterPage';
+import ProtectedRoute from './components/ProtectedRoute';
 
 const appTheme = {
   token: {
@@ -59,7 +62,14 @@ export default function App() {
   return (
     <ConfigProvider theme={appTheme} locale={ruRU}>
       <Routes>
-        <Route element={<MainLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        
+        <Route element={
+          <ProtectedRoute>
+            <MainLayout />
+          </ProtectedRoute>
+        }>
           <Route index element={<HomePage />} />
           <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
           <Route path="drum-dryer" element={<DrumDryerPage />} />
@@ -68,3 +78,4 @@ export default function App() {
     </ConfigProvider>
   );
 }
+

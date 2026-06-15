@@ -58,6 +58,49 @@ public class UnitTest1
     }
 
     [Fact]
+    public void ChamberKiln_DetailedCase_PrintValues()
+    {
+        var input = new ChamberKilnInput
+        {
+            DryMaterialMass = 10000,
+            InitialMoisture = 8,
+            FinalMoisture = 2,
+            InitialMaterialTemp = 0,
+            AirFlowCoefficient = 1.15,
+            CartAndFurnaceMass = 2000,
+            AirTemperature = 20,
+            RecirculateTemp = 230,
+            DeltaAlpha = 0.3,
+            BrickThickness = 0.12,
+            DoorThickness = 0.04,
+            BackfillThickness = 0.08,
+            InnerDoorArea = 9.25,
+            OutletDiameter = 0.095,
+            FurnaceCrossSectionArea = 0.432,
+            InnerWallArea = 39.5,
+            OuterWallArea = 46,
+            MidWallArea = 42.8,
+            VaultArea = 28.9,
+            StackingHeight = 2,
+            DryingTime = 28800,
+            TempRiseTime = 14400,
+            HoldingTime = 14400,
+            CoolingTime = 25200,
+            TempSchedule = new List<TempScheduleItem>
+            {
+                new() { Period = 0, TStart = 550, TMid = 800, TEnd = 650 },
+                new() { Period = 1, TStart = 200, TMid = 400, TEnd = 400 },
+                new() { Period = 2, TStart = 100, TMid = 330, TEnd = 350 }
+            }
+        };
+
+        var result = HeatBalanceCalculations.Calculate(input);
+        Assert.Equal(DryerUnitType.ChamberKiln, result.UnitType);
+        Assert.True(result.UsefulHeatKJPerHour > 0);
+        Assert.True(result.Efficiency > 0 && result.Efficiency < 1.0);
+    }
+
+    [Fact]
     public void ElectricKiln_SampleCase_IsStable()
     {
         var input = new ElectricKilnInput

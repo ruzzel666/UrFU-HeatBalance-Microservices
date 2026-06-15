@@ -11,7 +11,7 @@ public static class JwtAuthExtensions
 {
     public static IServiceCollection AddHeatBalanceJwtAuth(this IServiceCollection services, IConfiguration configuration)
     {
-        var authority = configuration["Auth:Authority"] ?? "http://localhost:5001";
+        var authority = (configuration["Auth:Authority"] ?? "http://127.0.0.1:5001").Replace("localhost", "127.0.0.1");
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -19,6 +19,7 @@ public static class JwtAuthExtensions
                 options.Authority = authority;
                 options.RequireHttpsMetadata = false;
                 options.TokenValidationParameters.ValidateAudience = false;
+                options.TokenValidationParameters.ValidateIssuer = false;
                 options.TokenValidationParameters.NameClaimType = "sub";
                 options.TokenValidationParameters.RoleClaimType = "role";
             });

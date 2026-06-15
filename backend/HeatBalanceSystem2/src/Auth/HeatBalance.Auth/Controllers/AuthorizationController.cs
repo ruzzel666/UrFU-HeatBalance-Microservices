@@ -86,6 +86,49 @@ public sealed class AuthorizationController : Controller
             return SignIn(new ClaimsPrincipal(identity), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
+        if (request.IsPasswordGrantType())
+        {
+            var user = await _userManager.FindByNameAsync(request.Username!)
+                       ?? await _userManager.FindByEmailAsync(request.Username!);
+            if (user == null)
+            {
+                var properties = new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidGrant,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "Неверное имя пользователя или пароль."
+                });
+                return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
+
+            var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password!, lockoutOnFailure: false);
+            if (!result.Succeeded)
+            {
+                var properties = new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidGrant,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "Неверное имя пользователя или пароль."
+                });
+                return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
+
+            var identity = new ClaimsIdentity(
+                authenticationType: TokenValidationParameters.DefaultAuthenticationType,
+                nameType: Claims.Name,
+                roleType: Claims.Role);
+
+            identity.SetClaim(Claims.Subject, await _userManager.GetUserIdAsync(user))
+                    .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
+                    .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
+                    .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user));
+
+            var roles = await _userManager.GetRolesAsync(user);
+            identity.SetClaims(Claims.Role, [.. roles]);
+            identity.SetScopes(request.GetScopes());
+            identity.SetDestinations(GetDestinations);
+
+            return SignIn(new ClaimsPrincipal(identity), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        }
+
         if (request.IsAuthorizationCodeGrantType() || request.IsRefreshTokenGrantType())
         {
             var result = await HttpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
@@ -113,6 +156,45 @@ public sealed class AuthorizationController : Controller
         }
 
         throw new InvalidOperationException("Unsupported grant type.");
+    }
+
+    [HttpPost("~/api/auth/register")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return BadRequest(new { error = "Имя пользователя и пароль обязательны." });
+        }
+
+        var existingUser = await _userManager.FindByNameAsync(request.Username);
+        if (existingUser != null)
+        {
+            return BadRequest(new { error = "Пользователь с таким именем уже существует." });
+        }
+
+        var email = request.Email;
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            email = $"{request.Username}@example.com";
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = request.Username,
+            Email = email,
+            EmailConfirmed = true,
+            DisplayName = request.Username
+        };
+
+        var result = await _userManager.CreateAsync(user, request.Password);
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
+        }
+
+        return Ok(new { message = "Регистрация успешна." });
     }
 
     [Authorize(AuthenticationSchemes = OpenIddictServerAspNetCoreDefaults.AuthenticationScheme)]
@@ -161,3 +243,11 @@ public sealed class AuthorizationController : Controller
         }
     }
 }
+
+public sealed class RegisterRequest
+{
+    public required string Username { get; set; }
+    public required string Password { get; set; }
+    public string? Email { get; set; }
+}
+

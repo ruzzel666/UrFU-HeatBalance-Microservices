@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'heatbalance-frontend'
+        // Теги для Docker образов
         DOCKER_TAG = "${env.BUILD_NUMBER}"
     }
 
@@ -13,37 +13,58 @@ pipeline {
             }
         }
 
-        stage('Install Dependencies') {
+        stage('Build & Test Backend') {
+            steps {
+                dir('backend/HeatBalanceSystem2') {
+                    echo 'Restoring backend dependencies...'
+                    sh 'dotnet restore HeatBalanceSystem.sln'
+                    
+                    echo 'Building C# backend solution...'
+                    sh 'dotnet build HeatBalanceSystem.sln --configuration Release --no-restore'
+                    
+                    echo 'Running backend unit tests...'
+                    sh 'dotnet test HeatBalance.Math.Tests/HeatBalance.Math.Tests.csproj --configuration Release --no-build'
+                }
+            }
+        }
+
+        stage('Install & Build Frontend') {
             steps {
                 dir('frontend') {
+                    echo 'Installing frontend dependencies...'
                     sh 'npm ci --silent'
-                }
-            }
-        }
-
-        stage('Lint') {
-            steps {
-                dir('frontend') {
+                    
+                    echo 'Running linter...'
                     sh 'npm run lint || true'
-                }
-            }
-        }
-
-        stage('Build') {
-            steps {
-                dir('frontend') {
+                    
+                    echo 'Building React production bundle...'
                     sh 'npm run build'
                 }
             }
         }
 
-        stage('Docker Build') {
+        stage('Docker Build Services') {
             when {
                 branch 'main'
             }
             steps {
-                dir('frontend') {
-                    sh "docker build -t ${DOCKER_IMAGE}:${DOCKER_TAG} -t ${DOCKER_IMAGE}:latest ."
+                echo 'Building container images for all services...'
+                
+                // Сборка фронтенда
+                sh "docker build -t heatbalance-frontend:${DOCKER_TAG} -t heatbalance-frontend:latest ./frontend"
+                
+                // Сборка бэкенд-микросервисов (контекст - корень бэкенда)
+                dir('backend/HeatBalanceSystem2') {
+                    sh "docker build -t heatbalance-auth:${DOCKER_TAG} -t heatbalance-auth:latest -f src/Auth/HeatBalance.Auth/Dockerfile ."
+                    sh "docker build -t heatbalance-gateway:${DOCKER_TAG} -t heatbalance-gateway:latest -f src/Gateway/HeatBalance.Gateway/Dockerfile ."
+                    sh "docker build -t heatbalance-dataset:${DOCKER_TAG} -t heatbalance-dataset:latest -f src/Services/HeatBalance.DatasetService/Dockerfile ."
+                    sh "docker build -t heatbalance-conveyor:${DOCKER_TAG} -t heatbalance-conveyor:latest -f src/Services/HeatBalance.ConveyorKilnService/Dockerfile ."
+                    sh "docker build -t heatbalance-chamber:${DOCKER_TAG} -t heatbalance-chamber:latest -f src/Services/HeatBalance.ChamberKilnService/Dockerfile ."
+                    sh "docker build -t heatbalance-electric:${DOCKER_TAG} -t heatbalance-electric:latest -f src/Services/HeatBalance.ElectricKilnService/Dockerfile ."
+                    sh "docker build -t heatbalance-drum:${DOCKER_TAG} -t heatbalance-drum:latest -f src/Services/HeatBalance.DrumDryerService/Dockerfile ."
+                    sh "docker build -t heatbalance-run:${DOCKER_TAG} -t heatbalance-run:latest -f src/Services/HeatBalance.RunService/Dockerfile ."
+                    sh "docker build -t heatbalance-report:${DOCKER_TAG} -t heatbalance-report:latest -f src/Services/HeatBalance.ReportService/Dockerfile ."
+                    sh "docker build -t heatbalance-web-bff:${DOCKER_TAG} -t heatbalance-web-bff:latest -f ProductWebApp/Dockerfile ."
                 }
             }
         }
@@ -53,17 +74,19 @@ pipeline {
                 branch 'main'
             }
             steps {
-                sh "docker compose up -d frontend"
+                echo 'Deploying application stack via Docker Compose...'
+                sh "docker compose down --remove-orphans || true"
+                sh "docker compose up -d"
             }
         }
     }
 
     post {
         success {
-            echo '✅ Frontend build and deploy completed successfully!'
+            echo '✅ HeatBalance pipeline completed successfully! All microservices built and deployed.'
         }
         failure {
-            echo '❌ Frontend build failed.'
+            echo '❌ Pipeline failed.'
         }
         always {
             cleanWs()

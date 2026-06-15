@@ -10,7 +10,7 @@ import { message } from 'antd';
  * - Обработка ошибок: 401 → редирект на логин, 5xx → уведомление
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -50,8 +50,9 @@ axiosInstance.interceptors.response.use(
     switch (response.status) {
       case 401:
         message.warning('Сессия истекла. Пожалуйста, войдите в систему заново.');
-        // TODO: редирект на Keycloak login
-        // keycloak.login();
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('username');
+        window.location.href = '/login';
         break;
       case 403:
         message.error('Недостаточно прав для выполнения операции.');

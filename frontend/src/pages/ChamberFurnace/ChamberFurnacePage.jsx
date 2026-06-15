@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { calculateChamberFurnace } from '../../api/chamberFurnaceApi';
+import { createDataset } from '../../api/datasetApi';
 import ResultsView from './ResultsView';
 import {
   Form,
   InputNumber,
+  Input,
   Button,
   Tabs,
   Card,
@@ -238,13 +241,41 @@ export default function ChamberFurnacePage() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [messageApi, contextHolder] = message.useMessage();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.state?.initialValues) {
+      form.setFieldsValue({
+        ...location.state.initialValues,
+        variantName: location.state.name,
+        variantComment: location.state.comment
+      });
+    }
+  }, [location.state, form]);
 
   const handleSubmit = async (values) => {
     setLoading(true);
     try {
       console.log('Submitted values:', values);
       messageApi.success('Данные отправлены на расчёт!');
-      const data = await calculateChamberFurnace(values);
+
+      const { variantName, variantComment, ...calculationInput } = values;
+
+      // Сохраняем вариант в бд
+      try {
+        await createDataset({
+          name: variantName,
+          calculationType: 2, // 2 = ChamberKiln
+          comment: variantComment || '',
+          inputJson: JSON.stringify(calculationInput)
+        });
+        messageApi.success('Вариант расчёта успешно сохранён!');
+      } catch (dbErr) {
+        console.error('Error saving dataset:', dbErr);
+        messageApi.warning('Расчет выполнен, но не удалось сохранить в базу данных.');
+      }
+
+      const data = await calculateChamberFurnace(calculationInput);
       setResults(data);
     } catch {
       messageApi.error('Ошибка при отправке данных');
@@ -392,6 +423,27 @@ export default function ChamberFurnacePage() {
           requiredMark="optional"
           id="chamber-furnace-form"
         >
+          <Row gutter={[20, 0]}>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="variantName"
+                label={<span className="field-label" style={{ fontWeight: 600 }}>Название варианта расчёта</span>}
+                rules={[{ required: true, message: 'Пожалуйста, введите название варианта' }]}
+              >
+                <Input placeholder="Например: Тестовый запуск 1" size="large" id="input-variant-name" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="variantComment"
+                label={<span className="field-label" style={{ fontWeight: 600 }}>Комментарий / Пояснение</span>}
+              >
+                <Input placeholder="Любое дополнительное описание" size="large" id="input-variant-comment" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Divider style={{ marginTop: 8, marginBottom: 24 }} />
+
           <Tabs
             items={tabItems}
             type="line"

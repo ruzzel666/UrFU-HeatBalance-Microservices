@@ -76,6 +76,7 @@ public static class OpenIddictSeed
                 Permissions.Endpoints.Authorization,
                 Permissions.Endpoints.Token,
                 Permissions.GrantTypes.AuthorizationCode,
+                Permissions.GrantTypes.Password,
                 Permissions.GrantTypes.RefreshToken,
                 Permissions.ResponseTypes.Code,
                 Permissions.Scopes.Email,
@@ -105,12 +106,23 @@ public static class OpenIddictSeed
         OpenIddictApplicationDescriptor descriptor,
         IEnumerable<string> scopes)
     {
-        if (await manager.FindByClientIdAsync(descriptor.ClientId!) is not null)
-            return;
-
         foreach (var scope in scopes)
-            descriptor.Permissions.Add(Permissions.Prefixes.Scope + scope);
+        {
+            var permission = Permissions.Prefixes.Scope + scope;
+            if (!descriptor.Permissions.Contains(permission))
+            {
+                descriptor.Permissions.Add(permission);
+            }
+        }
 
-        await manager.CreateAsync(descriptor);
+        var client = await manager.FindByClientIdAsync(descriptor.ClientId!);
+        if (client is null)
+        {
+            await manager.CreateAsync(descriptor);
+        }
+        else
+        {
+            await manager.UpdateAsync(client, descriptor);
+        }
     }
 }

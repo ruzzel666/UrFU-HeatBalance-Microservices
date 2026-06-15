@@ -24,7 +24,7 @@ export async function calculateChamberFurnace(inputData, options = {}) {
 
   const accept = options.accept || 'application/json';
 
-  const response = await axiosInstance.post('/chamber-furnace/calculate', inputData, {
+  const response = await axiosInstance.post('/chamber/calculate', inputData, {
     headers: { Accept: accept },
   });
 

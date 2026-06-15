@@ -22,7 +22,7 @@ export async function calculateDrumDryer(inputData, options = {}) {
 
   const accept = options.accept || 'application/json';
 
-  const response = await axiosInstance.post('/drum-dryer/calculate', inputData, {
+  const response = await axiosInstance.post('/drum/calculate', inputData, {
     headers: { Accept: accept },
   });
 

@@ -7,14 +7,29 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Auth")
-                       ?? "Data Source=App_Data/auth.db";
+var dbProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
+var isPostgres = dbProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) || 
+                 dbProvider.Equals("Npgsql", StringComparison.OrdinalIgnoreCase);
 
-Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
+var connectionString = isPostgres 
+    ? (builder.Configuration.GetConnectionString("Postgres") ?? "Host=localhost;Port=5432;Database=heat_balance_auth;Username=postgres;Password=postgres")
+    : (builder.Configuration.GetConnectionString("Sqlite") ?? "Data Source=App_Data/auth.db");
+
+if (!isPostgres)
+{
+    Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
+}
 
 builder.Services.AddDbContext<AuthDbContext>(options =>
 {
-    options.UseSqlite(connectionString);
+    if (isPostgres)
+    {
+        options.UseNpgsql(connectionString);
+    }
+    else
+    {
+        options.UseSqlite(connectionString);
+    }
     options.UseOpenIddict();
 });
 
@@ -36,11 +51,13 @@ builder.Services.AddOpenIddict()
                .SetUserInfoEndpointUris("/connect/userinfo")
                .AllowAuthorizationCodeFlow()
                .AllowClientCredentialsFlow()
+               .AllowPasswordFlow()
                .AllowRefreshTokenFlow()
                .RegisterScopes(Scopes.OpenId, Scopes.Email, Scopes.Profile, Scopes.Roles)
                .RegisterScopes(AuthConstants.ApiScopes)
                .AddDevelopmentEncryptionCertificate()
-               .AddDevelopmentSigningCertificate();
+               .AddDevelopmentSigningCertificate()
+               .DisableAccessTokenEncryption();
 
         options.UseAspNetCore()
                .EnableAuthorizationEndpointPassthrough()

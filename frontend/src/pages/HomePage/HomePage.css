@@ -336,3 +336,102 @@
     padding: 20px 16px;
   }
 }
+
+/* ===== Saved Variants History ===== */
+
+.variants-section {
+  width: 100%;
+}
+
+.variants-card {
+  background: rgba(30, 41, 59, 0.7) !important; /* slate-800 glassmorphism */
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+}
+
+.variants-card .ant-card-head {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding: 16px 24px !important;
+}
+
+.variants-table {
+  background: transparent !important;
+}
+
+.variants-table .ant-table {
+  background: transparent !important;
+  color: #f8fafc !important;
+}
+
+.variants-table .ant-table-thead > tr > th {
+  background: rgba(255, 255, 255, 0.02) !important;
+  color: #94a3b8 !important; /* slate 400 */
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.variants-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background: transparent !important;
+  padding: 16px 16px !important;
+}
+
+.variants-table .ant-table-tbody > tr:hover > td {
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+
+.variants-table .ant-pagination-item {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.variants-table .ant-pagination-item-active {
+  border-color: #e8590c !important;
+}
+
+.variants-table .ant-pagination-item-active a {
+  color: #e8590c !important;
+}
+
+.variants-table .ant-pagination-item a {
+  color: #cbd5e1 !important;
+}
+
+.variants-table .ant-pagination-prev .ant-pagination-item-link,
+.variants-table .ant-pagination-next .ant-pagination-item-link {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+
+.variants-table .ant-table-empty {
+  background: transparent !important;
+  color: #64748b !important;
+}
+
+.variant-action-btn {
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  border-radius: 6px !important;
+  height: 32px !important;
+  padding: 4px 12px !important;
+}
+
+@media (max-width: 768px) {
+  .variants-card .ant-card-head {
+    padding: 12px 16px !important;
+  }
+  
+  .variants-table .ant-table-thead > tr > th,
+  .variants-table .ant-table-tbody > tr > td {
+    padding: 12px 8px !important;
+    font-size: 12px;
+  }
+}
+

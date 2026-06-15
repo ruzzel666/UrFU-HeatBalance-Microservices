@@ -1,9 +1,10 @@
-import { Card, Statistic, Row, Col, Segmented, Typography, Divider, Table, Collapse, Tag } from 'antd';
+import { Card, Statistic, Row, Col, Segmented, Typography, Divider, Table, Collapse, Tag, Button } from 'antd';
 import {
   FireOutlined,
   ThunderboltOutlined,
   ExperimentOutlined,
   ArrowLeftOutlined,
+  FilePdfOutlined,
 } from '@ant-design/icons';
 import { useState } from 'react';
 import ResultsTable from '../../components/ResultsTable/ResultsTable';
@@ -184,10 +185,21 @@ export default function ResultsView({ data, onBack }) {
 
   return (
     <div className="results-view">
-      {/* Back button */}
-      <a className="back-link" onClick={onBack} id="btn-back-to-form">
-        <ArrowLeftOutlined /> Назад к форме
-      </a>
+      {/* Header with back link and export button */}
+      <div className="results-header-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
+        <a className="back-link" onClick={onBack} id="btn-back-to-form" style={{ marginBottom: 0 }}>
+          <ArrowLeftOutlined /> Назад к форме
+        </a>
+        <Button
+          type="primary"
+          icon={<FilePdfOutlined />}
+          onClick={() => window.print()}
+          id="btn-export-pdf"
+          className="export-btn"
+        >
+          Экспорт в PDF
+        </Button>
+      </div>
 
       {/* Summary Cards */}
       <Row gutter={[16, 16]} className="summary-cards animate-fade-in-up">

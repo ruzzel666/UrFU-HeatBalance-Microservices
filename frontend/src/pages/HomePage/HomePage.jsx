@@ -1,4 +1,5 @@
-import { Typography, Card, Row, Col, Tag, Space } from 'antd';
+import { useState, useEffect } from 'react';
+import { Typography, Card, Row, Col, Tag, Space, Table, Button, message } from 'antd';
 import {
   FireOutlined,
   ExperimentOutlined,
@@ -6,8 +7,11 @@ import {
   ThunderboltOutlined,
   CalculatorOutlined,
   SafetyCertificateOutlined,
+  FolderOpenOutlined,
+  DeleteOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { getDatasets, deleteDataset } from '../../api/datasetApi';
 import './HomePage.css';
 
 const { Title, Paragraph, Text } = Typography;
@@ -59,6 +63,126 @@ const features = [
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const [variants, setVariants] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetchVariants = async () => {
+    setLoading(true);
+    try {
+      const data = await getDatasets();
+      setVariants(data || []);
+    } catch (error) {
+      console.error('Failed to fetch variants:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchVariants();
+  }, []);
+
+  const handleDelete = async (id) => {
+    try {
+      await deleteDataset(id);
+      message.success('Вариант расчёта удалён.');
+      fetchVariants();
+    } catch (error) {
+      console.error('Failed to delete variant:', error);
+      message.error('Не удалось удалить вариант расчёта.');
+    }
+  };
+
+  const handleOpen = (record) => {
+    const targetPath = record.calculationType === 2 ? '/chamber-furnace' : '/drum-dryer';
+    try {
+      const inputData = JSON.parse(record.inputJson);
+      navigate(targetPath, {
+        state: {
+          initialValues: inputData,
+          name: record.name,
+          comment: record.comment,
+        },
+      });
+    } catch (e) {
+      console.error('Failed to parse input json:', e);
+      message.error('Ошибка при чтении сохранённых параметров расчёта.');
+    }
+  };
+
+  const columns = [
+    {
+      title: 'Тип расчёта',
+      dataIndex: 'calculationType',
+      key: 'calculationType',
+      width: 180,
+      render: (type) => {
+        const isChamber = type === 2;
+        return (
+          <Tag color={isChamber ? 'orange' : 'blue'} style={{ padding: '4px 10px', fontSize: '13px' }}>
+            {isChamber ? 'Камерная печь' : 'Сушильный барабан'}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: 'Название',
+      dataIndex: 'name',
+      key: 'name',
+      render: (text) => <Text strong style={{ color: '#f8fafc' }}>{text}</Text>,
+    },
+    {
+      title: 'Описание / Комментарий',
+      dataIndex: 'comment',
+      key: 'comment',
+      render: (text) => text ? <Text style={{ color: '#cbd5e1' }}>{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
+    },
+    {
+      title: 'Дата сохранения',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 160,
+      render: (date) => (
+        <Text type="secondary">
+          {new Date(date).toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </Text>
+      ),
+    },
+    {
+      title: 'Действия',
+      key: 'actions',
+      width: 240,
+      render: (_, record) => (
+        <Space size="small">
+          <Button
+            type="primary"
+            ghost
+            icon={<FolderOpenOutlined />}
+            onClick={() => handleOpen(record)}
+            className="variant-action-btn"
+          >
+            Открыть
+          </Button>
+          <Button
+            type="primary"
+            danger
+            ghost
+            icon={<DeleteOutlined />}
+            onClick={() => handleDelete(record.id)}
+            className="variant-action-btn"
+          >
+            Удалить
+          </Button>
+        </Space>
+      ),
+    },
+  ];
 
   return (
     <div className="home-page">
@@ -130,12 +254,32 @@ export default function HomePage() {
         </Row>
       </section>
 
+      {/* Saved Variants Section */}
+      <section className="variants-section animate-fade-in-up delay-3" style={{ marginTop: 40, marginBottom: 40 }}>
+        <Card 
+          className="variants-card" 
+          title={<span style={{ color: '#f8fafc', fontSize: '18px', fontWeight: 600 }}>Варианты расчётов (История)</span>}
+          bordered={false}
+          styles={{ body: { padding: '12px 24px 24px 24px' } }}
+        >
+          <Table
+            columns={columns}
+            dataSource={variants}
+            rowKey="id"
+            loading={loading}
+            pagination={{ pageSize: 5 }}
+            className="variants-table"
+            locale={{ emptyText: 'У вас пока нет сохранённых расчётов' }}
+          />
+        </Card>
+      </section>
+
       {/* Features */}
       <section className="features-section">
         <Row gutter={[24, 24]}>
           {features.map((feature, index) => (
             <Col xs={24} md={8} key={index}>
-              <div className={`feature-item animate-fade-in-up delay-${index + 3}`}>
+              <div className={`feature-item animate-fade-in-up delay-${index + 4}`}>
                 <div className="feature-icon">{feature.icon}</div>
                 <Text strong className="feature-title">
                   {feature.title}
@@ -151,3 +295,4 @@ export default function HomePage() {
     </div>
   );
 }
+

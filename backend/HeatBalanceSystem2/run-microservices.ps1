@@ -22,26 +22,45 @@ $services = @(
   @{ Name = "Report";         Project = "src\Services\HeatBalance.ReportService\HeatBalance.ReportService.csproj"; Port = 5300 },
   @{ Name = "Web BFF";        Project = "ProductWebApp\ProductWebApp.csproj";                                     Port = $WebPort }
 )
+Write-Host "Очистка портов от старых процессов..." -ForegroundColor Yellow
+try {
+  foreach ($svc in $services) {
+    $port = $svc.Port
+    $conns = Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue
+    foreach ($conn in $conns) {
+      if ($conn.OwningProcess) {
+        $proc = Get-Process -Id $conn.OwningProcess -ErrorAction SilentlyContinue
+        if ($proc -and $proc.Name -ne "powershell") {
+          Write-Host "Завершение процесса $($proc.Name) (PID $($proc.Id)), занимающего порт $port..." -ForegroundColor DarkYellow
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        }
+      }
+    }
+  }
+} catch {
+  Write-Warning "Не удалось очистить порты автоматически: $_"
+}
 
 Write-Host "Сборка решения..." -ForegroundColor Yellow
 dotnet build HeatBalanceSystem.sln
+
+$logDir = Join-Path $root "logs"
+if (!(Test-Path $logDir)) {
+  New-Item -ItemType Directory -Path $logDir | Out-Null
+}
 
 $jobs = @()
 foreach ($svc in $services) {
   $projectPath = Join-Path $root $svc.Project
   $urls = "http://127.0.0.1:$($svc.Port)"
-  Write-Host "Запуск $($svc.Name) на $urls" -ForegroundColor Green
-
-  $envBlock = @{}
-  if ($svc.Name -eq "Web BFF") {
-    $envBlock["ASPNETCORE_ENVIRONMENT"] = "Microservices"
-  }
+  $logFile = Join-Path $logDir "$($svc.Name).log"
+  Write-Host "Запуск $($svc.Name) на $urls (логи: logs/$($svc.Name).log)" -ForegroundColor Green
 
   $job = Start-Job -ScriptBlock {
-    param($ProjectPath, $Urls, $EnvironmentName)
+    param($ProjectPath, $Urls, $EnvironmentName, $LogFilePath)
     if ($EnvironmentName) { $env:ASPNETCORE_ENVIRONMENT = $EnvironmentName }
-    dotnet run --project $ProjectPath --urls $Urls
-  } -ArgumentList $projectPath, $urls, $(if ($svc.Name -eq "Web BFF") { "Microservices" } else { $null })
+    dotnet run --no-build --project $ProjectPath --urls $Urls > $LogFilePath 2>&1
+  } -ArgumentList $projectPath, $urls, $(if ($svc.Name -eq "Web BFF") { "Microservices" } else { $null }), $logFile
 
   $jobs += $job
   Start-Sleep -Seconds 2
