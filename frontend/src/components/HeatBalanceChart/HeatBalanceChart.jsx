@@ -9,12 +9,12 @@ const { Text } = Typography;
  */
 
 const COLORS = [
-  '#e8590c', // Q1 - оранжевый
-  '#fa8c16', // Q2 - золотой
-  '#faad14', // Q3 - жёлтый
-  '#13c2c2', // Q5 топ - бирюзовый
-  '#1890ff', // Q5 р.п - синий
-  '#722ed1', // Q6 - фиолетовый
+  '#e8590c',
+  '#fa8c16',
+  '#faad14',
+  '#13c2c2',
+  '#1890ff',
+  '#722ed1',
 ];
 
 export default function HeatBalanceChart({ items, title }) {

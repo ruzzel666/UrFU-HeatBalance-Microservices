@@ -15,7 +15,6 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
-      // URL-адрес Gateway для получения токена через прокси YARP
       const tokenUrl = apiBaseUrl.replace('/api', '/connect/token');
 
       const params = new URLSearchParams();

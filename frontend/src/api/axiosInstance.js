@@ -1,15 +1,6 @@
 import axios from 'axios';
 import { message } from 'antd';
 
-/**
- * Настроенный экземпляр Axios для взаимодействия с Java-микросервисами.
- *
- * Конфигурация:
- * - baseURL: адрес API-шлюза (настраивается через .env)
- * - Интерцепторы: автоматическая подстановка JWT-токена (Keycloak)
- * - Обработка ошибок: 401 → редирект на логин, 5xx → уведомление
- */
-
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
 
 const axiosInstance = axios.create({
@@ -24,8 +15,6 @@ const axiosInstance = axios.create({
 /* ===== Request Interceptor: подставляем JWT-токен ===== */
 axiosInstance.interceptors.request.use(
   (config) => {
-    // TODO: Интеграция с Keycloak
-    // const token = keycloak.token;
     const token = localStorage.getItem('auth_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -42,7 +31,6 @@ axiosInstance.interceptors.response.use(
     const { response } = error;
 
     if (!response) {
-      // Сетевая ошибка
       message.error('Ошибка сети: сервер недоступен. Проверьте подключение.');
       return Promise.reject(error);
     }
@@ -58,7 +46,6 @@ axiosInstance.interceptors.response.use(
         message.error('Недостаточно прав для выполнения операции.');
         break;
       case 422:
-        // Ошибка валидации от сервера
         if (response.data?.errors) {
           const errorMessages = Object.values(response.data.errors).flat().join('; ');
           message.error(`Ошибка валидации: ${errorMessages}`);

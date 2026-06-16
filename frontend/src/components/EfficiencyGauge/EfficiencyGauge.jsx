@@ -4,11 +4,6 @@ import './EfficiencyGauge.css';
 
 const { Text } = Typography;
 
-/**
- * Круговой индикатор КПД с цветовой индикацией.
- * Зелёный > 25%, жёлтый 15–25%, красный < 15%.
- * Автоматически уменьшается на мобильных экранах.
- */
 export default function EfficiencyGauge({ value, label = 'КПД печи', symbol = 'η' }) {
   const [gaugeSize, setGaugeSize] = useState(160);
 

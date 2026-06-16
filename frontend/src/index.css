@@ -178,7 +178,6 @@ body {
 
 /* ===== Print Media Styles ===== */
 @media print {
-  /* Скрываем все элементы интерфейса (боковую панель, шапку, кнопки навигации и экспорта) */
   .main-sider,
   .mobile-drawer,
   .main-header,
@@ -196,7 +195,6 @@ body {
     display: none !important;
   }
 
-  /* Сбрасываем контейнеры и отступы под полную ширину листа */
   .ant-layout,
   .main-layout,
   .main-content-layout,
@@ -211,7 +209,6 @@ body {
     overflow: visible !important;
   }
 
-  /* Отключаем трансформации при наведении и тени для карточек при печати */
   .ant-card {
     border: 1px solid #ddd !important;
     box-shadow: none !important;
@@ -221,7 +218,6 @@ body {
     background: #fff !important;
   }
 
-  /* Улучшаем читаемость сворачивающихся панелей при печати */
   .ant-collapse {
     border: none !important;
     background: transparent !important;
@@ -238,7 +234,6 @@ body {
     background: transparent !important;
   }
 
-  /* Настройки страницы печати */
   @page {
     size: auto;
     margin: 15mm 15mm 15mm 15mm;

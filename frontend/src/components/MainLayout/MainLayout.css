@@ -255,10 +255,6 @@
   background: transparent !important;
 }
 
-/* ============================== */
-/* ===== RESPONSIVE MOBILE ===== */
-/* ============================== */
-
 @media (max-width: 992px) {
   .header-badge .badge-text {
     display: none;

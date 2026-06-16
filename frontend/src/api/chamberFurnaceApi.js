@@ -1,11 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { fetchChamberFurnaceResult as fetchMock } from '../mocks/chamberFurnaceMock';
 
-/**
- * Переключатель мок/реальный API.
- * true = используются мок-данные (backend ещё не готов).
- * false = реальные запросы к Java-микросервису.
- */
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 
 /**
