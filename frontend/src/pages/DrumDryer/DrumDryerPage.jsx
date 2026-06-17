@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { calculateDrumDryer } from '../../api/drumDryerApi';
-import { createDataset } from '../../api/datasetApi';
+import { createDataset, updateDataset } from '../../api/datasetApi';
 import DrumDryerResultsView from './DrumDryerResultsView';
 import {
   Form,
@@ -145,6 +145,7 @@ export default function DrumDryerPage() {
   const [results, setResults] = useState(null);
   const [messageApi, contextHolder] = message.useMessage();
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (location.state?.initialValues) {
@@ -153,8 +154,33 @@ export default function DrumDryerPage() {
         variantName: location.state.name,
         variantComment: location.state.comment
       });
+
+      if (location.state.autoCalculate) {
+        // Clear flag immediately to avoid loops
+        navigate(location.pathname, {
+          replace: true,
+          state: {
+            ...location.state,
+            autoCalculate: false,
+          },
+        });
+
+        const autoCalc = async () => {
+          setLoading(true);
+          try {
+            const data = await calculateDrumDryer(location.state.initialValues);
+            setResults(data);
+          } catch (err) {
+            console.error('Failed auto-calculate:', err);
+            messageApi.error('Ошибка при автоматическом расчёте.');
+          } finally {
+            setLoading(false);
+          }
+        };
+        autoCalc();
+      }
     }
-  }, [location.state, form]);
+  }, [location.state, form, navigate, messageApi]);
 
   const handleSubmit = async (values) => {
     setLoading(true);
@@ -164,18 +190,27 @@ export default function DrumDryerPage() {
 
       const { variantName, variantComment, ...calculationInput } = values;
 
-      // Сохраняем вариант в бд
+      // Сохраняем/обновляем вариант в бд
       try {
-        await createDataset({
-          name: variantName,
-          calculationType: 4, // 4 = DrumDryer
-          comment: variantComment || '',
-          inputJson: JSON.stringify(calculationInput)
-        });
-        messageApi.success('Вариант расчёта успешно сохранён!');
+        if (location.state?.datasetId) {
+          await updateDataset(location.state.datasetId, {
+            name: variantName,
+            comment: variantComment || '',
+            inputJson: JSON.stringify(calculationInput)
+          });
+          messageApi.success('Вариант расчёта успешно обновлён!');
+        } else {
+          await createDataset({
+            name: variantName,
+            calculationType: 4, // 4 = DrumDryer
+            comment: variantComment || '',
+            inputJson: JSON.stringify(calculationInput)
+          });
+          messageApi.success('Вариант расчёта успешно сохранён!');
+        }
       } catch (dbErr) {
-        console.error('Error saving dataset:', dbErr);
-        messageApi.warning('Расчет выполнен, но не удалось сохранить в базу данных.');
+        console.error('Error saving/updating dataset:', dbErr);
+        messageApi.warning('Расчет выполнен, но не удалось сохранить изменения в базу данных.');
       }
 
       const data = await calculateDrumDryer(calculationInput);

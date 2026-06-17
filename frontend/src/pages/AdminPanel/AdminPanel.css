@@ -1,0 +1,175 @@
+/* Admin panel styling */
+.admin-panel-container {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+.admin-header-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+.admin-title {
+  margin-top: 0 !important;
+  margin-bottom: 8px !important;
+  color: var(--text-color, #f8fafc) !important;
+}
+
+.admin-subtitle {
+  color: var(--text-muted, #94a3b8) !important;
+  font-size: 15px;
+  margin-bottom: 0 !important;
+}
+
+/* Tabs styling */
+.admin-tabs .ant-tabs-nav {
+  margin-bottom: 24px !important;
+}
+
+.admin-tabs .ant-tabs-tab {
+  font-size: 15px !important;
+  padding: 12px 16px !important;
+}
+
+.admin-tabs .ant-tabs-tab-btn span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.admin-tabs .ant-tabs-tab-btn span svg {
+  margin-right: 8px;
+}
+
+.admin-tab-card {
+  background: var(--card-bg, #1e293b) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+/* Table overrides */
+.admin-table {
+  background: transparent !important;
+}
+
+.admin-table .ant-table {
+  background: transparent !important;
+  color: var(--text-color, #f8fafc) !important;
+}
+
+.admin-table-text {
+  color: var(--text-color, #f8fafc) !important;
+}
+
+/* Stat Cards */
+.stat-card {
+  background: var(--card-bg, #1e293b) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  padding: 10px;
+}
+
+.stat-card .ant-statistic-title {
+  color: var(--text-muted, #94a3b8) !important;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.stat-card .ant-statistic-content-prefix {
+  font-size: 24px;
+  margin-right: 12px;
+}
+
+/* Popularity Chart */
+.popularity-card {
+  background: var(--card-bg, #1e293b) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.popularity-card .ant-card-head {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.popularity-card .ant-card-head-title {
+  color: var(--text-color, #f8fafc) !important;
+}
+
+.popularity-item {
+  background: rgba(255, 255, 255, 0.02);
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.popularity-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.popularity-ring-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.popularity-ring-container .ant-progress-circle-path {
+  stroke-linecap: round;
+}
+
+.popularity-ring-container .ant-progress-text {
+  color: var(--text-color, #f8fafc) !important;
+  font-size: 13px !important;
+  font-weight: 600;
+}
+
+/* Health Cards */
+.health-card {
+  background: var(--card-bg, #1e293b) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  border-left: 4px solid #94a3b8;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.health-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.health-card.healthy {
+  border-left-color: #10b981;
+}
+
+.health-card.unhealthy {
+  border-left-color: #ef4444;
+}
+
+.health-card.offline {
+  border-left-color: #64748b;
+}
+
+.health-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Mobile responsive adjustments */
+@media (max-width: 768px) {
+  .admin-panel-container {
+    padding: 16px;
+  }
+  .admin-header-section {
+    flex-direction: column;
+    gap: 16px;
+    align-items: stretch;
+  }
+  .admin-header-section button {
+    width: 100%;
+  }
+}

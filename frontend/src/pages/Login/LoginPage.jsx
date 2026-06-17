@@ -22,7 +22,7 @@ export default function LoginPage() {
       params.append('username', values.username);
       params.append('password', values.password);
       params.append('client_id', 'heatbalance-web');
-      params.append('scope', 'openid profile email roles datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate');
+      params.append('scope', 'openid profile email roles datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin');
 
       const response = await axios.post(tokenUrl, params, {
         headers: {

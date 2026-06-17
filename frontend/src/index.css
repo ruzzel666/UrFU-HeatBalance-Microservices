@@ -1,32 +1,7 @@
 /* ===== Global Styles — ТеплоБаланс ===== */
 
 :root {
-  /* Warm color palette */
-  --color-primary: #e8590c;
-  --color-primary-light: #ff7a45;
-  --color-primary-dark: #ad2e00;
-  --color-accent: #fa8c16;
-  --color-gold: #faad14;
-
-  /* Backgrounds */
-  --bg-body: #f7f5f2;
-  --bg-sidebar: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-  --bg-card: #ffffff;
-  --bg-header: #ffffff;
-
-  /* Text */
-  --text-primary: #1a1a2e;
-  --text-secondary: #595959;
-  --text-light: rgba(255, 255, 255, 0.88);
-  --text-muted: rgba(255, 255, 255, 0.55);
-
-  /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.12);
-  --shadow-glow: 0 0 20px rgba(232, 89, 12, 0.15);
-
-  /* Spacing */
+  /* Global non-theme tokens */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
@@ -35,7 +10,105 @@
   --transition-fast: 0.15s ease;
   --transition-normal: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Light theme variables (default) */
+  --color-primary: #e8590c;
+  --color-primary-light: #ff7a45;
+  --color-primary-dark: #ad2e00;
+  --color-accent: #fa8c16;
+  --color-gold: #faad14;
+  --bg-body: #f7f5f2;
+  --bg-sidebar: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  --bg-card: #ffffff;
+  --bg-header: #ffffff;
+  --text-primary: #1a1a2e;
+  --text-secondary: #595959;
+  --text-light: rgba(255, 255, 255, 0.88);
+  --text-muted: rgba(255, 255, 255, 0.55);
+  --border-color: rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.12);
+  --shadow-glow: 0 0 20px rgba(232, 89, 12, 0.15);
 }
+
+/* Theme overrides */
+body.theme-light {
+  --color-primary: #e8590c;
+  --color-primary-light: #ff7a45;
+  --color-primary-dark: #ad2e00;
+  --color-accent: #fa8c16;
+  --color-gold: #faad14;
+  --bg-body: #f7f5f2;
+  --bg-sidebar: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  --bg-card: #ffffff;
+  --bg-header: #ffffff;
+  --text-primary: #1a1a2e;
+  --text-secondary: #595959;
+  --border-color: rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.12);
+  --shadow-glow: 0 0 20px rgba(232, 89, 12, 0.15);
+}
+
+body.theme-dark {
+  --color-primary: #ff7a45;
+  --color-primary-light: #ff9c6e;
+  --color-primary-dark: #ad2e00;
+  --color-accent: #ff9c6e;
+  --color-gold: #ffc069;
+  --bg-body: #0f172a;
+  --bg-sidebar: linear-gradient(180deg, #020617 0%, #0f172a 50%, #1e293b 100%);
+  --bg-card: #1e293b;
+  --bg-header: #1e293b;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.4);
+  --shadow-glow: 0 0 20px rgba(255, 122, 69, 0.15);
+}
+
+body.theme-emerald {
+  --color-primary: #10b981;
+  --color-primary-light: #34d399;
+  --color-primary-dark: #047857;
+  --color-accent: #34d399;
+  --color-gold: #f59e0b;
+  --bg-body: #022c22;
+  --bg-sidebar: linear-gradient(180deg, #021e17 0%, #022c22 50%, #064e3b 100%);
+  --bg-card: #064e3b;
+  --bg-header: #064e3b;
+  --text-primary: #ecfdf5;
+  --text-secondary: #a7f3d0;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.45);
+  --shadow-glow: 0 0 20px rgba(16, 185, 129, 0.15);
+}
+
+body.theme-ocean {
+  --color-primary: #0ea5e9;
+  --color-primary-light: #38bdf8;
+  --color-primary-dark: #0369a1;
+  --color-accent: #38bdf8;
+  --color-gold: #eab308;
+  --bg-body: #083344;
+  --bg-sidebar: linear-gradient(180deg, #041d24 0%, #083344 50%, #0c4a6e 100%);
+  --bg-card: #0c4a6e;
+  --bg-header: #0c4a6e;
+  --text-primary: #f0f9ff;
+  --text-secondary: #bae6fd;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.45);
+  --shadow-glow: 0 0 20px rgba(14, 165, 233, 0.15);
+}
+
 
 /* ===== Reset & Base ===== */
 
@@ -61,6 +134,7 @@ body {
   line-height: 1.6;
   min-height: 100vh;
   overflow-x: hidden;
+  transition: background-color var(--transition-normal), color var(--transition-normal);
 }
 
 #root {
@@ -110,7 +184,7 @@ body {
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-sm);
   transition: all var(--transition-normal) !important;
-  border: 1px solid rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--border-color) !important;
 }
 
 .ant-card:hover {

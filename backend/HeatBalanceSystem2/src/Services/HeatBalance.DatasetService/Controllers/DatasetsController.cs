@@ -95,6 +95,19 @@ public sealed class DatasetsController : ControllerBase
         return NoContent();
     }
 
+    [HttpDelete("by-owner/{ownerId}")]
+    [Authorize(Policy = AuthPolicies.DatasetsDelete)]
+    public async Task<IActionResult> DeleteByOwner(string ownerId, CancellationToken ct)
+    {
+        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+            return Forbid();
+
+        var datasets = await _db.InputDataSets.Where(x => x.OwnerId == ownerId).ToListAsync(ct);
+        _db.InputDataSets.RemoveRange(datasets);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     private bool CanAccess(InputDataSetEntity entity)
     {
         if (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin))

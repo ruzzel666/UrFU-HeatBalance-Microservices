@@ -8,8 +8,10 @@ import {
   MenuUnfoldOutlined,
   CloseOutlined,
   LogoutOutlined,
+  SettingOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
+import { useTheme } from '../../App';
 import './MainLayout.css';
 
 const { Header, Sider, Content, Footer } = Layout;
@@ -17,30 +19,77 @@ const { Text } = Typography;
 
 const MOBILE_BREAKPOINT = 768;
 
-const menuItems = [
-  {
-    key: '/',
-    icon: <HomeOutlined />,
-    label: 'Главная',
-  },
-  {
-    key: '/chamber-furnace',
-    icon: <FireOutlined />,
-    label: 'Камерная печь',
-  },
-  {
-    key: '/drum-dryer',
-    icon: <ExperimentOutlined />,
-    label: 'Сушильный барабан',
-  },
-];
-
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+
+  const { themeName, setThemeName } = useTheme();
+
+  useEffect(() => {
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join(''));
+        const payload = JSON.parse(jsonPayload);
+        const roles = payload.role || payload.roles;
+        setIsAdmin(Array.isArray(roles) ? roles.includes('Admin') : roles === 'Admin');
+      } catch (e) {
+        console.error('Error parsing token:', e);
+      }
+    }
+  }, []);
+
+  const activeMenuItems = [
+    {
+      key: '/',
+      icon: <HomeOutlined />,
+      label: 'Главная',
+    },
+    {
+      key: '/chamber-furnace',
+      icon: <FireOutlined />,
+      label: 'Камерная печь',
+    },
+    {
+      key: '/drum-dryer',
+      icon: <ExperimentOutlined />,
+      label: 'Сушильный барабан',
+    },
+  ];
+
+  if (isAdmin) {
+    activeMenuItems.push({
+      key: '/admin',
+      icon: <SettingOutlined />,
+      label: 'Администрирование',
+    });
+  }
+
+  const themes = ['light', 'dark', 'emerald', 'ocean'];
+
+  const toggleTheme = () => {
+    const currentIndex = themes.indexOf(themeName);
+    const nextIndex = (currentIndex + 1) % themes.length;
+    setThemeName(themes[nextIndex]);
+  };
+
+  const getThemeIcon = (name) => {
+    switch (name) {
+      case 'light': return <span>☀️</span>;
+      case 'dark': return <span>🌙</span>;
+      case 'emerald': return <span>🌿</span>;
+      case 'ocean': return <span>🌊</span>;
+      default: return <span>☀️</span>;
+    }
+  };
 
   const handleLogout = () => {
     localStorage.removeItem('auth_token');
@@ -105,7 +154,7 @@ export default function MainLayout() {
       <Menu
         mode="inline"
         selectedKeys={[currentKey]}
-        items={menuItems}
+        items={activeMenuItems}
         onClick={handleMenuClick}
         className="sider-menu"
       />
@@ -148,7 +197,7 @@ export default function MainLayout() {
           <Menu
             mode="inline"
             selectedKeys={[currentKey]}
-            items={menuItems}
+            items={activeMenuItems}
             onClick={handleMenuClick}
             className="sider-menu"
           />
@@ -171,7 +220,7 @@ export default function MainLayout() {
           width={280}
           className="mobile-drawer"
           closable={false}
-          styles={{ body: { padding: 0, background: 'linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' } }}
+          styles={{ body: { padding: 0 } }}
           extra={
             <Button
               type="text"
@@ -207,11 +256,20 @@ export default function MainLayout() {
             </div>
             <Button
               type="text"
+              shape="circle"
+              icon={getThemeIcon(themeName)}
+              onClick={toggleTheme}
+              className="theme-switch-btn"
+              title="Переключить тему"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            />
+            <Button
+              type="text"
               danger
               icon={<LogoutOutlined />}
               onClick={handleLogout}
               className="logout-btn"
-              style={{ marginLeft: 16, display: 'flex', alignItems: 'center' }}
+              style={{ marginLeft: 8, display: 'flex', alignItems: 'center' }}
             >
               {!isMobile && 'Выйти'}
             </Button>

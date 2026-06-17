@@ -344,18 +344,17 @@
 }
 
 .variants-card {
-  background: rgba(30, 41, 59, 0.7) !important; /* slate-800 glassmorphism */
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: var(--shadow-md) !important;
   border-radius: 16px !important;
   overflow: hidden;
+  transition: all var(--transition-normal);
 }
 
 .variants-card .ant-card-head {
   background: transparent !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-bottom: 1px solid var(--border-color) !important;
   padding: 16px 24px !important;
 }
 
@@ -365,54 +364,66 @@
 
 .variants-table .ant-table {
   background: transparent !important;
-  color: #f8fafc !important;
+  color: var(--text-primary) !important;
 }
 
 .variants-table .ant-table-thead > tr > th {
-  background: rgba(255, 255, 255, 0.02) !important;
-  color: #94a3b8 !important; /* slate 400 */
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(0, 0, 0, 0.02) !important;
+  color: var(--text-secondary) !important;
+  border-bottom: 1px solid var(--border-color) !important;
   font-weight: 600;
   font-size: 13.5px;
 }
 
+body.theme-dark .variants-table .ant-table-thead > tr > th,
+body.theme-emerald .variants-table .ant-table-thead > tr > th,
+body.theme-ocean .variants-table .ant-table-thead > tr > th {
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+
 .variants-table .ant-table-tbody > tr > td {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-bottom: 1px solid var(--border-color) !important;
   background: transparent !important;
   padding: 16px 16px !important;
 }
 
 .variants-table .ant-table-tbody > tr:hover > td {
+  background: rgba(0, 0, 0, 0.01) !important;
+}
+
+body.theme-dark .variants-table .ant-table-tbody > tr:hover > td,
+body.theme-emerald .variants-table .ant-table-tbody > tr:hover > td,
+body.theme-ocean .variants-table .ant-table-tbody > tr:hover > td {
   background: rgba(255, 255, 255, 0.02) !important;
 }
 
 .variants-table .ant-pagination-item {
   background: transparent !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: var(--border-color) !important;
 }
 
 .variants-table .ant-pagination-item-active {
-  border-color: #e8590c !important;
+  border-color: var(--color-primary) !important;
 }
 
 .variants-table .ant-pagination-item-active a {
-  color: #e8590c !important;
+  color: var(--color-primary) !important;
 }
 
 .variants-table .ant-pagination-item a {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
 }
 
 .variants-table .ant-pagination-prev .ant-pagination-item-link,
 .variants-table .ant-pagination-next .ant-pagination-item-link {
   background: transparent !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  color: #cbd5e1 !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-secondary) !important;
 }
 
 .variants-table .ant-table-empty {
   background: transparent !important;
-  color: #64748b !important;
+  color: var(--text-secondary) !important;
 }
 
 .variant-action-btn {

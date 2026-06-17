@@ -113,6 +113,32 @@ public sealed class RunsController : ControllerBase
             .ToList();
     }
 
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = AuthPolicies.RunsRead)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var run = await _db.CalculationRuns.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (run is null) return NotFound();
+        if (!CanAccessRun(run)) return Forbid();
+
+        _db.CalculationRuns.Remove(run);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpDelete("by-owner/{ownerId}")]
+    [Authorize(Policy = AuthPolicies.RunsRead)]
+    public async Task<IActionResult> DeleteByOwner(string ownerId, CancellationToken ct)
+    {
+        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+            return Forbid();
+
+        var runs = await _db.CalculationRuns.Where(x => x.OwnerId == ownerId).ToListAsync(ct);
+        _db.CalculationRuns.RemoveRange(runs);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     private bool CanAccessRun(CalculationRunEntity run)
     {
         if (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin))

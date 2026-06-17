@@ -9,6 +9,7 @@ import {
   SafetyCertificateOutlined,
   FolderOpenOutlined,
   DeleteOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { getDatasets, deleteDataset } from '../../api/datasetApi';
@@ -102,6 +103,27 @@ export default function HomePage() {
           initialValues: inputData,
           name: record.name,
           comment: record.comment,
+          datasetId: record.id,
+          autoCalculate: true,
+        },
+      });
+    } catch (e) {
+      console.error('Failed to parse input json:', e);
+      message.error('Ошибка при чтении сохранённых параметров расчёта.');
+    }
+  };
+
+  const handleEdit = (record) => {
+    const targetPath = record.calculationType === 2 ? '/chamber-furnace' : '/drum-dryer';
+    try {
+      const inputData = JSON.parse(record.inputJson);
+      navigate(targetPath, {
+        state: {
+          initialValues: inputData,
+          name: record.name,
+          comment: record.comment,
+          datasetId: record.id,
+          autoCalculate: false,
         },
       });
     } catch (e) {
@@ -157,7 +179,7 @@ export default function HomePage() {
     {
       title: 'Действия',
       key: 'actions',
-      width: 240,
+      width: 320,
       render: (_, record) => (
         <Space size="small">
           <Button
@@ -168,6 +190,16 @@ export default function HomePage() {
             className="variant-action-btn"
           >
             Открыть
+          </Button>
+          <Button
+            type="primary"
+            ghost
+            icon={<EditOutlined />}
+            onClick={() => handleEdit(record)}
+            className="variant-action-btn"
+            style={{ borderColor: '#52c41a', color: '#52c41a' }}
+          >
+            Изменить
           </Button>
           <Button
             type="primary"
@@ -268,6 +300,7 @@ export default function HomePage() {
             rowKey="id"
             loading={loading}
             pagination={{ pageSize: 5 }}
+            scroll={{ x: 900 }}
             className="variants-table"
             locale={{ emptyText: 'У вас пока нет сохранённых расчётов' }}
           />

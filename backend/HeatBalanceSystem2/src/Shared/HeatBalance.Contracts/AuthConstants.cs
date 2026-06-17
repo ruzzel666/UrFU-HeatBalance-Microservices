@@ -35,7 +35,8 @@ public static class AuthConstants
         "datasets:delete",
         "runs:read",
         "runs:execute",
-        "reports:generate"
+        "reports:generate",
+        "admin"
     ];
 
     public static readonly string[] RunServiceScopes =

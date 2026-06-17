@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { calculateChamberFurnace } from '../../api/chamberFurnaceApi';
-import { createDataset } from '../../api/datasetApi';
+import { createDataset, updateDataset } from '../../api/datasetApi';
 import ResultsView from './ResultsView';
 import {
   Form,
@@ -242,6 +242,7 @@ export default function ChamberFurnacePage() {
   const [results, setResults] = useState(null);
   const [messageApi, contextHolder] = message.useMessage();
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (location.state?.initialValues) {
@@ -250,8 +251,33 @@ export default function ChamberFurnacePage() {
         variantName: location.state.name,
         variantComment: location.state.comment
       });
+
+      if (location.state.autoCalculate) {
+        // Clear flag immediately to avoid loops
+        navigate(location.pathname, {
+          replace: true,
+          state: {
+            ...location.state,
+            autoCalculate: false,
+          },
+        });
+
+        const autoCalc = async () => {
+          setLoading(true);
+          try {
+            const data = await calculateChamberFurnace(location.state.initialValues);
+            setResults(data);
+          } catch (err) {
+            console.error('Failed auto-calculate:', err);
+            messageApi.error('Ошибка при автоматическом расчёте.');
+          } finally {
+            setLoading(false);
+          }
+        };
+        autoCalc();
+      }
     }
-  }, [location.state, form]);
+  }, [location.state, form, navigate, messageApi]);
 
   const handleSubmit = async (values) => {
     setLoading(true);
@@ -261,18 +287,27 @@ export default function ChamberFurnacePage() {
 
       const { variantName, variantComment, ...calculationInput } = values;
 
-      // Сохраняем вариант в бд
+      // Сохраняем/обновляем вариант в бд
       try {
-        await createDataset({
-          name: variantName,
-          calculationType: 2, // 2 = ChamberKiln
-          comment: variantComment || '',
-          inputJson: JSON.stringify(calculationInput)
-        });
-        messageApi.success('Вариант расчёта успешно сохранён!');
+        if (location.state?.datasetId) {
+          await updateDataset(location.state.datasetId, {
+            name: variantName,
+            comment: variantComment || '',
+            inputJson: JSON.stringify(calculationInput)
+          });
+          messageApi.success('Вариант расчёта успешно обновлён!');
+        } else {
+          await createDataset({
+            name: variantName,
+            calculationType: 2, // 2 = ChamberKiln
+            comment: variantComment || '',
+            inputJson: JSON.stringify(calculationInput)
+          });
+          messageApi.success('Вариант расчёта успешно сохранён!');
+        }
       } catch (dbErr) {
-        console.error('Error saving dataset:', dbErr);
-        messageApi.warning('Расчет выполнен, но не удалось сохранить в базу данных.');
+        console.error('Error saving/updating dataset:', dbErr);
+        messageApi.warning('Расчет выполнен, но не удалось сохранить изменения в базу данных.');
       }
 
       const data = await calculateChamberFurnace(calculationInput);

@@ -25,3 +25,12 @@ export async function deleteDataset(id) {
   const response = await axiosInstance.delete(`/datasets/${id}`);
   return response.data;
 }
+
+/**
+ * Обновление существующего варианта расчёта по ID.
+ */
+export async function updateDataset(id, datasetData) {
+  const response = await axiosInstance.put(`/datasets/${id}`, datasetData);
+  return response.data;
+}
+
