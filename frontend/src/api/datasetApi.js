@@ -1,10 +1,14 @@
 import axiosInstance from './axiosInstance';
 
 /**
- * Получение всех вариантов расчётов текущего пользователя.
+ * Получение вариантов расчётов.
+ * 
+ * @param {boolean} [all=false] - получить ли все расчеты в системе (только для админов)
  */
-export async function getDatasets() {
-  const response = await axiosInstance.get('/datasets');
+export async function getDatasets(all = false) {
+  const response = await axiosInstance.get('/datasets', {
+    params: all ? { all: true } : {}
+  });
   return response.data;
 }
 

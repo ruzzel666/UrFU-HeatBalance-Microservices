@@ -22,6 +22,15 @@ services:
     environment:
       - Database__Provider=Postgres
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=postgres;Password=postgres
+      - Services__Auth=http://auth:8080
+      - Services__Gateway=http://gateway:8080
+      - Services__DatasetService=http://dataset:8080
+      - Services__RunService=http://run-service:8080
+      - Services__ReportService=http://report:8080
+      - Services__ConveyorKiln=http://conveyor:8080
+      - Services__ChamberKiln=http://chamber:8080
+      - Services__ElectricKiln=http://electric:8080
+      - Services__DrumDryer=http://drum:8080
     ports:
       - "5001:8080"
     depends_on:

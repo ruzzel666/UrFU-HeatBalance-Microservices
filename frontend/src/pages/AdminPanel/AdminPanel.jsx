@@ -72,7 +72,7 @@ export default function AdminPanel() {
   const loadCalculationsData = async () => {
     setLoading(true);
     try {
-      const c = await getDatasets();
+      const c = await getDatasets(true);
       setCalculations(c || []);
     } catch (e) {
       console.error('Failed to load calculations:', e);

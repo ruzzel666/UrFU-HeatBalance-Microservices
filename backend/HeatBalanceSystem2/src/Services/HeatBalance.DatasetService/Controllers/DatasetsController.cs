@@ -18,15 +18,18 @@ public sealed class DatasetsController : ControllerBase
 
     [HttpGet]
     [Authorize(Policy = AuthPolicies.DatasetsRead)]
-    public async Task<ActionResult<List<DatasetDto>>> GetMine(CancellationToken ct)
+    public async Task<ActionResult<List<DatasetDto>>> GetMine([FromQuery] bool all, CancellationToken ct)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
 
         var query = _db.InputDataSets.AsQueryable();
-        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
+        if (!canViewAll)
+        {
             query = query.Where(x => x.OwnerId == userId);
+        }
 
         var items = await query.ToListAsync(ct);
         return items
