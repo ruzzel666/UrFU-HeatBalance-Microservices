@@ -127,15 +127,6 @@ services:
       - auth
     restart: unless-stopped
 
-  web-bff:
-    build:
-      context: ./backend/HeatBalanceSystem2
-      dockerfile: ProductWebApp/Dockerfile
-    container_name: heatbalance-web-bff
-    ports:
-      - "5262:8080"
-    restart: unless-stopped
-
   frontend:
     build:
       context: ./frontend
