@@ -5,6 +5,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import MainLayout from './components/MainLayout/MainLayout';
 import HomePage from './pages/HomePage/HomePage';
 import ChamberFurnacePage from './pages/ChamberFurnace/ChamberFurnacePage';
+import ConveyorFurnacePage from './pages/ConveyorFurnace/ConveyorFurnacePage';
 import DrumDryerPage from './pages/DrumDryer/DrumDryerPage';
 import LoginPage from './pages/Login/LoginPage';
 import RegisterPage from './pages/Register/RegisterPage';
@@ -122,6 +123,7 @@ export default function App() {
           }>
             <Route index element={<HomePage />} />
             <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
+            <Route path="conveyor-furnace" element={<ConveyorFurnacePage />} />
             <Route path="drum-dryer" element={<DrumDryerPage />} />
             <Route path="admin" element={<AdminPanel />} />
           </Route>

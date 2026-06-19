@@ -112,7 +112,12 @@ export default function AdminPanel() {
 
   // Actions
   const handleOpenCalc = (record) => {
-    const targetPath = record.calculationType === 2 ? '/chamber-furnace' : '/drum-dryer';
+    const targetPath =
+      record.calculationType === 1
+        ? '/conveyor-furnace'
+        : record.calculationType === 2
+        ? '/chamber-furnace'
+        : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
       navigate(targetPath, {
@@ -131,7 +136,12 @@ export default function AdminPanel() {
   };
 
   const handleEditCalc = (record) => {
-    const targetPath = record.calculationType === 2 ? '/chamber-furnace' : '/drum-dryer';
+    const targetPath =
+      record.calculationType === 1
+        ? '/conveyor-furnace'
+        : record.calculationType === 2
+        ? '/chamber-furnace'
+        : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
       navigate(targetPath, {
@@ -280,11 +290,18 @@ export default function AdminPanel() {
       dataIndex: 'calculationType',
       key: 'calculationType',
       width: 180,
-      render: (type) => (
-        <Tag color={type === 2 ? 'orange' : 'blue'}>
-          {type === 2 ? 'Камерная печь' : 'Сушильный барабан'}
-        </Tag>
-      ),
+      render: (type) => {
+        let color = 'blue';
+        let label = 'Сушильный барабан';
+        if (type === 1) {
+          color = 'emerald';
+          label = 'Конвейерная печь';
+        } else if (type === 2) {
+          color = 'orange';
+          label = 'Камерная печь';
+        }
+        return <Tag color={color}>{label}</Tag>;
+      },
     },
     {
       title: 'Название варианта',
@@ -343,9 +360,11 @@ export default function AdminPanel() {
   // Stats derivation
   const totalUsersCount = users.length;
   const totalCalculationsCount = calculations.length;
+  const conveyorCount = calculations.filter((c) => c.calculationType === 1).length;
   const chamberCount = calculations.filter((c) => c.calculationType === 2).length;
-  const drumCount = calculations.filter((c) => c.calculationType !== 2).length;
+  const drumCount = calculations.filter((c) => c.calculationType === 4).length;
 
+  const conveyorPercentage = totalCalculationsCount > 0 ? Math.round((conveyorCount / totalCalculationsCount) * 100) : 0;
   const chamberPercentage = totalCalculationsCount > 0 ? Math.round((chamberCount / totalCalculationsCount) * 100) : 0;
   const drumPercentage = totalCalculationsCount > 0 ? Math.round((drumCount / totalCalculationsCount) * 100) : 0;
 
@@ -463,13 +482,30 @@ export default function AdminPanel() {
                         Самый популярный тип расчета
                       </Text>
                       <div style={{ marginTop: 12 }}>
-                        {chamberCount >= drumCount ? (
-                          <Tag color="orange" style={{ padding: '6px 12px', fontSize: 14 }}>
-                            Камерная печь ({chamberCount} расч.)
-                          </Tag>
-                        ) : (
-                          <Tag color="blue" style={{ padding: '6px 12px', fontSize: 14 }}>
-                            Сушильный барабан ({drumCount} расч.)
+                        {totalCalculationsCount > 0 ? (() => {
+                          const maxVal = Math.max(conveyorCount, chamberCount, drumCount);
+                          if (maxVal === conveyorCount) {
+                            return (
+                              <Tag color="emerald" style={{ padding: '6px 12px', fontSize: 14 }}>
+                                Конвейерная печь ({conveyorCount} расч.)
+                              </Tag>
+                            );
+                          }
+                          if (maxVal === chamberCount) {
+                            return (
+                              <Tag color="orange" style={{ padding: '6px 12px', fontSize: 14 }}>
+                                Камерная печь ({chamberCount} расч.)
+                              </Tag>
+                            );
+                          }
+                          return (
+                            <Tag color="blue" style={{ padding: '6px 12px', fontSize: 14 }}>
+                              Сушильный барабан ({drumCount} расч.)
+                            </Tag>
+                          );
+                        })() : (
+                          <Tag color="default" style={{ padding: '6px 12px', fontSize: 14 }}>
+                            Нет данных
                           </Tag>
                         )}
                       </div>
@@ -481,6 +517,13 @@ export default function AdminPanel() {
                   <Row gutter={[32, 32]} align="middle">
                     <Col xs={24} md={12}>
                       <div className="popularity-item">
+                        <div className="popularity-header">
+                          <Text strong style={{ color: '#f8fafc' }}>Конвейерная сушильная печь</Text>
+                          <Text style={{ color: '#10b981' }}>{conveyorCount} расчетов ({conveyorPercentage}%)</Text>
+                        </div>
+                        <Progress percent={conveyorPercentage} strokeColor="#10b981" trailColor="rgba(255,255,255,0.08)" showInfo={false} />
+                      </div>
+                      <div className="popularity-item" style={{ marginTop: 20 }}>
                         <div className="popularity-header">
                           <Text strong style={{ color: '#f8fafc' }}>Камерная сушильная печь</Text>
                           <Text style={{ color: '#ff7a45' }}>{chamberCount} расчетов ({chamberPercentage}%)</Text>
@@ -499,14 +542,14 @@ export default function AdminPanel() {
                       <div className="popularity-ring-container">
                         <Progress
                           type="circle"
-                          percent={chamberPercentage}
-                          strokeColor="#ff7a45"
-                          trailColor="#0ea5e9"
+                          percent={conveyorPercentage}
+                          strokeColor="#10b981"
                           width={140}
-                          format={() => `${chamberPercentage}% / ${drumPercentage}%`}
+                          format={() => `${conveyorPercentage}% / ${chamberPercentage}% / ${drumPercentage}%`}
                         />
                         <div style={{ marginTop: 12, textAlign: 'center' }}>
-                          <Badge color="#ff7a45" text="Камерная" style={{ marginRight: 16, color: '#94a3b8' }} />
+                          <Badge color="#10b981" text="Конвейер" style={{ marginRight: 12, color: '#94a3b8' }} />
+                          <Badge color="#ff7a45" text="Камерная" style={{ marginRight: 12, color: '#94a3b8' }} />
                           <Badge color="#0ea5e9" text="Барабан" style={{ color: '#94a3b8' }} />
                         </div>
                       </div>

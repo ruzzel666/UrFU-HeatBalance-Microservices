@@ -4,6 +4,7 @@ import {
   HomeOutlined,
   FireOutlined,
   ExperimentOutlined,
+  SlidersOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   CloseOutlined,
@@ -52,6 +53,11 @@ export default function MainLayout() {
       key: '/',
       icon: <HomeOutlined />,
       label: 'Главная',
+    },
+    {
+      key: '/conveyor-furnace',
+      icon: <SlidersOutlined />,
+      label: 'Конвейерная печь',
     },
     {
       key: '/chamber-furnace',
