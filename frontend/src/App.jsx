@@ -6,6 +6,7 @@ import MainLayout from './components/MainLayout/MainLayout';
 import HomePage from './pages/HomePage/HomePage';
 import ChamberFurnacePage from './pages/ChamberFurnace/ChamberFurnacePage';
 import DrumDryerPage from './pages/DrumDryer/DrumDryerPage';
+import ElectricFurnacePage from './pages/ElectricFurnace/ElectricFurnacePage';
 import LoginPage from './pages/Login/LoginPage';
 import RegisterPage from './pages/Register/RegisterPage';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -123,6 +124,7 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
             <Route path="drum-dryer" element={<DrumDryerPage />} />
+            <Route path="electric-furnace" element={<ElectricFurnacePage />} />
             <Route path="admin" element={<AdminPanel />} />
           </Route>
         </Routes>

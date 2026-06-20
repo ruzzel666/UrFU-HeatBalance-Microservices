@@ -32,6 +32,18 @@ const furnaceTypes = [
     params: '25+ параметров',
   },
   {
+    key: 'electric',
+    title: 'Электрическая сушильная печь',
+    description:
+      'Расчёт теплового баланса электрической печи: расход влажного материала, испарение влаги, определение КПД по потребляемой мощности.',
+    icon: <ThunderboltOutlined />,
+    path: '/electric-furnace',
+    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
+    tag: 'Доступен',
+    tagColor: 'success',
+    params: '7 параметров',
+  },
+  {
     key: 'drum',
     title: 'Сушильный барабан',
     description:
@@ -109,7 +121,10 @@ export default function HomePage() {
   };
 
   const handleOpen = (record) => {
-    const targetPath = record.calculationType === 2 ? '/chamber-furnace' : '/drum-dryer';
+    let targetPath = '/drum-dryer';
+    if (record.calculationType === 1) targetPath = '/conveyor-furnace';
+    else if (record.calculationType === 2) targetPath = '/chamber-furnace';
+    else if (record.calculationType === 3) targetPath = '/electric-furnace';
     try {
       const inputData = JSON.parse(record.inputJson);
       navigate(targetPath, {
@@ -128,7 +143,10 @@ export default function HomePage() {
   };
 
   const handleEdit = (record) => {
-    const targetPath = record.calculationType === 2 ? '/chamber-furnace' : '/drum-dryer';
+    let targetPath = '/drum-dryer';
+    if (record.calculationType === 1) targetPath = '/conveyor-furnace';
+    else if (record.calculationType === 2) targetPath = '/chamber-furnace';
+    else if (record.calculationType === 3) targetPath = '/electric-furnace';
     try {
       const inputData = JSON.parse(record.inputJson);
       navigate(targetPath, {
@@ -153,10 +171,21 @@ export default function HomePage() {
       key: 'calculationType',
       width: 180,
       render: (type) => {
-        const isChamber = type === 2;
+        let color = 'blue';
+        let label = 'Сушильный барабан';
+        if (type === 1) {
+          color = 'emerald';
+          label = 'Конвейерная печь';
+        } else if (type === 2) {
+          color = 'orange';
+          label = 'Камерная печь';
+        } else if (type === 3) {
+          color = 'purple';
+          label = 'Электрическая печь';
+        }
         return (
-          <Tag color={isChamber ? 'orange' : 'blue'} style={{ padding: '4px 10px', fontSize: '13px' }}>
-            {isChamber ? 'Камерная печь' : 'Сушильный барабан'}
+          <Tag color={color} style={{ padding: '4px 10px', fontSize: '13px' }}>
+            {label}
           </Tag>
         );
       },

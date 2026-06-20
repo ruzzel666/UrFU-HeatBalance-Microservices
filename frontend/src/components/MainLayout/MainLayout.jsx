@@ -4,6 +4,7 @@ import {
   HomeOutlined,
   FireOutlined,
   ExperimentOutlined,
+  ThunderboltOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   CloseOutlined,
@@ -57,6 +58,11 @@ export default function MainLayout() {
       key: '/chamber-furnace',
       icon: <FireOutlined />,
       label: 'Камерная печь',
+    },
+    {
+      key: '/electric-furnace',
+      icon: <ThunderboltOutlined />,
+      label: 'Электрическая печь',
     },
     {
       key: '/drum-dryer',

@@ -36,7 +36,11 @@ public static class AuthConstants
         "runs:read",
         "runs:execute",
         "reports:generate",
-        "admin"
+        "admin",
+        "conveyor:calculate",
+        "chamber:calculate",
+        "electric:calculate",
+        "drum:calculate"
     ];
 
     public static readonly string[] RunServiceScopes =
