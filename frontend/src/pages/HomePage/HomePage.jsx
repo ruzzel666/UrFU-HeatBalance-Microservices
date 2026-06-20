@@ -44,6 +44,19 @@ const furnaceTypes = [
     params: '21 параметр',
   },
   {
+    key: 'electric',
+    title: 'Электрическая сушильная печь',
+    description:
+      'Расчёт теплового баланса электрической печи: расход влажного материала, испарение влаги, определение КПД по потребляемой мощности.',
+    icon: <ThunderboltOutlined />,
+    path: '/electric-furnace',
+    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
+    tag: 'В разработке',
+    tagColor: 'warning',
+    params: '7 параметров',
+    inDevelopment: true,
+  },
+  {
     key: 'conveyor',
     title: 'Конвейерная сушильная печь',
     description:
