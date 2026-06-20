@@ -66,4 +66,16 @@ axiosInstance.interceptors.response.use(
   }
 );
 
+export function getUseMocks() {
+  const localSetting = localStorage.getItem('vite_use_mocks');
+  if (localSetting !== null) {
+    return localSetting === 'true';
+  }
+  return import.meta.env.VITE_USE_MOCKS !== 'false';
+}
+
+export function setUseMocks(useMocks) {
+  localStorage.setItem('vite_use_mocks', useMocks ? 'true' : 'false');
+}
+
 export default axiosInstance;

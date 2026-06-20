@@ -10,6 +10,7 @@ import LoginPage from './pages/Login/LoginPage';
 import RegisterPage from './pages/Register/RegisterPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminPanel from './pages/AdminPanel/AdminPanel';
+import SettingsPage from './pages/Settings/SettingsPage';
 
 export const ThemeContext = createContext({
   themeName: 'light',
@@ -123,6 +124,7 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
             <Route path="drum-dryer" element={<DrumDryerPage />} />
+            <Route path="settings" element={<SettingsPage />} />
             <Route path="admin" element={<AdminPanel />} />
           </Route>
         </Routes>
