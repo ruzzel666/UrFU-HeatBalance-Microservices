@@ -67,8 +67,6 @@ services:
       - ReverseProxy__Clusters__chamber__Destinations__d1__Address=http://chamber:8080
       - ReverseProxy__Clusters__electric__Destinations__d1__Address=http://electric:8080
       - ReverseProxy__Clusters__drum__Destinations__d1__Address=http://drum:8080
-    ports:
-      - "5000:8080"
     depends_on:
       - auth
       - dataset
@@ -141,9 +139,21 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: heatbalance-frontend
-    ports:
-      - "3000:80"
     depends_on:
+      - gateway
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: heatbalance-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
       - gateway
     restart: unless-stopped
 
