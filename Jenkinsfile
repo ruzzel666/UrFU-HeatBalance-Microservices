@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    triggers {
+        githubPush()
+    }
+
     environment {
         // Теги для Docker образов
         DOCKER_TAG = "${env.BUILD_NUMBER}"
