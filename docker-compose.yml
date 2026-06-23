@@ -6,10 +6,8 @@ services:
     container_name: heatbalance-db
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_PASSWORD=hb_secure_pass_2026
       - POSTGRES_DB=heat_balance_auth
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
@@ -21,7 +19,7 @@ services:
     container_name: heatbalance-auth
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=postgres;Password=postgres
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=postgres;Password=hb_secure_pass_2026
       - Services__Auth=http://auth:8080
       - Services__Gateway=http://gateway:8080
       - Services__DatasetService=http://dataset:8080
@@ -44,7 +42,7 @@ services:
     container_name: heatbalance-dataset
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=postgres;Password=postgres
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=postgres;Password=hb_secure_pass_2026
       - Auth__Authority=http://auth:8080
     ports:
       - "5100:8080"
