@@ -178,13 +178,13 @@ export default function HomePage() {
       title: 'Название',
       dataIndex: 'name',
       key: 'name',
-      render: (text) => <Text strong style={{ color: '#f8fafc' }}>{text}</Text>,
+      render: (text) => <Text strong>{text}</Text>,
     },
     {
       title: 'Описание / Комментарий',
       dataIndex: 'comment',
       key: 'comment',
-      render: (text) => text ? <Text style={{ color: '#cbd5e1' }}>{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
+      render: (text) => text ? <Text type="secondary">{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
     },
     {
       title: 'Дата сохранения',

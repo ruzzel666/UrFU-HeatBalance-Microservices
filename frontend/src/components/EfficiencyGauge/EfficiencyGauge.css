@@ -9,16 +9,22 @@
   padding: 16px;
 }
 
+.gauge-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
 .gauge-glow {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -55%);
-  width: 140px;
-  height: 140px;
+  width: 90%;
+  height: 90%;
   border-radius: 50%;
   pointer-events: none;
   z-index: 0;
+  transition: all var(--transition-normal);
 }
 
 .efficiency-gauge .ant-progress {
@@ -89,11 +95,6 @@
 
   .gauge-percent {
     font-size: 14px;
-  }
-
-  .gauge-glow {
-    width: 110px;
-    height: 110px;
   }
 
   .gauge-label {

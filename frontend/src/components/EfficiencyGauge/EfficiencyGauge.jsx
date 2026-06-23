@@ -26,23 +26,31 @@ export default function EfficiencyGauge({ value, label = 'КПД печи', symb
 
   return (
     <div className="efficiency-gauge">
-      <div className="gauge-glow" style={{ boxShadow: `0 0 40px ${color.glow}` }} />
-      <Progress
-        type="circle"
-        percent={Math.min(value, 100)}
-        size={gaugeSize}
-        strokeColor={{
-          '0%': color.stroke,
-          '100%': color.stroke + 'cc',
-        }}
-        strokeWidth={8}
-        format={() => (
-          <div className="gauge-inner">
-            <span className="gauge-value">{value.toFixed(2)}</span>
-            <span className="gauge-percent">%</span>
-          </div>
-        )}
-      />
+      <div className="gauge-container">
+        <div 
+          className="gauge-glow" 
+          style={{ 
+            boxShadow: `0 0 35px ${color.glow}`,
+            background: 'var(--bg-card)'
+          }} 
+        />
+        <Progress
+          type="circle"
+          percent={Math.min(value, 100)}
+          size={gaugeSize}
+          strokeColor={{
+            '0%': color.stroke,
+            '100%': color.stroke + 'cc',
+          }}
+          strokeWidth={8}
+          format={() => (
+            <div className="gauge-inner">
+              <span className="gauge-value">{value.toFixed(2)}</span>
+              <span className="gauge-percent">%</span>
+            </div>
+          )}
+        />
+      </div>
       <div className="gauge-label">
         <Text strong>{label}</Text>
         <Text type="secondary" className="gauge-symbol">({symbol})</Text>
