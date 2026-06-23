@@ -92,6 +92,8 @@ pipeline {
             echo '❌ Pipeline failed.'
         }
         always {
+            echo 'Cleaning up workspace and unused Docker images...'
+            sh 'docker image prune -f || true'
             cleanWs()
         }
     }
