@@ -13,6 +13,7 @@ services:
     restart: unless-stopped
 
   auth:
+    image: heatbalance-auth:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Auth/HeatBalance.Auth/Dockerfile
@@ -36,6 +37,7 @@ services:
     restart: unless-stopped
 
   dataset:
+    image: heatbalance-dataset:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.DatasetService/Dockerfile
@@ -52,6 +54,7 @@ services:
     restart: unless-stopped
 
   gateway:
+    image: heatbalance-gateway:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Gateway/HeatBalance.Gateway/Dockerfile
@@ -71,6 +74,7 @@ services:
     restart: unless-stopped
 
   conveyor:
+    image: heatbalance-conveyor:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ConveyorKilnService/Dockerfile
@@ -80,6 +84,7 @@ services:
     restart: unless-stopped
 
   chamber:
+    image: heatbalance-chamber:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ChamberKilnService/Dockerfile
@@ -89,6 +94,7 @@ services:
     restart: unless-stopped
 
   electric:
+    image: heatbalance-electric:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ElectricKilnService/Dockerfile
@@ -98,6 +104,7 @@ services:
     restart: unless-stopped
 
   drum:
+    image: heatbalance-drum:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.DrumDryerService/Dockerfile
@@ -107,6 +114,7 @@ services:
     restart: unless-stopped
 
   run-service:
+    image: heatbalance-run:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.RunService/Dockerfile
@@ -120,6 +128,7 @@ services:
     restart: unless-stopped
 
   report:
+    image: heatbalance-report:latest
     build:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ReportService/Dockerfile
@@ -133,6 +142,7 @@ services:
     restart: unless-stopped
 
   frontend:
+    image: heatbalance-frontend:latest
     build:
       context: ./frontend
       dockerfile: Dockerfile
