@@ -78,8 +78,18 @@ pipeline {
             }
             steps {
                 echo 'Deploying application stack via Docker Compose...'
+                echo '=== DEBUGGING START ==='
+                sh 'git status || true'
+                sh 'git log -1 || true'
+                sh 'docker compose config || true'
+                sh 'docker ps -a || true'
+                sh 'docker images || true'
+                echo '=== DEBUGGING END ==='
                 sh "docker compose down --remove-orphans || true"
                 sh "docker compose up -d"
+                echo '=== POST-DEPLOY DEBUG ==='
+                sh "docker ps -a || true"
+                sh "docker inspect heatbalance-frontend || true"
             }
         }
     }
