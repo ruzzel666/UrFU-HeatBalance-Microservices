@@ -49,7 +49,7 @@ pipeline {
 
         stage('Docker Build Services') {
             when {
-                branch 'main'
+                expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
             }
             steps {
                 echo 'Building container images for all services...'
@@ -74,7 +74,7 @@ pipeline {
 
         stage('Deploy') {
             when {
-                branch 'main'
+                expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
             }
             steps {
                 echo 'Deploying application stack via Docker Compose...'
