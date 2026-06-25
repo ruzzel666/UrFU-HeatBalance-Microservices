@@ -77,19 +77,21 @@ pipeline {
                 expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
             }
             steps {
+                echo 'Copying Nginx configuration to permanent location...'
+                sh 'mkdir -p /var/lib/jenkins/app-config/nginx'
+                sh 'cp -rf nginx/nginx.conf /var/lib/jenkins/app-config/nginx/nginx.conf'
+                sh 'cp -rf nginx/ssl /var/lib/jenkins/app-config/nginx/'
+                
                 echo 'Deploying application stack via Docker Compose...'
-                echo '=== DEBUGGING START ==='
-                sh 'git status || true'
-                sh 'git log -1 || true'
-                sh 'docker compose config || true'
-                sh 'docker ps -a || true'
-                sh 'docker images || true'
-                echo '=== DEBUGGING END ==='
-                sh "docker compose down --remove-orphans || true"
-                sh "docker compose up -d"
-                echo '=== POST-DEPLOY DEBUG ==='
-                sh "docker ps -a || true"
-                sh "docker inspect heatbalance-frontend || true"
+                withEnv([
+                    "NGINX_CONF_PATH=/var/lib/jenkins/app-config/nginx/nginx.conf",
+                    "NGINX_SSL_PATH=/var/lib/jenkins/app-config/nginx/ssl"
+                ]) {
+                    sh "docker compose down --remove-orphans || true"
+                    sh "docker compose up -d"
+                    echo '=== POST-DEPLOY DEBUG ==='
+                    sh "docker ps -a || true"
+                }
             }
         }
     }
