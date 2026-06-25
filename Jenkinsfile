@@ -80,7 +80,6 @@ pipeline {
                 echo 'Copying Nginx configuration to permanent location...'
                 sh 'mkdir -p /var/lib/jenkins/app-config/nginx'
                 sh 'cp -rf nginx/nginx.conf /var/lib/jenkins/app-config/nginx/nginx.conf'
-                sh 'cp -rf nginx/ssl /var/lib/jenkins/app-config/nginx/'
                 
                 echo 'Deploying application stack via Docker Compose...'
                 withEnv([
