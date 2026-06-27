@@ -36,44 +36,53 @@ export default function SankeyChart({ items, totalHeat }) {
   const usableHeight = svgHeight - topPadding - bottomPadding;
 
   // Вычисляем высоту элементов на левой стороне (стопка источника)
-  let currentYLeft = topPadding;
-  const leftSegments = validItems.map((item) => {
-    const segmentHeight = (item.percent / 100) * usableHeight;
-    const yStart = currentYLeft;
-    currentYLeft += segmentHeight;
-    return { yStart, yEnd: currentYLeft, height: segmentHeight };
-  });
+  const leftSegments = [];
+  let tempYLeft = topPadding;
+  for (let i = 0; i < validItems.length; i++) {
+    const segmentHeight = (validItems[i].percent / 100) * usableHeight;
+    leftSegments.push({
+      yStart: tempYLeft,
+      yEnd: tempYLeft + segmentHeight,
+      height: segmentHeight
+    });
+    tempYLeft += segmentHeight;
+  }
 
   // Вычисляем высоту элементов на правой стороне (столбики потерь с зазорами)
   const gapSize = 14;
   const totalGapsHeight = (validItems.length - 1) * gapSize;
   const usableHeightRight = Math.max(usableHeight - totalGapsHeight, 50);
 
-  let currentYRight = topPadding;
-  const rightSegments = validItems.map((item) => {
-    // Гарантируем минимальную высоту узла 10px для читаемости мелких долей
-    const calculatedHeight = (item.percent / 100) * usableHeightRight;
+  const initialRightSegments = [];
+  let tempYRight = topPadding;
+  for (let i = 0; i < validItems.length; i++) {
+    const calculatedHeight = (validItems[i].percent / 100) * usableHeightRight;
     const segmentHeight = Math.max(calculatedHeight, 10);
-    const yStart = currentYRight;
-    currentYRight += segmentHeight + gapSize;
-    return { yStart, yEnd: yStart + segmentHeight, height: segmentHeight };
-  });
+    initialRightSegments.push({
+      yStart: tempYRight,
+      yEnd: tempYRight + segmentHeight,
+      height: segmentHeight
+    });
+    tempYRight += segmentHeight + gapSize;
+  }
 
   // Масштабируем высоту правых сегментов обратно, чтобы не выйти за рамки высоты
-  const maxRightY = rightSegments[rightSegments.length - 1].yEnd;
+  const maxRightY = initialRightSegments.length > 0 ? initialRightSegments[initialRightSegments.length - 1].yEnd : topPadding;
   const scaleYFactor = maxRightY > svgHeight - bottomPadding
     ? (usableHeight) / (maxRightY - topPadding)
     : 1;
 
-  if (scaleYFactor !== 1) {
-    let tempY = topPadding;
-    rightSegments.forEach((seg) => {
-      const scaledH = seg.height * scaleYFactor;
-      seg.yStart = tempY;
-      seg.yEnd = tempY + scaledH;
-      seg.height = scaledH;
-      tempY += scaledH + gapSize * scaleYFactor;
+  const rightSegments = [];
+  let currentScaledY = topPadding;
+  for (let i = 0; i < initialRightSegments.length; i++) {
+    const seg = initialRightSegments[i];
+    const scaledHeight = scaleYFactor !== 1 ? seg.height * scaleYFactor : seg.height;
+    rightSegments.push({
+      yStart: currentScaledY,
+      yEnd: currentScaledY + scaledHeight,
+      height: scaledHeight
     });
+    currentScaledY += scaledHeight + gapSize * (scaleYFactor !== 1 ? scaleYFactor : 1);
   }
 
   // Вспомогательная функция для генерации плавной кривой Безье для потока
