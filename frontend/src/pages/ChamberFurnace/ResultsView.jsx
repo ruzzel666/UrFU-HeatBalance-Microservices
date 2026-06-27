@@ -10,6 +10,7 @@ import { useState } from 'react';
 import ResultsTable from '../../components/ResultsTable/ResultsTable';
 import HeatBalanceChart from '../../components/HeatBalanceChart/HeatBalanceChart';
 import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
+import SankeyChart from '../../components/SankeyChart/SankeyChart';
 import './ResultsView.css';
 
 const { Title, Text } = Typography;
@@ -31,6 +32,7 @@ function fmt(num) {
  */
 export default function ResultsView({ data, onBack }) {
   const [balanceMode, setBalanceMode] = useState('no-recirc');
+  const [viewMode, setViewMode] = useState('grid');
 
   const { fuelCombustion, heatBalanceNoRecirculation, heatBalanceWithRecirculation, summary } = data;
 
@@ -256,32 +258,50 @@ export default function ResultsView({ data, onBack }) {
         title={
           <div className="section-header">
             <Title level={4} style={{ margin: 0 }}>Тепловой баланс</Title>
-            <Segmented
-              options={[
-                { label: 'Без рециркуляции', value: 'no-recirc' },
-                { label: 'С рециркуляцией', value: 'recirc' },
-              ]}
-              value={balanceMode}
-              onChange={setBalanceMode}
-              id="balance-mode-toggle"
-            />
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <Segmented
+                options={[
+                  { label: 'Без рециркуляции', value: 'no-recirc' },
+                  { label: 'С рециркуляцией', value: 'recirc' },
+                ]}
+                value={balanceMode}
+                onChange={setBalanceMode}
+                id="balance-mode-toggle"
+              />
+              <Segmented
+                options={[
+                  { label: 'Таблица и график', value: 'grid' },
+                  { label: 'Диаграмма Санкея', value: 'sankey' },
+                ]}
+                value={viewMode}
+                onChange={setViewMode}
+                id="view-mode-toggle"
+              />
+            </div>
           </div>
         }
       >
-        <Row gutter={[24, 24]}>
-          <Col xs={24} xl={14}>
-            <ResultsTable
-              items={activeBalance.items}
-              totalHeat={activeBalance.totalHeat}
-            />
-          </Col>
-          <Col xs={24} xl={10}>
-            <HeatBalanceChart
-              items={activeBalance.items}
-              title="Распределение теплоты"
-            />
-          </Col>
-        </Row>
+        {viewMode === 'grid' ? (
+          <Row gutter={[24, 24]}>
+            <Col xs={24} xl={14}>
+              <ResultsTable
+                items={activeBalance.items}
+                totalHeat={activeBalance.totalHeat}
+              />
+            </Col>
+            <Col xs={24} xl={10}>
+              <HeatBalanceChart
+                items={activeBalance.items}
+                title="Распределение теплоты"
+              />
+            </Col>
+          </Row>
+        ) : (
+          <SankeyChart
+            items={activeBalance.items}
+            totalHeat={activeBalance.totalHeat}
+          />
+        )}
       </Card>
 
       {/* Fuel Combustion Section */}
