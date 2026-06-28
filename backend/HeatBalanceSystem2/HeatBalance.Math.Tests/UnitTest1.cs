@@ -144,4 +144,55 @@ public class UnitTest1
         Assert.InRange(result.LossesKJPerHour, 151_199.9, 151_200.1);
         Assert.True(result.UnaccountedKJPerHour > 0);
     }
+
+    [Fact]
+    public void ConveyorKiln_DetailedCase_PrintValues()
+    {
+        var input = new ConveyorKilnInput
+        {
+            MaterialParameters = new ConveyorMaterialParameters
+            {
+                DryMass = 1200,
+                InitialMoisture = 10,
+                FinalMoisture = 2,
+                InitialTemp = 15,
+                FinalTemp = 85,
+                HeatCapacity = 1.3
+            },
+            TransportParameters = new ConveyorTransportParameters
+            {
+                TransportMass = 600,
+                TransportHeatCapacity = 0.50,
+                TransportInitialTemp = 20,
+                TransportFinalTemp = 70
+            },
+            CombustionParameters = new ConveyorCombustionParameters
+            {
+                LowerHeatValue = 37200,
+                AirExcessRatio = 1.25,
+                AirTemp = 20,
+                ExhaustGasTemp = 130
+            },
+            GeometryParameters = new ConveyorGeometryParameters
+            {
+                Surfaces = new List<ConveyorGeometrySurface>
+                {
+                    new() { Name = "Свод", Area = 20, HeatTransferCoefficient = 8.5, TempDifference = 40 },
+                    new() { Name = "Стены", Area = 35, HeatTransferCoefficient = 9.0, TempDifference = 35 },
+                    new() { Name = "Под", Area = 20, HeatTransferCoefficient = 5.0, TempDifference = 20 }
+                }
+            }
+        };
+
+        var result = HeatBalanceCalculations.Calculate(input);
+        Assert.Equal(DryerUnitType.ConveyorKiln, result.UnitType);
+        Assert.True(result.TotalInputKJPerHour > 0);
+        Assert.True(result.UsefulHeatKJPerHour > 0);
+        Assert.True(result.LossesKJPerHour > 0);
+        Assert.True(result.Efficiency > 0 && result.Efficiency < 1.0);
+        Assert.NotNull(result.FuelCombustion);
+        Assert.NotNull(result.HeatBalanceNoRecirculation);
+        Assert.NotNull(result.HeatBalanceWithRecirculation);
+        Assert.NotNull(result.Summary);
+    }
 }
