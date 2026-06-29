@@ -126,6 +126,7 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
             <Route path="conveyor-furnace" element={<ConveyorFurnacePage />} />
+            <Route path="electric-furnace" element={<ElectricFurnacePage />} />
             <Route path="drum-dryer" element={<DrumDryerPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="admin" element={<AdminPanel />} />

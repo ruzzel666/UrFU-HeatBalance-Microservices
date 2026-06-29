@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, Statistic, Row, Col, Typography, Tag, Button, Alert, Segmented } from 'antd';
+import { Card, Statistic, Row, Col, Typography, Button, Alert, Segmented } from 'antd';
 import {
   FireOutlined,
   ThunderboltOutlined,
@@ -15,14 +15,6 @@ import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
 import SankeyChart from '../../components/SankeyChart/SankeyChart';
 
 const { Title, Text } = Typography;
-
-function fmt(num) {
-  if (num == null) return '—';
-  return num.toLocaleString('ru-RU', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 /**
  * Компонент отображения результатов расчёта электрической сушильной печи.

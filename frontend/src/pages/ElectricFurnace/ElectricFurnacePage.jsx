@@ -326,7 +326,7 @@ export default function ElectricFurnacePage() {
     }
   }, [location.state, form, navigate, messageApi]);
 
-  const handleSubmit = async (values) => {
+  const handleSubmit = async () => {
     setLoading(true);
     try {
       const allFormValues = {

@@ -362,6 +362,7 @@ export default function AdminPanel() {
   const totalCalculationsCount = calculations.length;
   const conveyorCount = calculations.filter((c) => c.calculationType === 1).length;
   const chamberCount = calculations.filter((c) => c.calculationType === 2).length;
+  const electricCount = calculations.filter((c) => c.calculationType === 3).length;
   const drumCount = calculations.filter((c) => c.calculationType === 4).length;
 
   const conveyorPercentage = totalCalculationsCount > 0 ? Math.round((conveyorCount / totalCalculationsCount) * 100) : 0;
