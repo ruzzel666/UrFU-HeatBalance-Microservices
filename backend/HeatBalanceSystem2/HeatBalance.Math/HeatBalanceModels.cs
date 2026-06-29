@@ -180,22 +180,22 @@ public sealed class ElectricGeometryParameters
 public sealed class ElectricKilnInput
 {
     [Range(0.0001, double.MaxValue)]
-    public double WetMaterialMassFlowKgPerHour { get; set; }
+    public double WetMaterialMassFlowKgPerHour { get; set; } = 1000;
 
     [Range(0.0, 0.9999)]
-    public double MoistureInMassFraction { get; set; }
+    public double MoistureInMassFraction { get; set; } = 0.1;
 
     [Range(0.0, 0.9999)]
-    public double MoistureOutMassFraction { get; set; }
+    public double MoistureOutMassFraction { get; set; } = 0.02;
 
-    public double MaterialTempInC { get; set; }
-    public double MaterialTempOutC { get; set; }
+    public double MaterialTempInC { get; set; } = 15;
+    public double MaterialTempOutC { get; set; } = 90;
 
     [Range(0.0, 1.0)]
     public double HeatLossFraction { get; set; } = 0.1;
 
     [Range(0.0, double.MaxValue)]
-    public double ElectricPowerKw { get; set; }
+    public double ElectricPowerKw { get; set; } = 100;
 
     // Detailed structured properties based on the spec
     public ElectricMaterialParameters? MaterialParameters { get; set; }
