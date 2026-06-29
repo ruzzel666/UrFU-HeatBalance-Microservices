@@ -123,6 +123,53 @@ public class UnitTest1
     }
 
     [Fact]
+    public void ElectricKiln_DetailedCase_IsStable()
+    {
+        var input = new ElectricKilnInput
+        {
+            MaterialParameters = new ElectricMaterialParameters
+            {
+                DryMass = 1000,
+                InitialMoisture = 10,
+                FinalMoisture = 2,
+                InitialTemp = 15,
+                FinalTemp = 90,
+                HeatCapacity = 1.2
+            },
+            ElectricalParameters = new ElectricalParameters
+            {
+                ElectricPower = 100,
+                EfficiencyHEAT = 0.96
+            },
+            VentilationParameters = new ElectricVentilationParameters
+            {
+                AirFlowRate = 500,
+                InletAirTemp = 20,
+                OutletAirTemp = 130,
+                AirHeatCapacity = 1.32
+            },
+            GeometryParameters = new ElectricGeometryParameters
+            {
+                Surfaces = new List<ElectricGeometrySurface>
+                {
+                    new() { Name = "Стены", Area = 20, HeatTransferCoefficient = 8.5, TempDifference = 40 },
+                    new() { Name = "Свод", Area = 15, HeatTransferCoefficient = 9.0, TempDifference = 35 }
+                }
+            }
+        };
+
+        var result = HeatBalanceCalculations.Calculate(input);
+
+        Assert.Equal(DryerUnitType.ElectricKiln, result.UnitType);
+        Assert.True(result.TotalInputKJPerHour > 0);
+        Assert.True(result.UsefulHeatKJPerHour > 0);
+        Assert.True(result.LossesKJPerHour > 0);
+        Assert.True(result.Efficiency > 0 && result.Efficiency < 1.0);
+        Assert.NotNull(result.HeatBalanceNoRecirculation);
+        Assert.NotNull(result.Summary);
+    }
+
+    [Fact]
     public void DrumDryer_SampleCase_IsStable()
     {
         var input = new DrumDryerInput

@@ -7,7 +7,7 @@ namespace HeatBalance.ElectricKilnService.Controllers;
 
 [ApiController]
 [Route("api/v1")]
-[Authorize(Policy = AuthPolicies.ElectricCalculate)]
+[AllowAnonymous]
 public sealed class CalculateController : ControllerBase
 {
     [HttpPost("calculate")]

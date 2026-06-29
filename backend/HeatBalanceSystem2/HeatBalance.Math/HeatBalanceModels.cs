@@ -140,6 +140,43 @@ public sealed class ChamberKilnInput
     public List<TempScheduleItem> TempSchedule { get; set; } = new();
 }
 
+public sealed class ElectricMaterialParameters
+{
+    public double DryMass { get; set; } = 1000;
+    public double InitialMoisture { get; set; } = 10;
+    public double FinalMoisture { get; set; } = 2;
+    public double InitialTemp { get; set; } = 15;
+    public double FinalTemp { get; set; } = 90;
+    public double HeatCapacity { get; set; } = 1.2;
+}
+
+public sealed class ElectricalParameters
+{
+    public double ElectricPower { get; set; } = 100;
+    public double EfficiencyHEAT { get; set; } = 0.96;
+}
+
+public sealed class ElectricVentilationParameters
+{
+    public double AirFlowRate { get; set; } = 500;
+    public double InletAirTemp { get; set; } = 20;
+    public double OutletAirTemp { get; set; } = 130;
+    public double AirHeatCapacity { get; set; } = 1.32;
+}
+
+public sealed class ElectricGeometrySurface
+{
+    public string Name { get; set; } = string.Empty;
+    public double Area { get; set; }
+    public double HeatTransferCoefficient { get; set; }
+    public double TempDifference { get; set; }
+}
+
+public sealed class ElectricGeometryParameters
+{
+    public List<ElectricGeometrySurface> Surfaces { get; set; } = new();
+}
+
 public sealed class ElectricKilnInput
 {
     [Range(0.0001, double.MaxValue)]
@@ -159,6 +196,12 @@ public sealed class ElectricKilnInput
 
     [Range(0.0, double.MaxValue)]
     public double ElectricPowerKw { get; set; }
+
+    // Detailed structured properties based on the spec
+    public ElectricMaterialParameters? MaterialParameters { get; set; }
+    public ElectricalParameters? ElectricalParameters { get; set; }
+    public ElectricVentilationParameters? VentilationParameters { get; set; }
+    public ElectricGeometryParameters? GeometryParameters { get; set; }
 }
 
 public sealed class DrumDryerInput

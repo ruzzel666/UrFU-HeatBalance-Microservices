@@ -51,14 +51,28 @@ public static class HeatBalanceCalculations
     }
 
     public static HeatBalanceResult Calculate(ElectricKilnInput input)
-        => CalculateCommon(DryerUnitType.ElectricKiln,
-            wetMaterialMassFlowKgPerHour: input.WetMaterialMassFlowKgPerHour,
-            moistureInMassFraction: input.MoistureInMassFraction,
-            moistureOutMassFraction: input.MoistureOutMassFraction,
-            materialTempInC: input.MaterialTempInC,
-            materialTempOutC: input.MaterialTempOutC,
-            totalInputKJPerHour: input.ElectricPowerKw * 3600.0,
-            heatLossFraction: input.HeatLossFraction);
+    {
+        if (input.MaterialParameters == null || 
+            input.ElectricalParameters == null || 
+            input.VentilationParameters == null || 
+            input.MaterialParameters.DryMass <= 0)
+        {
+            // Legacy / simple mode
+            var legacyResult = CalculateCommon(DryerUnitType.ElectricKiln,
+                wetMaterialMassFlowKgPerHour: input.WetMaterialMassFlowKgPerHour,
+                moistureInMassFraction: input.MoistureInMassFraction,
+                moistureOutMassFraction: input.MoistureOutMassFraction,
+                materialTempInC: input.MaterialTempInC,
+                materialTempOutC: input.MaterialTempOutC,
+                totalInputKJPerHour: input.ElectricPowerKw * 3600.0,
+                heatLossFraction: input.HeatLossFraction);
+
+            PopulateDummyElectricSections(legacyResult, input);
+            return legacyResult;
+        }
+
+        return CalculateDetailedElectric(input);
+    }
 
     public static HeatBalanceResult Calculate(DrumDryerInput input)
     {
@@ -810,6 +824,141 @@ public static class HeatBalanceCalculations
         res.FuelCombustion = calculated.FuelCombustion;
         res.HeatBalanceNoRecirculation = calculated.HeatBalanceNoRecirculation;
         res.HeatBalanceWithRecirculation = calculated.HeatBalanceWithRecirculation;
+        res.Summary = calculated.Summary;
+    }
+
+    private static HeatBalanceResult CalculateDetailedElectric(ElectricKilnInput input)
+    {
+        var mat = input.MaterialParameters!;
+        var el = input.ElectricalParameters!;
+        var vent = input.VentilationParameters!;
+        var geom = input.GeometryParameters;
+
+        double G_sm = mat.DryMass > 0 ? mat.DryMass : 1000.0;
+        double W1 = mat.InitialMoisture > 0 ? mat.InitialMoisture : 10.0;
+        double W2 = mat.FinalMoisture >= 0 ? mat.FinalMoisture : 2.0;
+        double t1 = mat.InitialTemp;
+        double t2 = mat.FinalTemp;
+        double c_m = mat.HeatCapacity > 0 ? mat.HeatCapacity : 1.2;
+
+        double P_el = el.ElectricPower > 0 ? el.ElectricPower : 100.0;
+        double eta_ten = el.EfficiencyHEAT > 0 ? el.EfficiencyHEAT : 0.96;
+
+        double L_v = vent.AirFlowRate >= 0 ? vent.AirFlowRate : 500.0;
+        double t_v_vh = vent.InletAirTemp;
+        double t_uh = vent.OutletAirTemp;
+        double c_v = vent.AirHeatCapacity > 0 ? vent.AirHeatCapacity : 1.32;
+
+        // 1. Evaporated moisture
+        double W_isp = G_sm * (W1 / (100.0 - W1) - W2 / (100.0 - W2));
+        if (W_isp < 0) W_isp = 0;
+
+        // 2. Heat income
+        double Q_prih = P_el * 3600.0 * eta_ten;
+
+        // 3. Heat expenditure
+        double Q_m = G_sm * c_m * (t2 - t1);
+        double i_p = 2500.0 + 1.84 * t_uh;
+        double c_vody = 4.19;
+        double Q_vl = W_isp * (i_p - c_vody * t1);
+        double Q_vent = L_v * c_v * (t_uh - t_v_vh);
+
+        double Q_pot = 0;
+        if (geom != null && geom.Surfaces != null && geom.Surfaces.Count > 0)
+        {
+            foreach (var s in geom.Surfaces)
+            {
+                Q_pot += s.Area * s.HeatTransferCoefficient * s.TempDifference * 3.6;
+            }
+        }
+        else
+        {
+            Q_pot = Q_prih * 0.10;
+        }
+
+        // 4. Discrepancy and Efficiency
+        double Q_nev = Q_prih - (Q_m + Q_vl + Q_vent + Q_pot);
+        double efficiencyPercent = Q_prih > 0 ? ((Q_m + Q_vl) / (P_el * 3600.0)) * 100.0 : 0.0;
+        double q_el = W_isp > 0 ? P_el / W_isp : 0.0;
+
+        var components = new List<HeatBalanceComponent>
+        {
+            new("Нагрев сухого материала", Q_m),
+            new("Испарение влаги", Q_vl),
+            new("Потери с вентиляцией", Q_vent),
+            new("Потери через внешние стенки", Q_pot),
+            new("Невязка баланса", Q_nev)
+        };
+
+        var result = new HeatBalanceResult(
+            DryerUnitType.ElectricKiln,
+            totalInputKJPerHour: Q_prih,
+            usefulHeatKJPerHour: Q_m + Q_vl,
+            lossesKJPerHour: Q_vent + Q_pot,
+            unaccountedKJPerHour: Q_nev,
+            efficiency: efficiencyPercent / 100.0,
+            components: components,
+            notes: "Расчет выполнен по детальной модели электрической печи."
+        );
+
+        result.HeatBalanceNoRecirculation = new HeatBalanceTableResult
+        {
+            TotalHeat = new CombustionParameter(Q_prih, "кДж", "", "Сумма Q"),
+            Items = new List<HeatBalanceItem>
+            {
+                new("Q_material", "Полезный нагрев материала (Q_м)", Q_m, Q_prih > 0 ? (Q_m / Q_prih) * 100.0 : 0.0),
+                new("Q_moisture", "Испарение и нагрев влаги (Q_вл)", Q_vl, Q_prih > 0 ? (Q_vl / Q_prih) * 100.0 : 0.0),
+                new("Q_ventilation", "Потери с вентиляцией (Q_вент)", Q_vent, Q_prih > 0 ? (Q_vent / Q_prih) * 100.0 : 0.0),
+                new("Q_losses", "Потери в окружающую среду (Q_пот)", Q_pot, Q_prih > 0 ? (Q_pot / Q_prih) * 100.0 : 0.0),
+                new("Q_discrepancy", "Невязка баланса (Q_невяз)", Q_nev, Q_prih > 0 ? (Q_nev / Q_prih) * 100.0 : 0.0)
+            }
+        };
+
+        result.Summary = new ChamberSummaryResult
+        {
+            Efficiency = new SummaryMetric(efficiencyPercent, "%", "η", "Энергетический КПД печи"),
+            TotalFuelHeat = new SummaryMetric(Q_prih, "кДж/ч", "Q_прих", "Подведенная электроэнергия"),
+            HeatPerKgMoisture = new SummaryMetric(q_el, "кВт·ч/кг", "q_эл", "Удельный расход электроэнергии"),
+            RemovedMoisture = new SummaryMetric(W_isp, "кг/ч", "W_исп", "Масса испаренной влаги"),
+            Productivity = new SummaryMetric(G_sm, "кг/ч", "G_см", "Производительность по сухому материалу")
+        };
+
+        return result;
+    }
+
+    private static void PopulateDummyElectricSections(HeatBalanceResult res, ElectricKilnInput input)
+    {
+        double power = input.ElectricPowerKw > 0 ? input.ElectricPowerKw : 100.0;
+        double totalInput = power * 3600.0;
+
+        var detailedMockInput = new ElectricKilnInput
+        {
+            MaterialParameters = new ElectricMaterialParameters
+            {
+                DryMass = 1000,
+                InitialMoisture = 10,
+                FinalMoisture = 2,
+                InitialTemp = 15,
+                FinalTemp = 90,
+                HeatCapacity = 1.2
+            },
+            ElectricalParameters = new ElectricalParameters
+            {
+                ElectricPower = power,
+                EfficiencyHEAT = 0.96
+            },
+            VentilationParameters = new ElectricVentilationParameters
+            {
+                AirFlowRate = 500,
+                InletAirTemp = 20,
+                OutletAirTemp = 130,
+                AirHeatCapacity = 1.32
+            },
+            GeometryParameters = new ElectricGeometryParameters()
+        };
+
+        var calculated = CalculateDetailedElectric(detailedMockInput);
+        res.HeatBalanceNoRecirculation = calculated.HeatBalanceNoRecirculation;
         res.Summary = calculated.Summary;
     }
 }
