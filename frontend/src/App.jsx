@@ -5,12 +5,14 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import MainLayout from './components/MainLayout/MainLayout';
 import HomePage from './pages/HomePage/HomePage';
 import ChamberFurnacePage from './pages/ChamberFurnace/ChamberFurnacePage';
+import ConveyorFurnacePage from './pages/ConveyorFurnace/ConveyorFurnacePage';
 import DrumDryerPage from './pages/DrumDryer/DrumDryerPage';
 import ElectricFurnacePage from './pages/ElectricFurnace/ElectricFurnacePage';
 import LoginPage from './pages/Login/LoginPage';
 import RegisterPage from './pages/Register/RegisterPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminPanel from './pages/AdminPanel/AdminPanel';
+import SettingsPage from './pages/Settings/SettingsPage';
 
 export const ThemeContext = createContext({
   themeName: 'light',
@@ -123,8 +125,9 @@ export default function App() {
           }>
             <Route index element={<HomePage />} />
             <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
+            <Route path="conveyor-furnace" element={<ConveyorFurnacePage />} />
             <Route path="drum-dryer" element={<DrumDryerPage />} />
-            <Route path="electric-furnace" element={<ElectricFurnacePage />} />
+            <Route path="settings" element={<SettingsPage />} />
             <Route path="admin" element={<AdminPanel />} />
           </Route>
         </Routes>

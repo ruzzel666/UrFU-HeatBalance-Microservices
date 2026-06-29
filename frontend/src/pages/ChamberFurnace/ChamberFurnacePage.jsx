@@ -277,7 +277,7 @@ export default function ChamberFurnacePage() {
         autoCalc();
       }
     }
-  }, [location.state, form, navigate, messageApi]);
+  }, [location.state, location.pathname, form, navigate, messageApi]);
 
   const handleSubmit = async (values) => {
     setLoading(true);

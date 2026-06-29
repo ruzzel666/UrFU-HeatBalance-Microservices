@@ -10,19 +10,59 @@ public enum DryerUnitType
     DrumDryer = 4
 }
 
+public sealed class ConveyorMaterialParameters
+{
+    public double DryMass { get; set; } = 1000;
+    public double InitialMoisture { get; set; } = 10;
+    public double FinalMoisture { get; set; } = 2;
+    public double InitialTemp { get; set; } = 15;
+    public double FinalTemp { get; set; } = 90;
+    public double HeatCapacity { get; set; } = 1.2;
+}
+
+public sealed class ConveyorTransportParameters
+{
+    public double TransportMass { get; set; } = 500;
+    public double TransportHeatCapacity { get; set; } = 0.48; // steel
+    public double TransportInitialTemp { get; set; } = 20;
+    public double TransportFinalTemp { get; set; } = 75;
+}
+
+public sealed class ConveyorCombustionParameters
+{
+    public double LowerHeatValue { get; set; } = 37222; // kJ/m3 (natural gas)
+    public double AirExcessRatio { get; set; } = 1.2;
+    public double AirTemp { get; set; } = 20;
+    public double ExhaustGasTemp { get; set; } = 140;
+}
+
+public sealed class ConveyorGeometrySurface
+{
+    public string Name { get; set; } = string.Empty;
+    public double Area { get; set; }
+    public double HeatTransferCoefficient { get; set; }
+    public double TempDifference { get; set; }
+}
+
+public sealed class ConveyorGeometryParameters
+{
+    public List<ConveyorGeometrySurface> Surfaces { get; set; } = new();
+}
+
 public sealed class ConveyorKilnInput
 {
+    // Legacy properties for backward compatibility
     [Range(0.0001, double.MaxValue)]
-    public double WetMaterialMassFlowKgPerHour { get; set; }
+    public double WetMaterialMassFlowKgPerHour { get; set; } = 1000;
 
     [Range(0.0, 0.9999)]
-    public double MoistureInMassFraction { get; set; }
+    public double MoistureInMassFraction { get; set; } = 0.1;
 
     [Range(0.0, 0.9999)]
-    public double MoistureOutMassFraction { get; set; }
+    public double MoistureOutMassFraction { get; set; } = 0.02;
 
-    public double MaterialTempInC { get; set; }
-    public double MaterialTempOutC { get; set; }
+    public double MaterialTempInC { get; set; } = 15;
+    public double MaterialTempOutC { get; set; } = 90;
 
     [Range(0.0, 1.0)]
     public double HeatLossFraction { get; set; } = 0.15;
@@ -32,6 +72,12 @@ public sealed class ConveyorKilnInput
 
     [Range(0.0, double.MaxValue)]
     public double FuelMassFlowKgPerHour { get; set; }
+
+    // Detailed structured properties based on the spec
+    public ConveyorMaterialParameters? MaterialParameters { get; set; }
+    public ConveyorTransportParameters? TransportParameters { get; set; }
+    public ConveyorCombustionParameters? CombustionParameters { get; set; }
+    public ConveyorGeometryParameters? GeometryParameters { get; set; }
 }
 
 public sealed class TempScheduleItem

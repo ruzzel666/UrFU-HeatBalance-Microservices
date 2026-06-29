@@ -4,7 +4,7 @@ import {
   HomeOutlined,
   FireOutlined,
   ExperimentOutlined,
-  ThunderboltOutlined,
+  SlidersOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   CloseOutlined,
@@ -53,6 +53,11 @@ export default function MainLayout() {
       key: '/',
       icon: <HomeOutlined />,
       label: 'Главная',
+    },
+    {
+      key: '/conveyor-furnace',
+      icon: <SlidersOutlined />,
+      label: 'Конвейерная печь',
     },
     {
       key: '/chamber-furnace',
@@ -165,6 +170,23 @@ export default function MainLayout() {
         className="sider-menu"
       />
 
+      {/* Settings Menu Item */}
+      <div className="sider-settings-divider" style={{ height: '1px', margin: '4px 20px 8px', background: 'rgba(255, 255, 255, 0.08)' }} />
+      <Menu
+        mode="inline"
+        selectedKeys={[currentKey]}
+        items={[
+          {
+            key: '/settings',
+            icon: <SettingOutlined />,
+            label: 'Настройки',
+          }
+        ]}
+        onClick={handleMenuClick}
+        className="sider-settings-menu"
+        style={{ background: 'transparent', borderInlineEnd: 'none', padding: '0 8px', marginBottom: '8px' }}
+      />
+
       {/* Bottom info */}
       <div className="sider-footer">
         <Text className="sider-footer-text">
@@ -206,6 +228,21 @@ export default function MainLayout() {
             items={activeMenuItems}
             onClick={handleMenuClick}
             className="sider-menu"
+          />
+          <div className="sider-settings-divider" style={{ height: '1px', margin: '4px 20px 8px', background: 'rgba(255, 255, 255, 0.08)' }} />
+          <Menu
+            mode="inline"
+            selectedKeys={[currentKey]}
+            items={[
+              {
+                key: '/settings',
+                icon: <SettingOutlined />,
+                label: 'Настройки',
+              }
+            ]}
+            onClick={handleMenuClick}
+            className="sider-settings-menu"
+            style={{ background: 'transparent', borderInlineEnd: 'none', padding: '0 8px', marginBottom: '8px' }}
           />
           {!collapsed && (
             <div className="sider-footer">
@@ -260,15 +297,6 @@ export default function MainLayout() {
               <span className="badge-dot" />
               <Text className="badge-text">Система расчётов</Text>
             </div>
-            <Button
-              type="text"
-              shape="circle"
-              icon={getThemeIcon(themeName)}
-              onClick={toggleTheme}
-              className="theme-switch-btn"
-              title="Переключить тему"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            />
             <Button
               type="text"
               danger

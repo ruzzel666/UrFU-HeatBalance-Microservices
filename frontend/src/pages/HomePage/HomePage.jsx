@@ -20,6 +20,18 @@ const { Title, Paragraph, Text } = Typography;
 
 const furnaceTypes = [
   {
+    key: 'conveyor',
+    title: 'Конвейерная сушильная печь',
+    description:
+      'Расчёт теплового баланса конвейерной печи: учет непрерывного нагрева и охлаждения транспортного механизма (стальной ленты/тележек), горения газа и теплопотерь через свод, под и стены.',
+    icon: <SlidersOutlined />,
+    path: '/conveyor-furnace',
+    gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
+    tag: 'Демо',
+    tagColor: 'warning',
+    params: '23 параметра',
+  },
+  {
     key: 'chamber',
     title: 'Камерная сушильная печь',
     description:
@@ -56,16 +68,16 @@ const furnaceTypes = [
     params: '21 параметр',
   },
   {
-    key: 'conveyor',
-    title: 'Конвейерная сушильная печь',
+    key: 'electric',
+    title: 'Электрическая сушильная печь',
     description:
-      'Расчёт теплового баланса конвейерной печи: расход влажного материала, испарение влаги, определение КПД и невязки баланса.',
-    icon: <SlidersOutlined />,
-    path: '/conveyor-furnace',
-    gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
+      'Расчёт теплового баланса электрической печи: расход влажного материала, испарение влаги, определение КПД по потребляемой мощности.',
+    icon: <ThunderboltOutlined />,
+    path: '/electric-furnace',
+    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
     tag: 'В разработке',
     tagColor: 'warning',
-    params: '8 параметров',
+    params: '7 параметров',
     inDevelopment: true,
   },
 ];
@@ -121,10 +133,12 @@ export default function HomePage() {
   };
 
   const handleOpen = (record) => {
-    let targetPath = '/drum-dryer';
-    if (record.calculationType === 1) targetPath = '/conveyor-furnace';
-    else if (record.calculationType === 2) targetPath = '/chamber-furnace';
-    else if (record.calculationType === 3) targetPath = '/electric-furnace';
+    const targetPath =
+      record.calculationType === 1
+        ? '/conveyor-furnace'
+        : record.calculationType === 2
+        ? '/chamber-furnace'
+        : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
       navigate(targetPath, {
@@ -143,10 +157,12 @@ export default function HomePage() {
   };
 
   const handleEdit = (record) => {
-    let targetPath = '/drum-dryer';
-    if (record.calculationType === 1) targetPath = '/conveyor-furnace';
-    else if (record.calculationType === 2) targetPath = '/chamber-furnace';
-    else if (record.calculationType === 3) targetPath = '/electric-furnace';
+    const targetPath =
+      record.calculationType === 1
+        ? '/conveyor-furnace'
+        : record.calculationType === 2
+        ? '/chamber-furnace'
+        : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
       navigate(targetPath, {
@@ -179,9 +195,6 @@ export default function HomePage() {
         } else if (type === 2) {
           color = 'orange';
           label = 'Камерная печь';
-        } else if (type === 3) {
-          color = 'purple';
-          label = 'Электрическая печь';
         }
         return (
           <Tag color={color} style={{ padding: '4px 10px', fontSize: '13px' }}>
@@ -194,13 +207,13 @@ export default function HomePage() {
       title: 'Название',
       dataIndex: 'name',
       key: 'name',
-      render: (text) => <Text strong style={{ color: '#f8fafc' }}>{text}</Text>,
+      render: (text) => <Text strong>{text}</Text>,
     },
     {
       title: 'Описание / Комментарий',
       dataIndex: 'comment',
       key: 'comment',
-      render: (text) => text ? <Text style={{ color: '#cbd5e1' }}>{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
+      render: (text) => text ? <Text type="secondary">{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
     },
     {
       title: 'Дата сохранения',
@@ -266,7 +279,7 @@ export default function HomePage() {
         <div className="hero-glow" />
         <div className="hero-content">
           <Tag color="volcano" className="hero-tag">
-            v1.0 · Микросервисная архитектура
+            v1.25 · Микросервисная архитектура
           </Tag>
           <Title level={1} className="hero-title">
             Расчёт теплотехнических

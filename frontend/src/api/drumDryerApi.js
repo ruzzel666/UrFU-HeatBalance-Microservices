@@ -1,10 +1,5 @@
-import axiosInstance from './axiosInstance';
+import axiosInstance, { getUseMocks } from './axiosInstance';
 import { fetchDrumDryerResult as fetchMock } from '../mocks/drumDryerMock';
-
-/**
- * Переключатель мок/реальный API.
- */
-const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 
 /**
  * Расчёт теплотехнических параметров сушильного барабана.
@@ -15,7 +10,7 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
  * @returns {Promise<object>} результаты расчёта
  */
 export async function calculateDrumDryer(inputData, options = {}) {
-  if (USE_MOCKS) {
+  if (getUseMocks()) {
     console.log('[API Mock] calculateDrumDryer', inputData);
     return fetchMock(inputData);
   }
