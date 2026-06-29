@@ -1,7 +1,5 @@
-import axiosInstance from './axiosInstance';
+import axiosInstance, { getUseMocks } from './axiosInstance';
 import { fetchConveyorResult as fetchMock } from '../mocks/conveyorMock';
-
-const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 
 /**
  * Расчёт теплового баланса конвейерной сушильной печи.
@@ -12,7 +10,7 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
  * @returns {Promise<object>} результаты расчёта
  */
 export async function calculateConveyor(inputData, options = {}) {
-  if (USE_MOCKS) {
+  if (getUseMocks()) {
     console.log('[API Mock] calculateConveyor', inputData);
     return fetchMock(inputData);
   }

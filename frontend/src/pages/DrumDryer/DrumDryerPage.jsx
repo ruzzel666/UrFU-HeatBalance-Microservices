@@ -22,7 +22,6 @@ import {
 import {
   ExperimentOutlined,
   FireOutlined,
-  ColumnWidthOutlined,
   ClockCircleOutlined,
   RadiusSettingOutlined,
   SendOutlined,
@@ -180,7 +179,7 @@ export default function DrumDryerPage() {
         autoCalc();
       }
     }
-  }, [location.state, form, navigate, messageApi]);
+  }, [location.state, location.pathname, form, navigate, messageApi]);
 
   const handleSubmit = async (values) => {
     setLoading(true);

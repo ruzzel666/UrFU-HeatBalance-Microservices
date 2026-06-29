@@ -23,13 +23,13 @@ const furnaceTypes = [
     key: 'conveyor',
     title: 'Конвейерная сушильная печь',
     description:
-      'Расчёт теплового баланса конвейерной печи: расход влажного материала, испарение влаги, определение КПД и невязки баланса.',
+      'Расчёт теплового баланса конвейерной печи: учет непрерывного нагрева и охлаждения транспортного механизма (стальной ленты/тележек), горения газа и теплопотерь через свод, под и стены.',
     icon: <SlidersOutlined />,
     path: '/conveyor-furnace',
     gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
     tag: 'Доступен',
     tagColor: 'success',
-    params: '8 параметров',
+    params: '23 параметра',
   },
   {
     key: 'chamber',
@@ -66,19 +66,6 @@ const furnaceTypes = [
     tag: 'В разработке',
     tagColor: 'warning',
     params: '7 параметров',
-    inDevelopment: true,
-  },
-  {
-    key: 'conveyor',
-    title: 'Конвейерная сушильная печь',
-    description:
-      'Расчёт теплового баланса конвейерной печи: расход влажного материала, испарение влаги, определение КПД и невязки баланса.',
-    icon: <SlidersOutlined />,
-    path: '/conveyor-furnace',
-    gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
-    tag: 'В разработке',
-    tagColor: 'warning',
-    params: '8 параметров',
     inDevelopment: true,
   },
 ];
