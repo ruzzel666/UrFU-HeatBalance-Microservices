@@ -55,6 +55,32 @@ const furnaceTypes = [
     tagColor: 'success',
     params: '21 параметр',
   },
+  {
+    key: 'electric',
+    title: 'Электрическая сушильная печь',
+    description:
+      'Расчёт теплового баланса электрической печи: расход влажного материала, испарение влаги, определение КПД по потребляемой мощности.',
+    icon: <ThunderboltOutlined />,
+    path: '/electric-furnace',
+    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
+    tag: 'В разработке',
+    tagColor: 'warning',
+    params: '7 параметров',
+    inDevelopment: true,
+  },
+  {
+    key: 'conveyor',
+    title: 'Конвейерная сушильная печь',
+    description:
+      'Расчёт теплового баланса конвейерной печи: расход влажного материала, испарение влаги, определение КПД и невязки баланса.',
+    icon: <SlidersOutlined />,
+    path: '/conveyor-furnace',
+    gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
+    tag: 'В разработке',
+    tagColor: 'warning',
+    params: '8 параметров',
+    inDevelopment: true,
+  },
 ];
 
 const features = [
@@ -182,13 +208,13 @@ export default function HomePage() {
       title: 'Название',
       dataIndex: 'name',
       key: 'name',
-      render: (text) => <Text strong style={{ color: '#f8fafc' }}>{text}</Text>,
+      render: (text) => <Text strong>{text}</Text>,
     },
     {
       title: 'Описание / Комментарий',
       dataIndex: 'comment',
       key: 'comment',
-      render: (text) => text ? <Text style={{ color: '#cbd5e1' }}>{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
+      render: (text) => text ? <Text type="secondary">{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
     },
     {
       title: 'Дата сохранения',
@@ -275,45 +301,55 @@ export default function HomePage() {
           Выберите тип печи
         </Title>
         <Row gutter={[24, 24]}>
-          {furnaceTypes.map((furnace, index) => (
-            <Col xs={24} lg={12} key={furnace.key}>
-              <Card
-                className={`furnace-card animate-fade-in-up delay-${index + 2}`}
-                hoverable
-                onClick={() => navigate(furnace.path)}
-                id={`card-${furnace.key}`}
-              >
-                <div className="furnace-card-inner">
-                  <div
-                    className="furnace-card-icon"
-                    style={{ background: furnace.gradient }}
-                  >
-                    {furnace.icon}
-                  </div>
-                  <div className="furnace-card-content">
-                    <div className="furnace-card-header">
-                      <Text strong className="furnace-card-title">
-                        {furnace.title}
-                      </Text>
-                      <Tag color={furnace.tagColor}>{furnace.tag}</Tag>
-                    </div>
-                    <Paragraph
-                      className="furnace-card-desc"
-                      type="secondary"
+          {furnaceTypes.map((furnace, index) => {
+            const isDisabled = furnace.inDevelopment;
+            return (
+              <Col xs={24} lg={12} key={furnace.key}>
+                <Card
+                  className={`furnace-card animate-fade-in-up delay-${index + 2} ${isDisabled ? 'furnace-card-disabled' : ''}`}
+                  hoverable={!isDisabled}
+                  onClick={() => !isDisabled && navigate(furnace.path)}
+                  id={`card-${furnace.key}`}
+                  style={isDisabled ? { opacity: 0.5, cursor: 'not-allowed', filter: 'grayscale(60%)' } : {}}
+                >
+                  <div className="furnace-card-inner">
+                    <div
+                      className="furnace-card-icon"
+                      style={{ background: furnace.gradient }}
                     >
-                      {furnace.description}
-                    </Paragraph>
-                    <div className="furnace-card-footer">
-                      <Tag className="param-tag">{furnace.params}</Tag>
-                      <span className="furnace-card-link">
-                        Перейти <ArrowRightOutlined />
-                      </span>
+                      {furnace.icon}
+                    </div>
+                    <div className="furnace-card-content">
+                      <div className="furnace-card-header">
+                        <Text strong className="furnace-card-title">
+                          {furnace.title}
+                        </Text>
+                        <Tag color={furnace.tagColor}>{furnace.tag}</Tag>
+                      </div>
+                      <Paragraph
+                        className="furnace-card-desc"
+                        type="secondary"
+                      >
+                        {furnace.description}
+                      </Paragraph>
+                      <div className="furnace-card-footer">
+                        <Tag className="param-tag">{furnace.params}</Tag>
+                        {isDisabled ? (
+                          <span className="furnace-card-link" style={{ color: '#faad14', fontWeight: 'bold' }}>
+                            В разработке
+                          </span>
+                        ) : (
+                          <span className="furnace-card-link">
+                            Перейти <ArrowRightOutlined />
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Card>
-            </Col>
-          ))}
+                </Card>
+              </Col>
+            );
+          })}
         </Row>
       </section>
 

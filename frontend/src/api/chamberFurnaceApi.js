@@ -1,7 +1,5 @@
-import axiosInstance from './axiosInstance';
+import axiosInstance, { getUseMocks } from './axiosInstance';
 import { fetchChamberFurnaceResult as fetchMock } from '../mocks/chamberFurnaceMock';
-
-const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 
 /**
  * Расчёт теплового баланса камерной сушильной печи.
@@ -12,7 +10,7 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
  * @returns {Promise<object>} результаты расчёта
  */
 export async function calculateChamberFurnace(inputData, options = {}) {
-  if (USE_MOCKS) {
+  if (getUseMocks()) {
     console.log('[API Mock] calculateChamberFurnace', inputData);
     return fetchMock(inputData);
   }
@@ -32,7 +30,7 @@ export async function calculateChamberFurnace(inputData, options = {}) {
  * @returns {Promise<object>} значения по умолчанию
  */
 export async function getChamberFurnaceDefaults() {
-  if (USE_MOCKS) {
+  if (getUseMocks()) {
     return null; // используем локальные defaults
   }
 

@@ -1,7 +1,15 @@
 import axios from 'axios';
 import { message } from 'antd';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const getApiBaseUrl = () => {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
+  const hostname = window.location.hostname;
+  return `http://${hostname}:5000/api`;
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -65,5 +73,17 @@ axiosInstance.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+export function getUseMocks() {
+  const localSetting = localStorage.getItem('vite_use_mocks');
+  if (localSetting !== null) {
+    return localSetting === 'true';
+  }
+  return import.meta.env.VITE_USE_MOCKS !== 'false';
+}
+
+export function setUseMocks(useMocks) {
+  localStorage.setItem('vite_use_mocks', useMocks ? 'true' : 'false');
+}
 
 export default axiosInstance;

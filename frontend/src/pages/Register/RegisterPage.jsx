@@ -14,7 +14,13 @@ export default function RegisterPage() {
   const onFinish = async (values) => {
     setLoading(true);
     try {
-      const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+      const getApiBaseUrl = () => {
+        if (import.meta.env.VITE_API_BASE_URL) {
+          return import.meta.env.VITE_API_BASE_URL;
+        }
+        return `http://${window.location.hostname}:5000/api`;
+      };
+      const apiBaseUrl = getApiBaseUrl();
       const registerUrl = `${apiBaseUrl}/auth/register`;
 
       const response = await axios.post(registerUrl, {

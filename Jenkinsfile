@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    triggers {
+        githubPush()
+    }
+
     environment {
         // Теги для Docker образов
         DOCKER_TAG = "${env.BUILD_NUMBER}"
@@ -45,7 +49,7 @@ pipeline {
 
         stage('Docker Build Services') {
             when {
-                branch 'main'
+                expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
             }
             steps {
                 echo 'Building container images for all services...'
@@ -70,12 +74,23 @@ pipeline {
 
         stage('Deploy') {
             when {
-                branch 'main'
+                expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
             }
             steps {
+                echo 'Copying Nginx configuration to permanent location...'
+                sh 'mkdir -p /var/lib/jenkins/app-config/nginx'
+                sh 'cp -rf nginx/nginx.conf /var/lib/jenkins/app-config/nginx/nginx.conf'
+                
                 echo 'Deploying application stack via Docker Compose...'
-                sh "docker compose down --remove-orphans || true"
-                sh "docker compose up -d"
+                withEnv([
+                    "NGINX_CONF_PATH=/var/lib/jenkins/app-config/nginx/nginx.conf",
+                    "NGINX_SSL_PATH=/var/lib/jenkins/app-config/nginx/ssl"
+                ]) {
+                    sh "docker compose down --remove-orphans || true"
+                    sh "docker compose up -d"
+                    echo '=== POST-DEPLOY DEBUG ==='
+                    sh "docker ps -a || true"
+                }
             }
         }
     }
@@ -88,6 +103,8 @@ pipeline {
             echo '❌ Pipeline failed.'
         }
         always {
+            echo 'Cleaning up workspace and unused Docker images...'
+            sh 'docker image prune -f || true'
             cleanWs()
         }
     }
