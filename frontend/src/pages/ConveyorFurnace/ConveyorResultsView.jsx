@@ -362,7 +362,7 @@ export default function ConveyorResultsView({ data, onBack }) {
             </Col>
           </Row>
         ) : (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0', width: '100%' }}>
             <SankeyChart
               items={activeBalance.items}
               totalHeat={activeBalance.totalHeat}

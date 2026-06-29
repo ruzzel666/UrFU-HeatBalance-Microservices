@@ -51,8 +51,8 @@ const furnaceTypes = [
     icon: <ThunderboltOutlined />,
     path: '/electric-furnace',
     gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
-    tag: 'Доступен',
-    tagColor: 'success',
+    tag: 'Демо',
+    tagColor: 'warning',
     params: '21 параметр',
   },
   {
@@ -125,6 +125,8 @@ export default function HomePage() {
         ? '/conveyor-furnace'
         : record.calculationType === 2
         ? '/chamber-furnace'
+        : record.calculationType === 3
+        ? '/electric-furnace'
         : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
@@ -149,6 +151,8 @@ export default function HomePage() {
         ? '/conveyor-furnace'
         : record.calculationType === 2
         ? '/chamber-furnace'
+        : record.calculationType === 3
+        ? '/electric-furnace'
         : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
@@ -182,6 +186,9 @@ export default function HomePage() {
         } else if (type === 2) {
           color = 'orange';
           label = 'Камерная печь';
+        } else if (type === 3) {
+          color = 'purple';
+          label = 'Электрическая печь';
         }
         return (
           <Tag color={color} style={{ padding: '4px 10px', fontSize: '13px' }}>

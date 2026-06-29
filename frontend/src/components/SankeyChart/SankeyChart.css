@@ -5,6 +5,8 @@
   border-radius: 12px;
   padding: 16px;
   margin-top: 16px;
+  width: 100%;
+  max-width: 1020px;
 }
 
 .sankey-wrapper {

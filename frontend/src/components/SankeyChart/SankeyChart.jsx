@@ -21,12 +21,21 @@ export default function SankeyChart({ items, totalHeat }) {
 
   if (!items || items.length === 0 || !totalHeat) return null;
 
-  // Фильтруем элементы с нулевой или отрицательной долей для предотвращения математических ошибок
-  const validItems = items.filter((item) => item.percent > 0);
+  // Фильтруем элементы с положительным значением расхода
+  const validItems = items.filter((item) => item.value > 0);
   if (validItems.length === 0) return null;
 
+  // Вычисляем сумму всех положительных расходов для визуального масштабирования до 100%
+  const totalValueSum = validItems.reduce((sum, item) => sum + item.value, 0);
+
+  // Каждому элементу вычисляем визуальный процент от общей суммы расходов
+  const itemsWithVisualPercent = validItems.map((item) => ({
+    ...item,
+    visualPercent: totalValueSum > 0 ? (item.value / totalValueSum) * 100 : 0
+  }));
+
   const svgWidth = 960;
-  const svgHeight = 420;
+  const svgHeight = 440;
   const topPadding = 36;
   const bottomPadding = 36;
   const leftX = 180;
@@ -35,11 +44,11 @@ export default function SankeyChart({ items, totalHeat }) {
   const rightWidth = 16;
   const usableHeight = svgHeight - topPadding - bottomPadding;
 
-  // Вычисляем высоту элементов на левой стороне (стопка источника)
+  // Вычисляем высоту сегментов на левой стороне (стопка источника)
   const leftSegments = [];
   let tempYLeft = topPadding;
-  for (let i = 0; i < validItems.length; i++) {
-    const segmentHeight = (validItems[i].percent / 100) * usableHeight;
+  for (let i = 0; i < itemsWithVisualPercent.length; i++) {
+    const segmentHeight = (itemsWithVisualPercent[i].visualPercent / 100) * usableHeight;
     leftSegments.push({
       yStart: tempYLeft,
       yEnd: tempYLeft + segmentHeight,
@@ -48,16 +57,16 @@ export default function SankeyChart({ items, totalHeat }) {
     tempYLeft += segmentHeight;
   }
 
-  // Вычисляем высоту элементов на правой стороне (столбики потерь с зазорами)
+  // Вычисляем высоту сегментов на правой стороне (столбики потерь с зазорами)
   const gapSize = 14;
-  const totalGapsHeight = (validItems.length - 1) * gapSize;
+  const totalGapsHeight = (itemsWithVisualPercent.length - 1) * gapSize;
   const usableHeightRight = Math.max(usableHeight - totalGapsHeight, 50);
 
   const initialRightSegments = [];
   let tempYRight = topPadding;
-  for (let i = 0; i < validItems.length; i++) {
-    const calculatedHeight = (validItems[i].percent / 100) * usableHeightRight;
-    const segmentHeight = Math.max(calculatedHeight, 10);
+  for (let i = 0; i < itemsWithVisualPercent.length; i++) {
+    const calculatedHeight = (itemsWithVisualPercent[i].visualPercent / 100) * usableHeightRight;
+    const segmentHeight = Math.max(calculatedHeight, 12);
     initialRightSegments.push({
       yStart: tempYRight,
       yEnd: tempYRight + segmentHeight,
@@ -105,7 +114,7 @@ export default function SankeyChart({ items, totalHeat }) {
         <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} width="100%" height="100%">
           <defs>
             {/* Градиенты для потоков */}
-            {validItems.map((item, index) => {
+            {itemsWithVisualPercent.map((item, index) => {
               const color = COLORS[index % COLORS.length];
               return (
                 <linearGradient
@@ -130,7 +139,7 @@ export default function SankeyChart({ items, totalHeat }) {
           </defs>
 
           {/* 1. Потоки (Связи Безье) */}
-          {validItems.map((item, index) => {
+          {itemsWithVisualPercent.map((item, index) => {
             const leftSeg = leftSegments[index];
             const rightSeg = rightSegments[index];
             const isHovered = hoveredIndex === index;
@@ -181,7 +190,7 @@ export default function SankeyChart({ items, totalHeat }) {
           </g>
 
           {/* 3. Правые узлы (Приемники - Статьи расходов) */}
-          {validItems.map((item, index) => {
+          {itemsWithVisualPercent.map((item, index) => {
             const rightSeg = rightSegments[index];
             const color = COLORS[index % COLORS.length];
             const isHovered = hoveredIndex === index;
@@ -239,13 +248,13 @@ export default function SankeyChart({ items, totalHeat }) {
           <div className="sankey-tooltip-content animate-fade-in">
             <span className="tooltip-dot" style={{ backgroundColor: COLORS[hoveredIndex % COLORS.length] }} />
             <span className="tooltip-label">
-              <strong>{validItems[hoveredIndex].label}</strong>:
+              <strong>{itemsWithVisualPercent[hoveredIndex].label}</strong>:
             </span>
             <span className="tooltip-value">
-              {validItems[hoveredIndex].value.toLocaleString('ru-RU', { minimumFractionDigits: 2 })} {validItems[hoveredIndex].unit}
+              {itemsWithVisualPercent[hoveredIndex].value.toLocaleString('ru-RU', { minimumFractionDigits: 2 })} {itemsWithVisualPercent[hoveredIndex].unit}
             </span>
             <span className="tooltip-percentage">
-              ({validItems[hoveredIndex].percent.toFixed(2)}%)
+              ({itemsWithVisualPercent[hoveredIndex].percent.toFixed(2)}%)
             </span>
           </div>
         ) : (

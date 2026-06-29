@@ -117,6 +117,8 @@ export default function AdminPanel() {
         ? '/conveyor-furnace'
         : record.calculationType === 2
         ? '/chamber-furnace'
+        : record.calculationType === 3
+        ? '/electric-furnace'
         : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
@@ -141,6 +143,8 @@ export default function AdminPanel() {
         ? '/conveyor-furnace'
         : record.calculationType === 2
         ? '/chamber-furnace'
+        : record.calculationType === 3
+        ? '/electric-furnace'
         : '/drum-dryer';
     try {
       const inputData = JSON.parse(record.inputJson);
@@ -299,6 +303,9 @@ export default function AdminPanel() {
         } else if (type === 2) {
           color = 'orange';
           label = 'Камерная печь';
+        } else if (type === 3) {
+          color = 'purple';
+          label = 'Электрическая печь';
         }
         return <Tag color={color}>{label}</Tag>;
       },
