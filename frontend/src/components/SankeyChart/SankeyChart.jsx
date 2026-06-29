@@ -25,13 +25,13 @@ export default function SankeyChart({ items, totalHeat }) {
   const validItems = items.filter((item) => item.percent > 0);
   if (validItems.length === 0) return null;
 
-  const svgWidth = 650;
-  const svgHeight = 360;
-  const topPadding = 30;
-  const bottomPadding = 30;
-  const leftX = 120;
+  const svgWidth = 960;
+  const svgHeight = 420;
+  const topPadding = 36;
+  const bottomPadding = 36;
+  const leftX = 180;
   const leftWidth = 24;
-  const rightX = 430;
+  const rightX = 640;
   const rightWidth = 16;
   const usableHeight = svgHeight - topPadding - bottomPadding;
 

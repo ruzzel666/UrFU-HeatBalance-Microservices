@@ -27,8 +27,8 @@ const furnaceTypes = [
     icon: <SlidersOutlined />,
     path: '/conveyor-furnace',
     gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
-    tag: 'Доступен',
-    tagColor: 'success',
+    tag: 'Демо',
+    tagColor: 'warning',
     params: '23 параметра',
   },
   {
@@ -267,7 +267,7 @@ export default function HomePage() {
         <div className="hero-glow" />
         <div className="hero-content">
           <Tag color="volcano" className="hero-tag">
-            v1.0 · Микросервисная архитектура
+            v1.25 · Микросервисная архитектура
           </Tag>
           <Title level={1} className="hero-title">
             Расчёт теплотехнических
