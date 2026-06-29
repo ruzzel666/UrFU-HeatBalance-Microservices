@@ -20,7 +20,10 @@ export async function calculateElectric(inputData, options = {}) {
   const accept = options.accept || 'application/json';
 
   const response = await axiosInstance.post('/electric/calculate', inputData, {
-    headers: { Accept: accept },
+    headers: { 
+      Accept: accept,
+      'X-Skip-Auth-Redirect': 'true'
+    },
   });
 
   return response.data;

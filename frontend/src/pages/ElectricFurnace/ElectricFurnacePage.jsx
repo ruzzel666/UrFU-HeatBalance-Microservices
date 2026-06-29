@@ -31,29 +31,78 @@ import './ElectricFurnacePage.css';
 
 const { Title, Text } = Typography;
 
-/* ===== Default values corresponding to standard test case (in %) ===== */
+/* ===== Default values corresponding to standard test case ===== */
 const defaultValues = {
-  wetMaterialMassFlowKgPerHour: 1000,
-  moistureInMassFraction: 30, // 30%
-  moistureOutMassFraction: 10, // 10%
-  materialTempInC: 20,
-  materialTempOutC: 80,
-  heatLossFraction: 10, // 10%
-  electricPowerKw: 200,
+  // Material
+  dryMass: 1000,
+  initialMoisture: 10,
+  finalMoisture: 2,
+  initialTemp: 15,
+  finalTemp: 90,
+  heatCapacity: 1.2,
+
+  // Electrical
+  electricPower: 100,
+  efficiencyHEAT: 0.96,
+
+  // Ventilation
+  airFlowRate: 500,
+  inletAirTemp: 20,
+  outletAirTemp: 130,
+  airHeatCapacity: 1.32,
+
+  // Geometry
+  wallsArea: 20,
+  wallsHtc: 8.5,
+  wallsTempDiff: 40,
+
+  vaultArea: 15,
+  vaultHtc: 9.0,
+  vaultTempDiff: 35,
+
+  doorsArea: 5,
+  doorsHtc: 10.0,
+  doorsTempDiff: 45
 };
 
 /* ===== Field definitions per tab ===== */
 const materialFields = [
-  { name: 'wetMaterialMassFlowKgPerHour', label: 'Расход влажного материала', unit: 'кг/ч', symbol: 'Gвл', min: 0.0001, max: 1000000 },
-  { name: 'moistureInMassFraction', label: 'Начальная влажность материала', unit: '%', symbol: 'W₁нач', min: 0, max: 99.99, step: 0.1 },
-  { name: 'moistureOutMassFraction', label: 'Конечная влажность материала', unit: '%', symbol: 'W₂кон', min: 0, max: 99.99, step: 0.1 },
-  { name: 'materialTempInC', label: 'Температура на входе', unit: '°С', symbol: 'tм.нач', min: -50, max: 1000 },
-  { name: 'materialTempOutC', label: 'Температура на выходе', unit: '°С', symbol: 'tм.кон', min: -50, max: 1000 },
+  { name: 'dryMass', label: 'Масса сухого материала', unit: 'кг/ч', symbol: 'Gс.м', min: 0.0001, max: 1000000 },
+  { name: 'initialMoisture', label: 'Начальная влажность материала', unit: '%', symbol: 'W₁', min: 0, max: 99.99, step: 0.1 },
+  { name: 'finalMoisture', label: 'Конечная влажность материала', unit: '%', symbol: 'W₂', min: 0, max: 99.99, step: 0.1 },
+  { name: 'initialTemp', label: 'Начальная температура материала', unit: '°С', symbol: 't₁', min: -50, max: 1000 },
+  { name: 'finalTemp', label: 'Конечная температура материала', unit: '°С', symbol: 't₂', min: -50, max: 1000 },
+  { name: 'heatCapacity', label: 'Теплоемкость сухого материала', unit: 'кДж/(кг·°С)', symbol: 'cм', min: 0.0001, max: 100, step: 0.01 },
 ];
 
-const electricFields = [
-  { name: 'electricPowerKw', label: 'Электрическая мощность', unit: 'кВт', symbol: 'Pэл', min: 0.0001, max: 1000000 },
-  { name: 'heatLossFraction', label: 'Доля теплопотерь', unit: '%', symbol: 'qпот', min: 0, max: 100, step: 0.1 },
+const electricalFields = [
+  { name: 'electricPower', label: 'Электрическая мощность ТЭНов', unit: 'кВт', symbol: 'Pэл', min: 0.0001, max: 1000000 },
+  { name: 'efficiencyHEAT', label: 'Тепловой КПД ТЭНов', unit: 'доля', symbol: 'ηтэн', min: 0.0001, max: 1.0, step: 0.01 },
+];
+
+const ventilationFields = [
+  { name: 'airFlowRate', label: 'Расход вентиляционного воздуха', unit: 'м³/ч', symbol: 'Lв', min: 0, max: 1000000 },
+  { name: 'inletAirTemp', label: 'Температура входящего воздуха', unit: '°С', symbol: 'tв.вх', min: -50, max: 1000 },
+  { name: 'outletAirTemp', label: 'Температура уходящего воздуха', unit: '°С', symbol: 'tух', min: -50, max: 1000 },
+  { name: 'airHeatCapacity', label: 'Удельная теплоемкость воздуха', unit: 'кДж/(м³·°С)', symbol: 'cв', min: 0.0001, max: 100, step: 0.01 },
+];
+
+const wallsFields = [
+  { name: 'wallsArea', label: 'Площадь стен печи', unit: 'м²', symbol: 'Fст', min: 0.0001, max: 100000 },
+  { name: 'wallsHtc', label: 'Коэффициент теплоотдачи стен', unit: 'Вт/(м²·°С)', symbol: 'αст', min: 0, max: 1000, step: 0.1 },
+  { name: 'wallsTempDiff', label: 'Перепад температур на стенах', unit: '°С', symbol: 'Δtст', min: 0, max: 1000 },
+];
+
+const vaultFields = [
+  { name: 'vaultArea', label: 'Площадь свода печи', unit: 'м²', symbol: 'Fсв', min: 0.0001, max: 100000 },
+  { name: 'vaultHtc', label: 'Коэффициент теплоотдачи свода', unit: 'Вт/(м²·°С)', symbol: 'αсв', min: 0, max: 1000, step: 0.1 },
+  { name: 'vaultTempDiff', label: 'Перепад температур на своде', unit: '°С', symbol: 'Δtсв', min: 0, max: 1000 },
+];
+
+const doorsFields = [
+  { name: 'doorsArea', label: 'Площадь дверец печи', unit: 'м²', symbol: 'Fдв', min: 0.0001, max: 100000 },
+  { name: 'doorsHtc', label: 'Коэффициент теплоотдачи дверец', unit: 'Вт/(м²·°С)', symbol: 'αдв', min: 0, max: 1000, step: 0.1 },
+  { name: 'doorsTempDiff', label: 'Перепад температур на дверцах', unit: '°С', symbol: 'Δtдв', min: 0, max: 1000 },
 ];
 
 /* ===== Helper: render fields as a grid ===== */
@@ -76,10 +125,10 @@ function renderFieldsGrid(fields, formInstance = null) {
         ];
 
         // Дополнительное правило проверки для конечной влажности
-        if (field.name === 'moistureOutMassFraction' && formInstance) {
+        if (field.name === 'finalMoisture' && formInstance) {
           rules.push(({ getFieldValue }) => ({
             validator(_, value) {
-              const initial = getFieldValue('moistureInMassFraction');
+              const initial = getFieldValue('initialMoisture');
               if (value !== undefined && initial !== undefined && value > initial) {
                 return Promise.reject(new Error('Конечная влажность не может быть больше начальной'));
               }
@@ -129,34 +178,128 @@ export default function ElectricFurnacePage() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // Вспомогательная функция для маппинга плоских значений формы в структуру API
+  const mapFormToApi = (formValues) => {
+    return {
+      materialParameters: {
+        dryMass: formValues.dryMass,
+        initialMoisture: formValues.initialMoisture,
+        finalMoisture: formValues.finalMoisture,
+        initialTemp: formValues.initialTemp,
+        finalTemp: formValues.finalTemp,
+        heatCapacity: formValues.heatCapacity
+      },
+      electricalParameters: {
+        electricPower: formValues.electricPower,
+        efficiencyHEAT: formValues.efficiencyHEAT
+      },
+      ventilationParameters: {
+        airFlowRate: formValues.airFlowRate,
+        inletAirTemp: formValues.inletAirTemp,
+        outletAirTemp: formValues.outletAirTemp,
+        airHeatCapacity: formValues.airHeatCapacity
+      },
+      geometryParameters: {
+        surfaces: [
+          {
+            name: 'Стены',
+            area: formValues.wallsArea,
+            heatTransferCoefficient: formValues.wallsHtc,
+            tempDifference: formValues.wallsTempDiff
+          },
+          {
+            name: 'Свод',
+            area: formValues.vaultArea,
+            heatTransferCoefficient: formValues.vaultHtc,
+            tempDifference: formValues.vaultTempDiff
+          },
+          {
+            name: 'Дверцы',
+            area: formValues.doorsArea,
+            heatTransferCoefficient: formValues.doorsHtc,
+            tempDifference: formValues.doorsTempDiff
+          }
+        ]
+      }
+    };
+  };
+
   useEffect(() => {
     if (location.state?.initialValues) {
-      // Исходные значения из БД хранят влажность и теплопотери как доли (0..1), 
-      // конвертируем обратно в проценты (0..100) для отображения на форме.
-      // Обрабатываем как PascalCase, так и camelCase (для обратной совместимости с сохраненными данными)
       const initVals = location.state.initialValues;
-      const moistureIn = initVals.moistureInMassFraction !== undefined ? initVals.moistureInMassFraction : initVals.MoistureInMassFraction;
-      const moistureOut = initVals.moistureOutMassFraction !== undefined ? initVals.moistureOutMassFraction : initVals.MoistureOutMassFraction;
-      const heatLoss = initVals.heatLossFraction !== undefined ? initVals.heatLossFraction : initVals.HeatLossFraction;
+      let valuesToSet = { ...defaultValues };
 
-      const valuesInPercent = {
-        wetMaterialMassFlowKgPerHour: initVals.wetMaterialMassFlowKgPerHour !== undefined ? initVals.wetMaterialMassFlowKgPerHour : initVals.WetMaterialMassFlowKgPerHour,
-        moistureInMassFraction: (moistureIn || 0) * 100,
-        moistureOutMassFraction: (moistureOut || 0) * 100,
-        materialTempInC: initVals.materialTempInC !== undefined ? initVals.materialTempInC : initVals.MaterialTempInC,
-        materialTempOutC: initVals.materialTempOutC !== undefined ? initVals.materialTempOutC : initVals.MaterialTempOutC,
-        electricPowerKw: initVals.electricPowerKw !== undefined ? initVals.electricPowerKw : initVals.ElectricPowerKw,
-        heatLossFraction: (heatLoss || 0) * 100,
-      };
+      if (initVals.materialParameters || initVals.MaterialParameters) {
+        // Детальный режим
+        const mat = initVals.materialParameters || initVals.MaterialParameters;
+        const el = initVals.electricalParameters || initVals.ElectricalParameters;
+        const vent = initVals.ventilationParameters || initVals.VentilationParameters;
+        const geom = initVals.geometryParameters || initVals.GeometryParameters;
+
+        const walls = geom?.surfaces?.find(s => s.name === 'Стены' || s.Name === 'Стены') || geom?.Surfaces?.find(s => s.name === 'Стены' || s.Name === 'Стены');
+        const vault = geom?.surfaces?.find(s => s.name === 'Свод' || s.Name === 'Свод') || geom?.Surfaces?.find(s => s.name === 'Свод' || s.Name === 'Свод');
+        const doors = geom?.surfaces?.find(s => s.name === 'Дверцы' || s.Name === 'Дверцы') || geom?.Surfaces?.find(s => s.name === 'Дверцы' || s.Name === 'Дверцы');
+
+        valuesToSet = {
+          dryMass: mat.dryMass !== undefined ? mat.dryMass : mat.DryMass,
+          initialMoisture: mat.initialMoisture !== undefined ? mat.initialMoisture : mat.InitialMoisture,
+          finalMoisture: mat.finalMoisture !== undefined ? mat.finalMoisture : mat.FinalMoisture,
+          initialTemp: mat.initialTemp !== undefined ? mat.initialTemp : mat.InitialTemp,
+          finalTemp: mat.finalTemp !== undefined ? mat.finalTemp : mat.FinalTemp,
+          heatCapacity: mat.heatCapacity !== undefined ? mat.heatCapacity : mat.HeatCapacity,
+
+          electricPower: el.electricPower !== undefined ? el.electricPower : el.ElectricPower,
+          efficiencyHEAT: el.efficiencyHEAT !== undefined ? el.efficiencyHEAT : el.EfficiencyHEAT,
+
+          airFlowRate: vent.airFlowRate !== undefined ? vent.airFlowRate : vent.AirFlowRate,
+          inletAirTemp: vent.inletAirTemp !== undefined ? vent.inletAirTemp : vent.InletAirTemp,
+          outletAirTemp: vent.outletAirTemp !== undefined ? vent.outletAirTemp : vent.OutletAirTemp,
+          airHeatCapacity: vent.airHeatCapacity !== undefined ? vent.airHeatCapacity : vent.AirHeatCapacity,
+
+          wallsArea: walls ? (walls.area !== undefined ? walls.area : walls.Area) : 20,
+          wallsHtc: walls ? (walls.heatTransferCoefficient !== undefined ? walls.heatTransferCoefficient : walls.HeatTransferCoefficient) : 8.5,
+          wallsTempDiff: walls ? (walls.tempDifference !== undefined ? walls.tempDifference : walls.TempDifference) : 40,
+
+          vaultArea: vault ? (vault.area !== undefined ? vault.area : vault.Area) : 15,
+          vaultHtc: vault ? (vault.heatTransferCoefficient !== undefined ? vault.heatTransferCoefficient : vault.HeatTransferCoefficient) : 9.0,
+          vaultTempDiff: vault ? (vault.tempDifference !== undefined ? vault.tempDifference : vault.TempDifference) : 35,
+
+          doorsArea: doors ? (doors.area !== undefined ? doors.area : doors.Area) : 5,
+          doorsHtc: doors ? (doors.heatTransferCoefficient !== undefined ? doors.heatTransferCoefficient : doors.HeatTransferCoefficient) : 10.0,
+          doorsTempDiff: doors ? (doors.tempDifference !== undefined ? doors.tempDifference : doors.TempDifference) : 45,
+        };
+      } else {
+        // Конвертация из устаревших свойств
+        const wetFlow = initVals.wetMaterialMassFlowKgPerHour !== undefined ? initVals.wetMaterialMassFlowKgPerHour : initVals.WetMaterialMassFlowKgPerHour;
+        const moistureIn = initVals.moistureInMassFraction !== undefined ? initVals.moistureInMassFraction : initVals.MoistureInMassFraction;
+        const moistureOut = initVals.moistureOutMassFraction !== undefined ? initVals.moistureOutMassFraction : initVals.MoistureOutMassFraction;
+        const heatLoss = initVals.heatLossFraction !== undefined ? initVals.heatLossFraction : initVals.HeatLossFraction;
+        const elPower = initVals.electricPowerKw !== undefined ? initVals.electricPowerKw : initVals.ElectricPowerKw;
+
+        const wIn = moistureIn > 1 ? moistureIn / 100 : moistureIn || 0.1;
+        const wOut = moistureOut > 1 ? moistureOut / 100 : moistureOut || 0.02;
+        const dryMass = (wetFlow || 1000) * (1 - wIn);
+
+        valuesToSet = {
+          ...defaultValues,
+          dryMass: Math.round(dryMass),
+          initialMoisture: wIn * 100,
+          finalMoisture: wOut * 100,
+          initialTemp: initVals.materialTempInC !== undefined ? initVals.materialTempInC : (initVals.MaterialTempInC || 15),
+          finalTemp: initVals.materialTempOutC !== undefined ? initVals.materialTempOutC : (initVals.MaterialTempOutC || 90),
+          electricPower: elPower || 100,
+          efficiencyHEAT: 1 - (heatLoss > 1 ? heatLoss / 100 : heatLoss || 0.10)
+        };
+      }
 
       form.setFieldsValue({
-        ...valuesInPercent,
+        ...valuesToSet,
         variantName: location.state.name,
         variantComment: location.state.comment
       });
 
       if (location.state.autoCalculate) {
-        // Очищаем авто-расчет из стейта во избежание циклов
+        // Очищаем авто-расчет из стейта во избежание бесконечных циклов
         navigate(location.pathname, {
           replace: true,
           state: {
@@ -168,16 +311,7 @@ export default function ElectricFurnacePage() {
         const autoCalc = async () => {
           setLoading(true);
           try {
-            // Вызываем расчет API с нормализованными camelCase значениями
-            const inputDataForApi = {
-              wetMaterialMassFlowKgPerHour: valuesInPercent.wetMaterialMassFlowKgPerHour,
-              moistureInMassFraction: moistureIn,
-              moistureOutMassFraction: moistureOut,
-              materialTempInC: valuesInPercent.materialTempInC,
-              materialTempOutC: valuesInPercent.materialTempOutC,
-              electricPowerKw: valuesInPercent.electricPowerKw,
-              heatLossFraction: heatLoss
-            };
+            const inputDataForApi = mapFormToApi(valuesToSet);
             const data = await calculateElectric(inputDataForApi);
             setResults(data);
           } catch (err) {
@@ -195,7 +329,6 @@ export default function ElectricFurnacePage() {
   const handleSubmit = async (values) => {
     setLoading(true);
     try {
-      // Получаем абсолютно все значения из стора формы (включая неактивные/неотрендеренные вкладки)
       const allFormValues = {
         ...defaultValues,
         ...form.getFieldsValue(true)
@@ -204,22 +337,8 @@ export default function ElectricFurnacePage() {
       console.log('Submitted values (all):', allFormValues);
       messageApi.success('Данные отправлены на расчёт!');
 
-      const { variantName, variantComment, ...rawInput } = allFormValues;
-
-      // Конвертируем проценты обратно в доли перед отправкой
-      const calculationInput = {
-        ...rawInput,
-      };
-
-      if (calculationInput.moistureInMassFraction !== undefined && calculationInput.moistureInMassFraction !== null) {
-        calculationInput.moistureInMassFraction = calculationInput.moistureInMassFraction / 100;
-      }
-      if (calculationInput.moistureOutMassFraction !== undefined && calculationInput.moistureOutMassFraction !== null) {
-        calculationInput.moistureOutMassFraction = calculationInput.moistureOutMassFraction / 100;
-      }
-      if (calculationInput.heatLossFraction !== undefined && calculationInput.heatLossFraction !== null) {
-        calculationInput.heatLossFraction = calculationInput.heatLossFraction / 100;
-      }
+      const { variantName, variantComment } = allFormValues;
+      const calculationInput = mapFormToApi(allFormValues);
 
       // Сохраняем/обновляем вариант в бд
       try {
@@ -246,8 +365,9 @@ export default function ElectricFurnacePage() {
 
       const data = await calculateElectric(calculationInput);
       setResults(data);
-    } catch {
-      messageApi.error('Ошибка при отправке данных');
+    } catch (err) {
+      console.error('Calculation error:', err);
+      messageApi.error('Ошибка при отправке данных на расчёт.');
     } finally {
       setLoading(false);
     }
@@ -269,7 +389,7 @@ export default function ElectricFurnacePage() {
       children: (
         <div className="tab-content">
           <Text type="secondary" className="tab-description">
-            Характеристики высушиваемого материала: расход, влажность на входе/выходе, температуры.
+            Характеристики высушиваемого материала: массы сухого вещества, влажность, температура и теплоемкость.
           </Text>
           {renderFieldsGrid(materialFields, form)}
         </div>
@@ -285,9 +405,48 @@ export default function ElectricFurnacePage() {
       children: (
         <div className="tab-content">
           <Text type="secondary" className="tab-description">
-            Электрическая мощность нагревателей и доля потерь тепла в окружающую среду.
+            Параметры электропотребления: мощность ТЭНов и тепловой КПД нагревателей.
           </Text>
-          {renderFieldsGrid(electricFields, form)}
+          {renderFieldsGrid(electricalFields, form)}
+        </div>
+      ),
+    },
+    {
+      key: 'ventilation',
+      label: (
+        <span>
+          <SendOutlined /> Вентиляция
+        </span>
+      ),
+      children: (
+        <div className="tab-content">
+          <Text type="secondary" className="tab-description">
+            Режимы вентиляции рабочего пространства для удаления испаряющейся влаги.
+          </Text>
+          {renderFieldsGrid(ventilationFields, form)}
+        </div>
+      ),
+    },
+    {
+      key: 'geometry',
+      label: (
+        <span>
+          <SlidersOutlined /> Геометрия и теплопотери
+        </span>
+      ),
+      children: (
+        <div className="tab-content">
+          <Text type="secondary" className="tab-description">
+            Площади поверхностей печи, перепады температур и теплопроводность для расчета потерь в среду.
+          </Text>
+          <Title level={5} style={{ marginTop: 0, marginBottom: 12 }}>Теплопотери через стены</Title>
+          {renderFieldsGrid(wallsFields, form)}
+          <Divider style={{ margin: '16px 0' }} />
+          <Title level={5} style={{ marginTop: 0, marginBottom: 12 }}>Теплопотери через свод</Title>
+          {renderFieldsGrid(vaultFields, form)}
+          <Divider style={{ margin: '16px 0' }} />
+          <Title level={5} style={{ marginTop: 0, marginBottom: 12 }}>Теплопотери через дверцы</Title>
+          {renderFieldsGrid(doorsFields, form)}
         </div>
       ),
     },
@@ -333,7 +492,7 @@ export default function ElectricFurnacePage() {
           </Title>
           <Text type="secondary">Расчёт теплового баланса · Ввод исходных данных</Text>
         </div>
-        <Tag color="success" className="page-header-tag">7 параметров</Tag>
+        <Tag color="success" className="page-header-tag">21 параметр</Tag>
       </div>
 
       {/* Form */}
