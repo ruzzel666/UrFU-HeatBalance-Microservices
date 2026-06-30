@@ -359,7 +359,7 @@ export default function HomePage() {
             dataSource={variants}
             rowKey="id"
             loading={loading}
-            pagination={{ pageSize: 5 }}
+            pagination={{ pageSize: 10 }}
             scroll={{ x: 900 }}
             className="variants-table"
             locale={{ emptyText: 'У вас пока нет сохранённых расчётов' }}

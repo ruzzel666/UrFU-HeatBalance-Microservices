@@ -90,6 +90,7 @@
   cursor: pointer;
   overflow: hidden;
   transition: all var(--transition-normal) !important;
+  height: 100%;
 }
 
 .furnace-card:hover {
@@ -104,11 +105,13 @@
 
 .furnace-card .ant-card-body {
   padding: 28px !important;
+  height: 100%;
 }
 
 .furnace-card-inner {
   display: flex;
   gap: 20px;
+  height: 100%;
 }
 
 .furnace-card-icon {
@@ -125,8 +128,11 @@
 }
 
 .furnace-card-content {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+  height: 100%;
 }
 
 .furnace-card-header {
@@ -145,12 +151,14 @@
   font-size: 13.5px;
   line-height: 1.6;
   margin-bottom: 12px !important;
+  flex: 1;
 }
 
 .furnace-card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-top: auto;
 }
 
 .param-tag {
