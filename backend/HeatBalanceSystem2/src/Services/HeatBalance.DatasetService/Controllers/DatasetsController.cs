@@ -1,10 +1,14 @@
 using System.Security.Claims;
+using System.Text.Json;
 using HeatBalance.Contracts;
+using HeatBalance.Contracts.Events;
 using HeatBalance.DatasetService.Data;
 using HeatBalance.ServiceDefaults;
+using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace HeatBalance.DatasetService.Controllers;
 
@@ -13,8 +17,15 @@ namespace HeatBalance.DatasetService.Controllers;
 public sealed class DatasetsController : ControllerBase
 {
     private readonly DatasetDbContext _db;
+    private readonly IDistributedCache _cache;
+    private readonly IPublishEndpoint _publishEndpoint;
 
-    public DatasetsController(DatasetDbContext db) => _db = db;
+    public DatasetsController(DatasetDbContext db, IDistributedCache cache, IPublishEndpoint publishEndpoint)
+    {
+        _db = db;
+        _cache = cache;
+        _publishEndpoint = publishEndpoint;
+    }
 
     [HttpGet]
     [Authorize(Policy = AuthPolicies.DatasetsRead)]
@@ -24,18 +35,45 @@ public sealed class DatasetsController : ControllerBase
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
 
-        var query = _db.InputDataSets.AsQueryable();
         bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
+        string cacheKey = canViewAll ? "all_datasets" : $"mine_{userId}";
+
+        var cachedData = await _cache.GetStringAsync(cacheKey, ct);
+        if (cachedData is not null)
+        {
+            try
+            {
+                var cachedList = JsonSerializer.Deserialize<List<DatasetDto>>(cachedData);
+                if (cachedList is not null)
+                {
+                    return Ok(cachedList);
+                }
+            }
+            catch
+            {
+                // Fall back to database query on deserialization error
+            }
+        }
+
+        var query = _db.InputDataSets.AsQueryable();
         if (!canViewAll)
         {
             query = query.Where(x => x.OwnerId == userId);
         }
 
         var items = await query.ToListAsync(ct);
-        return items
+        var resultList = items
             .OrderByDescending(x => x.UpdatedAt)
             .Select(x => x.ToDto())
             .ToList();
+
+        var cacheOptions = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5)
+        };
+        await _cache.SetStringAsync(cacheKey, JsonSerializer.Serialize(resultList), cacheOptions, ct);
+
+        return resultList;
     }
 
     [HttpGet("{id:guid}")]
@@ -67,6 +105,9 @@ public sealed class DatasetsController : ControllerBase
 
         _db.InputDataSets.Add(entity);
         await _db.SaveChangesAsync(ct);
+
+        await InvalidateUserCacheAsync(userId, ct);
+
         return CreatedAtAction(nameof(GetById), new { id = entity.Id }, entity.ToDto());
     }
 
@@ -81,7 +122,11 @@ public sealed class DatasetsController : ControllerBase
         entity.Name = request.Name;
         entity.Comment = request.Comment;
         entity.InputJson = request.InputJson;
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
+
+        await InvalidateUserCacheAsync(entity.OwnerId, ct);
+
         return entity.ToDto();
     }
 
@@ -95,6 +140,12 @@ public sealed class DatasetsController : ControllerBase
 
         _db.InputDataSets.Remove(entity);
         await _db.SaveChangesAsync(ct);
+
+        await InvalidateUserCacheAsync(entity.OwnerId, ct);
+
+        // Publish deletion event to RabbitMQ
+        await _publishEndpoint.Publish(new DatasetDeletedEvent { DatasetId = id }, ct);
+
         return NoContent();
     }
 
@@ -106,9 +157,26 @@ public sealed class DatasetsController : ControllerBase
             return Forbid();
 
         var datasets = await _db.InputDataSets.Where(x => x.OwnerId == ownerId).ToListAsync(ct);
+        
+        foreach (var dataset in datasets)
+        {
+            await _publishEndpoint.Publish(new DatasetDeletedEvent { DatasetId = dataset.Id }, ct);
+        }
+
         _db.InputDataSets.RemoveRange(datasets);
         await _db.SaveChangesAsync(ct);
+
+        await InvalidateUserCacheAsync(ownerId, ct);
+
         return NoContent();
+    }
+
+    private async Task InvalidateUserCacheAsync(string userId, CancellationToken ct)
+    {
+        var cacheKeyMine = $"mine_{userId}";
+        var cacheKeyAll = "all_datasets";
+        await _cache.RemoveAsync(cacheKeyMine, ct);
+        await _cache.RemoveAsync(cacheKeyAll, ct);
     }
 
     private bool CanAccess(InputDataSetEntity entity)

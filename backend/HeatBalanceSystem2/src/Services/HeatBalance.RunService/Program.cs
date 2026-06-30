@@ -1,7 +1,9 @@
 using HeatBalance.RunService.Data;
 using HeatBalance.RunService.Services;
+using HeatBalance.RunService.Consumers;
 using HeatBalance.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
+using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +16,24 @@ builder.Services.AddHttpClient();
 builder.Services.AddSingleton<ServiceTokenProvider>();
 builder.Services.AddScoped<FurnaceCalculationClient>();
 builder.Services.AddScoped<DatasetApiClient>();
+
+// Configure MassTransit with RabbitMQ and register Consumer
+builder.Services.AddMassTransit(x =>
+{
+    x.AddConsumer<DatasetDeletedConsumer>();
+
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitHost = builder.Configuration["MessageBroker:Host"] ?? "127.0.0.1";
+        cfg.Host(rabbitHost, "/", h =>
+        {
+            h.Username("guest");
+            h.Password("guest");
+        });
+        cfg.ConfigureEndpoints(context);
+    });
+});
+
 builder.Services.AddHeatBalanceApiDefaults();
 builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
 

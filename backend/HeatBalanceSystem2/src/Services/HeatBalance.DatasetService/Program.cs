@@ -1,6 +1,7 @@
 using HeatBalance.DatasetService.Data;
 using HeatBalance.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
+using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,30 @@ builder.Services.AddDbContext<DatasetDbContext>(options =>
         options.UseSqlite(connectionString);
     }
 });
+
+// Configure Redis Caching
+var redisConnStr = builder.Configuration.GetConnectionString("Redis") ?? builder.Configuration["ConnectionStrings:Redis"] ?? "127.0.0.1:6379";
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = redisConnStr;
+    options.InstanceName = "Dataset_";
+});
+
+// Configure MassTransit with RabbitMQ
+builder.Services.AddMassTransit(x =>
+{
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitHost = builder.Configuration["MessageBroker:Host"] ?? "127.0.0.1";
+        cfg.Host(rabbitHost, "/", h =>
+        {
+            h.Username("guest");
+            h.Password("guest");
+        });
+        cfg.ConfigureEndpoints(context);
+    });
+});
+
 builder.Services.AddHeatBalanceApiDefaults();
 builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
 

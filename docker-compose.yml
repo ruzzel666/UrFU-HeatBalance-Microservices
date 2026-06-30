@@ -12,6 +12,21 @@ services:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: heatbalance-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: heatbalance-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    restart: unless-stopped
+
   auth:
     image: heatbalance-auth:latest
     build:
@@ -46,11 +61,15 @@ services:
       - Database__Provider=Postgres
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=postgres;Password=hb_secure_pass_2026
       - Auth__Authority=http://auth:8080
+      - ConnectionStrings__Redis=redis:6379
+      - MessageBroker__Host=rabbitmq
     ports:
       - "5100:8080"
     depends_on:
       - postgres
       - auth
+      - redis
+      - rabbitmq
     restart: unless-stopped
 
   gateway:
@@ -121,10 +140,12 @@ services:
     container_name: heatbalance-run
     environment:
       - Auth__Authority=http://auth:8080
+      - MessageBroker__Host=rabbitmq
     ports:
       - "5200:8080"
     depends_on:
       - auth
+      - rabbitmq
     restart: unless-stopped
 
   report:
