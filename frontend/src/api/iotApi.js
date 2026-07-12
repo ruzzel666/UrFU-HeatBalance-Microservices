@@ -1,0 +1,76 @@
+import axiosInstance, { getUseMocks } from './axiosInstance';
+
+// Mock data for IoT panel when VITE_USE_MOCKS is enabled or offline
+const MOCK_DEVICES = [
+  {
+    id: 'd1e2f3a4-b5c6-7d8e-9f0a-1b2c3d4e5f6a',
+    name: 'Электропечь №1 (Главный цех)',
+    calculationType: 2, // Electric
+    datasetId: '9d8c7b6a-5e4d-3c2b-1a0f-9e8d7c6b5a4a',
+    accessToken: 'mock_token_electric_furnace_001_xyz',
+    createdAt: '2026-07-10T12:00:00Z',
+    lastSeenAt: '2026-07-12T11:45:00Z'
+  },
+  {
+    id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
+    name: 'Камерная печь №2 (Закалка)',
+    calculationType: 1, // Chamber
+    datasetId: '8c7b6a5e-4d3c-2b1a-0f9e-8d7c6b5a4a3b',
+    accessToken: 'mock_token_chamber_furnace_002_abc',
+    createdAt: '2026-07-11T09:00:00Z',
+    lastSeenAt: '2026-07-12T11:43:00Z'
+  }
+];
+
+const MOCK_TELEMETRY = [
+  {
+    id: 't1a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c',
+    deviceId: 'd1e2f3a4-b5c6-7d8e-9f0a-1b2c3d4e5f6a',
+    timestamp: '2026-07-12T11:45:00Z',
+    payloadJson: '{\n  "heatingElementPowerKW": 120,\n  "furnaceVolumeM3": 2.5,\n  "efficiencyHEAT": 0.94,\n  "airExcessRatio": 1.1\n}',
+    status: 1, // Success
+    calculationRunId: 'r1a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c'
+  },
+  {
+    id: 't2a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6d',
+    deviceId: 'd1e2f3a4-b5c6-7d8e-9f0a-1b2c3d4e5f6a',
+    timestamp: '2026-07-12T11:40:00Z',
+    payloadJson: '{\n  "heatingElementPowerKW": -15,\n  "furnaceVolumeM3": 2.5\n}',
+    status: 3, // CalculationError
+    errorMessage: 'Некорректная мощность нагревательного элемента. Значение должно быть положительным.'
+  }
+];
+
+export async function getDevices() {
+  if (getUseMocks()) {
+    return Promise.resolve(MOCK_DEVICES);
+  }
+  const response = await axiosInstance.get('/v1/iot/devices');
+  return response.data;
+}
+
+export async function createDevice(deviceData) {
+  if (getUseMocks()) {
+    const newDevice = {
+      id: Math.random().toString(36).substr(2, 9),
+      name: deviceData.name,
+      calculationType: deviceData.calculationType,
+      datasetId: deviceData.datasetId,
+      accessToken: 'token_' + Math.random().toString(36).substring(2, 15),
+      createdAt: new Date().toISOString(),
+      lastSeenAt: null
+    };
+    MOCK_DEVICES.push(newDevice);
+    return Promise.resolve(newDevice);
+  }
+  const response = await axiosInstance.post('/v1/iot/devices', deviceData);
+  return response.data;
+}
+
+export async function getTelemetryLogs(deviceId) {
+  if (getUseMocks()) {
+    return Promise.resolve(MOCK_TELEMETRY.filter(t => t.deviceId === deviceId));
+  }
+  const response = await axiosInstance.get(`/v1/iot/telemetry/device/${deviceId}`);
+  return response.data;
+}

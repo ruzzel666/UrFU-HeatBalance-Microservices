@@ -13,6 +13,7 @@ import RegisterPage from './pages/Register/RegisterPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminPanel from './pages/AdminPanel/AdminPanel';
 import SettingsPage from './pages/Settings/SettingsPage';
+import IoTPanel from './pages/IoTPanel/IoTPanel';
 
 export const ThemeContext = createContext({
   themeName: 'light',
@@ -130,6 +131,7 @@ export default function App() {
             <Route path="drum-dryer" element={<DrumDryerPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="admin" element={<AdminPanel />} />
+            <Route path="iot" element={<IoTPanel />} />
           </Route>
         </Routes>
       </ConfigProvider>

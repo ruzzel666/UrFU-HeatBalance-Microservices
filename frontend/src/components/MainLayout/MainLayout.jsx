@@ -11,6 +11,7 @@ import {
   LogoutOutlined,
   SettingOutlined,
   ThunderboltOutlined,
+  ApiOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
@@ -74,6 +75,11 @@ export default function MainLayout() {
       key: '/drum-dryer',
       icon: <ExperimentOutlined />,
       label: 'Сушильный барабан',
+    },
+    {
+      key: '/iot',
+      icon: <ApiOutlined />,
+      label: 'IoT Панель',
     },
   ];
 
