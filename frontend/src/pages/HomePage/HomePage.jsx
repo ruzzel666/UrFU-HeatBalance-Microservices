@@ -27,8 +27,8 @@ const furnaceTypes = [
     icon: <SlidersOutlined />,
     path: '/conveyor-furnace',
     gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
-    tag: 'Демо',
-    tagColor: 'warning',
+    tag: 'Доступен',
+    tagColor: 'success',
     params: '23 параметра',
   },
   {
@@ -51,8 +51,8 @@ const furnaceTypes = [
     icon: <ThunderboltOutlined />,
     path: '/electric-furnace',
     gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
-    tag: 'Демо',
-    tagColor: 'warning',
+    tag: 'Доступен',
+    tagColor: 'success',
     params: '21 параметр',
   },
   {
