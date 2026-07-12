@@ -87,6 +87,7 @@ services:
       - ReverseProxy__Clusters__chamber__Destinations__d1__Address=http://chamber:8080
       - ReverseProxy__Clusters__electric__Destinations__d1__Address=http://electric:8080
       - ReverseProxy__Clusters__drum__Destinations__d1__Address=http://drum:8080
+      - ReverseProxy__Clusters__iot__Destinations__d1__Address=http://iot:8080
     depends_on:
       - auth
       - dataset
@@ -160,6 +161,31 @@ services:
       - "5300:8080"
     depends_on:
       - auth
+    restart: unless-stopped
+
+  iot:
+    image: heatbalance-iot:latest
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.IoTService/Dockerfile
+    container_name: heatbalance-iot
+    environment:
+      - Database__Provider=Postgres
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_iot;Username=postgres;Password=hb_secure_pass_2026
+      - Auth__Authority=http://auth:8080
+      - MessageBroker__Host=rabbitmq
+      - Services__Dataset=http://dataset:8080
+      - Services__Furnaces__conveyor=http://conveyor:8080
+      - Services__Furnaces__chamber=http://chamber:8080
+      - Services__Furnaces__electric=http://electric:8080
+      - Services__Furnaces__drum=http://drum:8080
+    ports:
+      - "5400:8080"
+    depends_on:
+      - postgres
+      - auth
+      - rabbitmq
+      - dataset
     restart: unless-stopped
 
   frontend:

@@ -1,0 +1,51 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HeatBalance.Contracts;
+using HeatBalance.Math;
+
+namespace HeatBalance.IoTService.Services;
+
+public sealed class FurnaceCalculationClient
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _configuration;
+    private readonly ServiceTokenProvider _tokenProvider;
+
+    public FurnaceCalculationClient(
+        IHttpClientFactory httpClientFactory,
+        IConfiguration configuration,
+        ServiceTokenProvider tokenProvider)
+    {
+        _httpClientFactory = httpClientFactory;
+        _configuration = configuration;
+        _tokenProvider = tokenProvider;
+    }
+
+    public async Task<string> CalculateAsync(CalculationType type, string inputJson, CancellationToken ct = default)
+    {
+        var routePrefix = type.ToRoutePrefix();
+        var baseUrl = _configuration[$"Services:Furnaces:{routePrefix}"]
+                      ?? throw new InvalidOperationException($"Furnace service URL is not configured for '{routePrefix}'.");
+
+        var token = await _tokenProvider.GetTokenAsync(ct);
+        var client = _httpClientFactory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var content = new StringContent(inputJson, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync($"{baseUrl.TrimEnd('/')}/api/v1/calculate", content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadAsStringAsync(ct);
+            throw new InvalidOperationException($"Furnace service error ({response.StatusCode}): {error}");
+        }
+
+        // Return the exact JSON string
+        return await response.Content.ReadAsStringAsync(ct);
+    }
+}

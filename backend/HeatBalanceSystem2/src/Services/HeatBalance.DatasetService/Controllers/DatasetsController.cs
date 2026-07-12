@@ -185,6 +185,10 @@ public sealed class DatasetsController : ControllerBase
             return true;
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        
+        if (userId == AuthConstants.RunServiceClientId)
+            return true;
+
         return entity.OwnerId == userId;
     }
 }

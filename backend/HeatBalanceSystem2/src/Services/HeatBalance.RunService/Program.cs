@@ -21,6 +21,7 @@ builder.Services.AddScoped<DatasetApiClient>();
 builder.Services.AddMassTransit(x =>
 {
     x.AddConsumer<DatasetDeletedConsumer>();
+    x.AddConsumer<SaveRunConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {

@@ -1,0 +1,77 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using HeatBalance.Contracts;
+using HeatBalance.IoTService.Data;
+using HeatBalance.IoTService.Data.Entities;
+
+namespace HeatBalance.IoTService.Controllers;
+
+[ApiController]
+[Route("api/v1/iot/devices")]
+[Authorize]
+public sealed class DevicesController : ControllerBase
+{
+    private readonly IoTDbContext _dbContext;
+
+    public DevicesController(IoTDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AuthConstants.AdminRole)]
+    public async Task<ActionResult<List<IoTDevice>>> GetAll(CancellationToken ct)
+    {
+        var devices = await _dbContext.Devices.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+        return Ok(devices);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AuthConstants.AdminRole)]
+    public async Task<ActionResult<IoTDevice>> Create([FromBody] CreateDeviceRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name))
+            return BadRequest("Device name is required.");
+
+        if (request.DatasetId == Guid.Empty)
+            return BadRequest("Dataset ID is required.");
+
+        var device = new IoTDevice
+        {
+            Id = Guid.NewGuid(),
+            Name = request.Name,
+            CalculationType = request.CalculationType,
+            DatasetId = request.DatasetId,
+            AccessToken = GenerateToken(),
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        _dbContext.Devices.Add(device);
+        await _dbContext.SaveChangesAsync(ct);
+
+        return CreatedAtAction(nameof(GetAll), new { id = device.Id }, device);
+    }
+
+    private static string GenerateToken()
+    {
+        var bytes = new byte[32];
+        using (var rng = RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(bytes);
+        }
+        return Convert.ToBase64String(bytes)
+            .Replace("+", "")
+            .Replace("/", "")
+            .Replace("=", "")
+            .Substring(0, 32);
+    }
+}
+
+public sealed class CreateDeviceRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public CalculationType CalculationType { get; set; }
+    public Guid DatasetId { get; set; }
+}
