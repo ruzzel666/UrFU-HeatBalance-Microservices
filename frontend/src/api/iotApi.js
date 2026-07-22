@@ -45,7 +45,7 @@ export async function getDevices() {
   if (getUseMocks()) {
     return Promise.resolve(MOCK_DEVICES);
   }
-  const response = await axiosInstance.get('/v1/iot/devices');
+  const response = await axiosInstance.get('/iot/devices');
   return response.data;
 }
 
@@ -63,7 +63,7 @@ export async function createDevice(deviceData) {
     MOCK_DEVICES.push(newDevice);
     return Promise.resolve(newDevice);
   }
-  const response = await axiosInstance.post('/v1/iot/devices', deviceData);
+  const response = await axiosInstance.post('/iot/devices', deviceData);
   return response.data;
 }
 
@@ -71,6 +71,6 @@ export async function getTelemetryLogs(deviceId) {
   if (getUseMocks()) {
     return Promise.resolve(MOCK_TELEMETRY.filter(t => t.deviceId === deviceId));
   }
-  const response = await axiosInstance.get(`/v1/iot/telemetry/device/${deviceId}`);
+  const response = await axiosInstance.get(`/iot/telemetry/device/${deviceId}`);
   return response.data;
 }

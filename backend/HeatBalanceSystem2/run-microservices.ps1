@@ -19,7 +19,8 @@ $services = @(
   @{ Name = "ElectricKiln";   Project = "src\Services\HeatBalance.ElectricKilnService\HeatBalance.ElectricKilnService.csproj"; Port = 5103 },
   @{ Name = "DrumDryer";      Project = "src\Services\HeatBalance.DrumDryerService\HeatBalance.DrumDryerService.csproj"; Port = 5104 },
   @{ Name = "Run";            Project = "src\Services\HeatBalance.RunService\HeatBalance.RunService.csproj";       Port = 5200 },
-  @{ Name = "Report";         Project = "src\Services\HeatBalance.ReportService\HeatBalance.ReportService.csproj"; Port = 5300 }
+  @{ Name = "Report";         Project = "src\Services\HeatBalance.ReportService\HeatBalance.ReportService.csproj"; Port = 5300 },
+  @{ Name = "IoT";            Project = "src\Services\HeatBalance.IoTService\HeatBalance.IoTService.csproj";       Port = 5400 }
 )
 Write-Host "Очистка портов от старых процессов..." -ForegroundColor Yellow
 try {
