@@ -21,7 +21,6 @@ public sealed class DevicesController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = AuthConstants.AdminRole)]
     public async Task<ActionResult<List<IoTDevice>>> GetAll(CancellationToken ct)
     {
         var devices = await _dbContext.Devices.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
@@ -29,7 +28,6 @@ public sealed class DevicesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = AuthConstants.AdminRole)]
     public async Task<ActionResult<IoTDevice>> Create([FromBody] CreateDeviceRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Name))

@@ -65,7 +65,7 @@ public sealed class TelemetryController : ControllerBase
     }
 
     [HttpGet("device/{deviceId:guid}")]
-    [Authorize(Roles = AuthConstants.AdminRole)]
+    [Authorize]
     public async Task<ActionResult<List<TelemetryLog>>> GetByDevice(Guid deviceId, [FromQuery] int limit = 50, CancellationToken ct = default)
     {
         var logs = await _dbContext.TelemetryLogs
