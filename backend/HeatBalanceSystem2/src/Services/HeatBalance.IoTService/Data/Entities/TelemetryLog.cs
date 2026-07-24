@@ -17,4 +17,6 @@ public sealed class TelemetryLog
     public TelemetryStatus Status { get; set; } = TelemetryStatus.Pending;
     public Guid? CalculationRunId { get; set; }
     public string? ErrorMessage { get; set; }
+    public string? ResultJson { get; set; }
+    public double? Efficiency { get; set; }
 }

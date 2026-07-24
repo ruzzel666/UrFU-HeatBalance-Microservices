@@ -98,6 +98,8 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
             // 6. Update log status to success
             log.Status = TelemetryStatus.Success;
             log.CalculationRunId = runId;
+            log.Efficiency = efficiency;
+            log.ResultJson = outputJson;
             device.LastSeenAt = DateTimeOffset.UtcNow;
             await _dbContext.SaveChangesAsync();
 

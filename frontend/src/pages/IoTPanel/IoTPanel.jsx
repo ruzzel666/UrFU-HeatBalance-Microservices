@@ -10,8 +10,13 @@ import {
   Modal,
   Form,
   Input,
+  InputNumber,
   Select,
   Tooltip,
+  Row,
+  Col,
+  Descriptions,
+  Statistic,
   message,
   Alert,
   Empty
@@ -24,6 +29,8 @@ import {
   ExclamationCircleOutlined,
   ReloadOutlined,
   PlusOutlined,
+  EyeOutlined,
+  DashboardOutlined,
   LineChartOutlined
 } from '@ant-design/icons';
 import { getDevices, createDevice, getTelemetryLogs, sendTelemetry } from '../../api/iotApi';
@@ -49,9 +56,12 @@ export default function IoTPanel() {
   // Detailed Log Modal
   const [detailedLog, setDetailedLog] = useState(null);
 
+  // Results Modal
+  const [resultLog, setResultLog] = useState(null);
+
   // Send Telemetry Modal
   const [sendModalDevice, setSendModalDevice] = useState(null);
-  const [telemetryPayload, setTelemetryPayload] = useState('');
+  const [sendForm] = Form.useForm();
   const [isSending, setIsSending] = useState(false);
 
   // Check roles
@@ -125,62 +135,65 @@ export default function IoTPanel() {
     }
   };
 
-  const getSamplePayload = (calculationType) => {
-    switch (calculationType) {
-      case 0: // Конвейерная
-        return JSON.stringify({
-          fuelConsumptionM3h: 120,
-          airTemperatureC: 350,
-          flueGasTemperatureC: 450,
-          excessAirRatio: 1.15
-        }, null, 2);
-      case 1: // Камерная
-        return JSON.stringify({
-          fuelConsumptionM3h: 85,
-          airTemperatureC: 280,
-          flueGasTemperatureC: 520,
-          excessAirRatio: 1.2
-        }, null, 2);
-      case 2: // Электрическая
-        return JSON.stringify({
-          heatingElementPowerKW: 120,
-          furnaceVolumeM3: 2.5,
-          efficiencyHEAT: 0.94,
-          airExcessRatio: 1.1
-        }, null, 2);
-      case 3: // Сушильный барабан
-        return JSON.stringify({
-          fuelConsumptionM3h: 95,
-          materialMoistureIn: 18.5,
-          materialMoistureOut: 2.0,
-          dryingTemperatureC: 380
-        }, null, 2);
-      default:
-        return '{}';
-    }
+  // Field definitions for each furnace type
+  const sensorFieldsByType = {
+    0: [ // Конвейерная печь
+      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
+      { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 8, step: 0.1 },
+      { key: 'finalMoisture', label: 'Конечная влажность', unit: '%', defaultValue: 2, step: 0.1 },
+      { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
+      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
+    ],
+    1: [ // Камерная печь
+      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
+      { key: 'initialMoisture', label: 'Начальная влажность форм', unit: '%', defaultValue: 8, step: 0.1 },
+      { key: 'finalMoisture', label: 'Конечная влажность форм', unit: '%', defaultValue: 2, step: 0.1 },
+      { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
+      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
+      { key: 'recirculateTemp', label: 'Температура рециркулята', unit: '°C', defaultValue: 230 },
+      { key: 'cartAndFurnaceMass', label: 'Масса топки и тележки', unit: 'кг', defaultValue: 2000 },
+    ],
+    2: [ // Электрическая печь
+      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
+      { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 8, step: 0.1 },
+      { key: 'finalMoisture', label: 'Конечная влажность', unit: '%', defaultValue: 2, step: 0.1 },
+      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
+      { key: 'heatingElementPower', label: 'Мощность нагревателя', unit: 'кВт', defaultValue: 120 },
+    ],
+    3: [ // Сушильный барабан
+      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
+      { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 18.5, step: 0.1 },
+      { key: 'finalMoisture', label: 'Конечная влажность', unit: '%', defaultValue: 2, step: 0.1 },
+      { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
+      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
+      { key: 'drumRotationSpeed', label: 'Частота вращения барабана', unit: 'об/мин', defaultValue: 3.5, step: 0.1 },
+    ],
   };
 
   const handleOpenSendModal = (device) => {
     setSendModalDevice(device);
-    setTelemetryPayload(getSamplePayload(device.calculationType));
+    const fields = sensorFieldsByType[device.calculationType] || [];
+    const defaults = {};
+    fields.forEach(f => { defaults[f.key] = f.defaultValue; });
+    setTimeout(() => sendForm.setFieldsValue(defaults), 0);
   };
 
   const handleSendTelemetry = async () => {
     if (!sendModalDevice) return;
     setIsSending(true);
     try {
-      const parsedPayload = JSON.parse(telemetryPayload);
-      const result = await sendTelemetry(sendModalDevice.accessToken, parsedPayload);
+      const values = await sendForm.validateFields();
+      const result = await sendTelemetry(sendModalDevice.accessToken, values);
       message.success(`Телеметрия отправлена! Log ID: ${result.logId}`);
       setSendModalDevice(null);
-      setTelemetryPayload('');
-      // Refresh telemetry if viewing this device
+      sendForm.resetFields();
+      loadDevices();
       if (expandedDeviceLogs === sendModalDevice.id) {
         setTimeout(() => loadTelemetry(sendModalDevice.id), 2000);
       }
     } catch (e) {
-      if (e instanceof SyntaxError) {
-        message.error('Некорректный JSON! Проверьте формат данных.');
+      if (e.errorFields) {
+        message.error('Заполните все обязательные поля!');
       } else {
         console.error(e);
         message.error('Ошибка при отправке телеметрии: ' + (e.response?.data || e.message));
@@ -188,6 +201,13 @@ export default function IoTPanel() {
     } finally {
       setIsSending(false);
     }
+  };
+
+  const parseResultSummary = (resultJson) => {
+    if (!resultJson) return null;
+    try {
+      return JSON.parse(resultJson);
+    } catch { return null; }
   };
 
   const copyToClipboard = (text, label) => {
@@ -399,22 +419,28 @@ export default function IoTPanel() {
                         render: (t) => new Date(t).toLocaleString('ru-RU')
                       },
                       {
-                        title: 'Статус обработки',
+                        title: 'Статус',
                         dataIndex: 'status',
                         key: 'status',
+                        width: 120,
                         render: (status) => getStatusTag(status)
                       },
                       {
-                        title: 'Результат КПД (%)',
+                        title: 'КПД (η)',
                         key: 'efficiency',
-                        render: (_, record) => record.status === 1 ? (
-                          <Text strong type="success">Авторасчет пройден</Text>
+                        width: 120,
+                        render: (_, record) => record.efficiency != null ? (
+                          <Tag color="green" style={{ fontSize: 14, padding: '2px 10px' }}>
+                            <DashboardOutlined /> {record.efficiency.toFixed(2)}%
+                          </Tag>
+                        ) : record.status === 'Pending' || record.status === 0 ? (
+                          <Tag color="processing">Расчёт...</Tag>
                         ) : (
                           <Text type="secondary">—</Text>
                         )
                       },
                       {
-                        title: 'Показания датчиков',
+                        title: 'Действия',
                         key: 'actions',
                         render: (_, record) => (
                           <Space>
@@ -422,8 +448,19 @@ export default function IoTPanel() {
                               size="small" 
                               onClick={() => setDetailedLog(record)}
                             >
-                              Посмотреть payload (JSON)
+                              Показания
                             </Button>
+                            {record.resultJson && (
+                              <Button 
+                                size="small" 
+                                type="primary"
+                                ghost
+                                icon={<EyeOutlined />}
+                                onClick={() => setResultLog(record)}
+                              >
+                                Результат
+                              </Button>
+                            )}
                           </Space>
                         )
                       }
@@ -600,11 +637,11 @@ export default function IoTPanel() {
 
       {/* Send Telemetry Modal */}
       <Modal
-        title={<span><PlayCircleOutlined /> Отправка телеметрии — {sendModalDevice?.name}</span>}
+        title={<span><PlayCircleOutlined /> Отправка показаний — {sendModalDevice?.name}</span>}
         open={!!sendModalDevice}
-        onCancel={() => { setSendModalDevice(null); setTelemetryPayload(''); }}
+        onCancel={() => { setSendModalDevice(null); sendForm.resetFields(); }}
         onOk={handleSendTelemetry}
-        okText="Отправить"
+        okText="Отправить показания"
         cancelText="Отмена"
         confirmLoading={isSending}
         width={650}
@@ -612,32 +649,105 @@ export default function IoTPanel() {
       >
         <div style={{ marginTop: 16 }}>
           <Alert
-            message="Симуляция отправки данных с датчика"
-            description={
-              <span>
-                Введите JSON-объект с показаниями, которые будут отправлены как телеметрия.
-                Параметры будут наложены на шаблонный Dataset устройства и запустят автоматический расчёт теплового баланса.
-              </span>
-            }
+            message="Ввод показаний датчиков"
+            description="Измените параметры и нажмите 'Отправить показания'. Данные будут наложены на шаблон устройства и запустят автоматический расчёт теплового баланса."
             type="info"
             showIcon
             style={{ marginBottom: 16 }}
           />
-          <div style={{ marginBottom: 8 }}>
-            <Text strong>JSON-объект с показаниями датчиков:</Text>
-          </div>
-          <Input.TextArea
-            rows={10}
-            value={telemetryPayload}
-            onChange={(e) => setTelemetryPayload(e.target.value)}
-            style={{ fontFamily: 'monospace', fontSize: 13 }}
-            placeholder='{\n  "parameterName": value\n}'
-          />
-          <div style={{ marginTop: 8 }}>
-            <Text type="secondary">Токен устройства: </Text>
-            <code className="iot-token-badge">{sendModalDevice?.accessToken}</code>
-          </div>
+          <Form form={sendForm} layout="vertical">
+            <Row gutter={[16, 0]}>
+              {(sensorFieldsByType[sendModalDevice?.calculationType] || []).map(field => (
+                <Col xs={24} md={12} key={field.key}>
+                  <Form.Item
+                    name={field.key}
+                    label={<span>{field.label} {field.unit && <Text type="secondary">({field.unit})</Text>}</span>}
+                    rules={[{ required: true, message: 'Обязательное поле' }]}
+                  >
+                    <InputNumber
+                      style={{ width: '100%' }}
+                      step={field.step || 1}
+                      precision={field.step && field.step < 1 ? 2 : 0}
+                    />
+                  </Form.Item>
+                </Col>
+              ))}
+            </Row>
+          </Form>
         </div>
+      </Modal>
+
+      {/* Calculation Result Modal */}
+      <Modal
+        title={<span><DashboardOutlined /> Результат расчёта теплового баланса</span>}
+        open={!!resultLog}
+        onCancel={() => setResultLog(null)}
+        footer={[<Button key="close" type="primary" onClick={() => setResultLog(null)}>Закрыть</Button>]}
+        width={700}
+      >
+        {resultLog && (() => {
+          const result = parseResultSummary(resultLog.resultJson);
+          if (!result) return <Text type="secondary">Нет данных</Text>;
+          return (
+            <div style={{ marginTop: 16 }}>
+              <Row gutter={16} style={{ marginBottom: 24 }}>
+                <Col span={8}>
+                  <Statistic
+                    title="КПД (η)"
+                    value={result.efficiency != null ? result.efficiency.toFixed(2) : (resultLog.efficiency?.toFixed(2) || '—')}
+                    suffix="%"
+                    valueStyle={{ color: '#3f8600', fontSize: 28 }}
+                    prefix={<DashboardOutlined />}
+                  />
+                </Col>
+                <Col span={8}>
+                  <Statistic
+                    title="Подведённая теплота"
+                    value={result.totalInputKJPerHour != null ? (result.totalInputKJPerHour / 1000).toFixed(1) : '—'}
+                    suffix="МДж/ч"
+                  />
+                </Col>
+                <Col span={8}>
+                  <Statistic
+                    title="Полезная теплота"
+                    value={result.usefulHeatKJPerHour != null ? (result.usefulHeatKJPerHour / 1000).toFixed(1) : '—'}
+                    suffix="МДж/ч"
+                  />
+                </Col>
+              </Row>
+
+              {result.components && result.components.length > 0 && (
+                <>
+                  <Text strong style={{ marginBottom: 8, display: 'block' }}>Составляющие теплового баланса:</Text>
+                  <Table
+                    size="small"
+                    dataSource={result.components.map((c, i) => ({ key: i, ...c }))}
+                    pagination={false}
+                    columns={[
+                      { title: 'Статья', dataIndex: 'label', key: 'label' },
+                      {
+                        title: 'Значение (кДж/ч)',
+                        dataIndex: 'value',
+                        key: 'value',
+                        render: (v) => v != null ? v.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '—'
+                      },
+                      {
+                        title: 'Доля (%)',
+                        dataIndex: 'percentage',
+                        key: 'percentage',
+                        render: (v) => v != null ? v.toFixed(2) + '%' : '—'
+                      }
+                    ]}
+                  />
+                </>
+              )}
+
+              <div style={{ marginTop: 16 }}>
+                <Text type="secondary">Время расчёта: {new Date(resultLog.timestamp).toLocaleString('ru-RU')}</Text>
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );
