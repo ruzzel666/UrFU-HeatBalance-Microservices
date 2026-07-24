@@ -26,7 +26,7 @@ import {
   PlusOutlined,
   LineChartOutlined
 } from '@ant-design/icons';
-import { getDevices, createDevice, getTelemetryLogs } from '../../api/iotApi';
+import { getDevices, createDevice, getTelemetryLogs, sendTelemetry } from '../../api/iotApi';
 import { getDatasets } from '../../api/datasetApi';
 import './IoTPanel.css';
 
@@ -48,6 +48,11 @@ export default function IoTPanel() {
 
   // Detailed Log Modal
   const [detailedLog, setDetailedLog] = useState(null);
+
+  // Send Telemetry Modal
+  const [sendModalDevice, setSendModalDevice] = useState(null);
+  const [telemetryPayload, setTelemetryPayload] = useState('');
+  const [isSending, setIsSending] = useState(false);
 
   // Check roles
   const [isAdmin, setIsAdmin] = useState(false);
@@ -117,6 +122,71 @@ export default function IoTPanel() {
       console.error(e);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const getSamplePayload = (calculationType) => {
+    switch (calculationType) {
+      case 0: // Конвейерная
+        return JSON.stringify({
+          fuelConsumptionM3h: 120,
+          airTemperatureC: 350,
+          flueGasTemperatureC: 450,
+          excessAirRatio: 1.15
+        }, null, 2);
+      case 1: // Камерная
+        return JSON.stringify({
+          fuelConsumptionM3h: 85,
+          airTemperatureC: 280,
+          flueGasTemperatureC: 520,
+          excessAirRatio: 1.2
+        }, null, 2);
+      case 2: // Электрическая
+        return JSON.stringify({
+          heatingElementPowerKW: 120,
+          furnaceVolumeM3: 2.5,
+          efficiencyHEAT: 0.94,
+          airExcessRatio: 1.1
+        }, null, 2);
+      case 3: // Сушильный барабан
+        return JSON.stringify({
+          fuelConsumptionM3h: 95,
+          materialMoistureIn: 18.5,
+          materialMoistureOut: 2.0,
+          dryingTemperatureC: 380
+        }, null, 2);
+      default:
+        return '{}';
+    }
+  };
+
+  const handleOpenSendModal = (device) => {
+    setSendModalDevice(device);
+    setTelemetryPayload(getSamplePayload(device.calculationType));
+  };
+
+  const handleSendTelemetry = async () => {
+    if (!sendModalDevice) return;
+    setIsSending(true);
+    try {
+      const parsedPayload = JSON.parse(telemetryPayload);
+      const result = await sendTelemetry(sendModalDevice.accessToken, parsedPayload);
+      message.success(`Телеметрия отправлена! Log ID: ${result.logId}`);
+      setSendModalDevice(null);
+      setTelemetryPayload('');
+      // Refresh telemetry if viewing this device
+      if (expandedDeviceLogs === sendModalDevice.id) {
+        setTimeout(() => loadTelemetry(sendModalDevice.id), 2000);
+      }
+    } catch (e) {
+      if (e instanceof SyntaxError) {
+        message.error('Некорректный JSON! Проверьте формат данных.');
+      } else {
+        console.error(e);
+        message.error('Ошибка при отправке телеметрии: ' + (e.response?.data || e.message));
+      }
+    } finally {
+      setIsSending(false);
     }
   };
 
@@ -203,22 +273,31 @@ export default function IoTPanel() {
       )
     },
     {
-      title: 'Логи',
+      title: 'Действия',
       key: 'action',
       render: (_, record) => (
-        <Button 
-          type="primary"
-          ghost
-          size="small"
-          icon={<ReloadOutlined />}
-          onClick={() => {
-            setExpandedDeviceLogs(record.id);
-            loadTelemetry(record.id);
-            setActiveTab('telemetry');
-          }}
-        >
-          История телеметрии
-        </Button>
+        <Space direction="vertical" size={4}>
+          <Button 
+            type="primary"
+            ghost
+            size="small"
+            icon={<ReloadOutlined />}
+            onClick={() => {
+              setExpandedDeviceLogs(record.id);
+              loadTelemetry(record.id);
+              setActiveTab('telemetry');
+            }}
+          >
+            История телеметрии
+          </Button>
+          <Button
+            size="small"
+            icon={<PlayCircleOutlined />}
+            onClick={() => handleOpenSendModal(record)}
+          >
+            Отправить данные
+          </Button>
+        </Space>
       )
     }
   ];
@@ -246,15 +325,13 @@ export default function IoTPanel() {
         </div>
         <Space>
           <Button icon={<ReloadOutlined />} onClick={loadDevices}>Обновить данные</Button>
-          {isAdmin && (
-            <Button 
-              type="primary" 
-              icon={<PlusOutlined />}
-              onClick={() => setCreateModalOpen(true)}
-            >
-              Зарегистрировать прибор
-            </Button>
-          )}
+          <Button 
+            type="primary" 
+            icon={<PlusOutlined />}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            Зарегистрировать прибор
+          </Button>
         </Space>
       </div>
 
@@ -519,6 +596,48 @@ export default function IoTPanel() {
             </pre>
           </div>
         )}
+      </Modal>
+
+      {/* Send Telemetry Modal */}
+      <Modal
+        title={<span><PlayCircleOutlined /> Отправка телеметрии — {sendModalDevice?.name}</span>}
+        open={!!sendModalDevice}
+        onCancel={() => { setSendModalDevice(null); setTelemetryPayload(''); }}
+        onOk={handleSendTelemetry}
+        okText="Отправить"
+        cancelText="Отмена"
+        confirmLoading={isSending}
+        width={650}
+        destroyOnClose
+      >
+        <div style={{ marginTop: 16 }}>
+          <Alert
+            message="Симуляция отправки данных с датчика"
+            description={
+              <span>
+                Введите JSON-объект с показаниями, которые будут отправлены как телеметрия.
+                Параметры будут наложены на шаблонный Dataset устройства и запустят автоматический расчёт теплового баланса.
+              </span>
+            }
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+          />
+          <div style={{ marginBottom: 8 }}>
+            <Text strong>JSON-объект с показаниями датчиков:</Text>
+          </div>
+          <Input.TextArea
+            rows={10}
+            value={telemetryPayload}
+            onChange={(e) => setTelemetryPayload(e.target.value)}
+            style={{ fontFamily: 'monospace', fontSize: 13 }}
+            placeholder='{\n  "parameterName": value\n}'
+          />
+          <div style={{ marginTop: 8 }}>
+            <Text type="secondary">Токен устройства: </Text>
+            <code className="iot-token-badge">{sendModalDevice?.accessToken}</code>
+          </div>
+        </div>
       </Modal>
     </div>
   );

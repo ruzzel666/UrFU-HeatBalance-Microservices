@@ -74,3 +74,20 @@ export async function getTelemetryLogs(deviceId) {
   const response = await axiosInstance.get(`/iot/telemetry/device/${deviceId}`);
   return response.data;
 }
+
+export async function sendTelemetry(accessToken, payloadJson) {
+  if (getUseMocks()) {
+    return Promise.resolve({ logId: 'mock-' + Date.now(), status: 'Pending' });
+  }
+  // Telemetry ingestion uses X-Device-Token, not Bearer JWT
+  // Send directly via axios (not axiosInstance) to avoid Bearer header
+  const { default: axios } = await import('axios');
+  const baseUrl = axiosInstance.defaults.baseURL;
+  const response = await axios.post(`${baseUrl}/iot/telemetry`, payloadJson, {
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Device-Token': accessToken
+    }
+  });
+  return response.data;
+}
