@@ -61,11 +61,33 @@ builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
 
 var app = builder.Build();
 
-// Ensure database is initialized
+// Ensure database is initialized and schema is up to date
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<IoTDbContext>();
     await db.Database.EnsureCreatedAsync();
+    
+    // Add new columns if they don't exist (manual migration for EnsureCreated-based projects)
+    try
+    {
+        if (isPostgres)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE \"TelemetryLogs\" ADD COLUMN IF NOT EXISTS \"ResultJson\" text");
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE \"TelemetryLogs\" ADD COLUMN IF NOT EXISTS \"Efficiency\" double precision");
+        }
+        else
+        {
+            // SQLite doesn't support IF NOT EXISTS for columns, so we catch the error
+            try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN ResultJson TEXT"); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN Efficiency REAL"); } catch { }
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Schema migration warning (columns may already exist).");
+    }
 }
 
 app.UseHeatBalanceApiDefaults();
