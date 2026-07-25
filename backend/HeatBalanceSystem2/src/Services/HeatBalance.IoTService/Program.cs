@@ -76,12 +76,15 @@ using (var scope = app.Services.CreateScope())
                 "ALTER TABLE \"TelemetryLogs\" ADD COLUMN IF NOT EXISTS \"ResultJson\" text");
             await db.Database.ExecuteSqlRawAsync(
                 "ALTER TABLE \"TelemetryLogs\" ADD COLUMN IF NOT EXISTS \"Efficiency\" double precision");
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE \"Devices\" ADD COLUMN IF NOT EXISTS \"SensorType\" integer NOT NULL DEFAULT 0");
         }
         else
         {
             // SQLite doesn't support IF NOT EXISTS for columns, so we catch the error
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN ResultJson TEXT"); } catch { }
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN Efficiency REAL"); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE Devices ADD COLUMN SensorType INTEGER NOT NULL DEFAULT 0"); } catch { }
         }
     }
     catch (Exception ex)

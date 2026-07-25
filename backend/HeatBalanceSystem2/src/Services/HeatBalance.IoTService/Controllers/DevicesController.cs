@@ -42,6 +42,7 @@ public sealed class DevicesController : ControllerBase
             Name = request.Name,
             CalculationType = request.CalculationType,
             DatasetId = request.DatasetId,
+            SensorType = request.SensorType,
             AccessToken = GenerateToken(),
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -72,4 +73,5 @@ public sealed class CreateDeviceRequest
     public string Name { get; set; } = string.Empty;
     public CalculationType CalculationType { get; set; }
     public Guid DatasetId { get; set; }
+    public int SensorType { get; set; }
 }

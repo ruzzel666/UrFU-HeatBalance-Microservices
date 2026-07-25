@@ -39,6 +39,112 @@ import './IoTPanel.css';
 
 const { Title, Paragraph, Text } = Typography;
 
+/* ===== Каталог типов промышленных датчиков ===== */
+const SENSOR_CATALOG = [
+  {
+    id: 0,
+    name: 'Датчик температуры',
+    icon: '🌡️',
+    description: 'Измеряет температуру среды внутри печи',
+    fields: [
+      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
+      { key: 'initialMaterialTemp', label: 'Температура материала', unit: '°C', defaultValue: 0 },
+      { key: 'recirculateTemp', label: 'Температура рециркулята', unit: '°C', defaultValue: 230 },
+    ]
+  },
+  {
+    id: 1,
+    name: 'Датчик давления',
+    icon: '💨',
+    description: 'Измеряет давление газов в рабочей камере',
+    fields: [
+      { key: 'gasPressureKPa', label: 'Давление газа', unit: 'кПа', defaultValue: 101.3, step: 0.1 },
+      { key: 'airPressureKPa', label: 'Давление воздуха', unit: 'кПа', defaultValue: 101.3, step: 0.1 },
+    ]
+  },
+  {
+    id: 2,
+    name: 'Датчик влажности',
+    icon: '💧',
+    description: 'Измеряет влажность материала до и после обработки',
+    fields: [
+      { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 8, step: 0.1 },
+      { key: 'finalMoisture', label: 'Конечная влажность', unit: '%', defaultValue: 2, step: 0.1 },
+    ]
+  },
+  {
+    id: 3,
+    name: 'Расходомер газа',
+    icon: '⛽',
+    description: 'Измеряет расход газообразного топлива',
+    fields: [
+      { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
+      { key: 'deltaAlpha', label: 'Увеличение α при рециркуляции (Δα)', unit: '', defaultValue: 0.3, step: 0.01 },
+    ]
+  },
+  {
+    id: 4,
+    name: 'Весовой датчик',
+    icon: '⚖️',
+    description: 'Измеряет массу загружаемого материала',
+    fields: [
+      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
+      { key: 'cartAndFurnaceMass', label: 'Масса тележки и оснастки', unit: 'кг', defaultValue: 2000 },
+    ]
+  },
+  {
+    id: 5,
+    name: 'Датчик мощности',
+    icon: '⚡',
+    description: 'Измеряет потребляемую электрическую мощность нагревателей',
+    fields: [
+      { key: 'heatingElementPower', label: 'Мощность нагревателя', unit: 'кВт', defaultValue: 120 },
+    ]
+  },
+  {
+    id: 6,
+    name: 'Датчик напряжения',
+    icon: '🔌',
+    description: 'Измеряет напряжение питания нагревательных элементов',
+    fields: [
+      { key: 'voltageV', label: 'Напряжение', unit: 'В', defaultValue: 380 },
+      { key: 'currentA', label: 'Сила тока', unit: 'А', defaultValue: 315, step: 0.1 },
+    ]
+  },
+  {
+    id: 7,
+    name: 'Таймер процесса',
+    icon: '⏱️',
+    description: 'Фиксирует длительность технологических этапов',
+    fields: [
+      { key: 'dryingTime', label: 'Время сушки', unit: 'с', defaultValue: 28800 },
+      { key: 'tempRiseTime', label: 'Время подъёма температуры', unit: 'с', defaultValue: 14400 },
+      { key: 'holdingTime', label: 'Время выдержки', unit: 'с', defaultValue: 14400 },
+      { key: 'coolingTime', label: 'Время охлаждения', unit: 'с', defaultValue: 25200 },
+    ]
+  },
+  {
+    id: 8,
+    name: 'Датчик скорости вращения',
+    icon: '🔄',
+    description: 'Измеряет частоту вращения барабана сушилки',
+    fields: [
+      { key: 'drumRotationSpeed', label: 'Частота вращения', unit: 'об/мин', defaultValue: 3.5, step: 0.1 },
+    ]
+  },
+  {
+    id: 9,
+    name: 'Газоанализатор',
+    icon: '🧪',
+    description: 'Анализирует состав дымовых газов (CO₂, O₂ и др.)',
+    fields: [
+      { key: 'co2Percentage', label: 'Содержание CO₂', unit: '%', defaultValue: 12.5, step: 0.1 },
+      { key: 'o2Percentage', label: 'Содержание O₂', unit: '%', defaultValue: 5.0, step: 0.1 },
+      { key: 'coPercentage', label: 'Содержание CO', unit: '%', defaultValue: 0.1, step: 0.01 },
+    ]
+  },
+];
+
 export default function IoTPanel() {
   const [activeTab, setActiveTab] = useState('devices');
   const [loading, setLoading] = useState(false);
@@ -135,44 +241,20 @@ export default function IoTPanel() {
     }
   };
 
-  // Field definitions for each furnace type
-  const sensorFieldsByType = {
-    0: [ // Конвейерная печь
-      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
-      { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 8, step: 0.1 },
-      { key: 'finalMoisture', label: 'Конечная влажность', unit: '%', defaultValue: 2, step: 0.1 },
-      { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
-      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
-    ],
-    1: [ // Камерная печь
-      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
-      { key: 'initialMoisture', label: 'Начальная влажность форм', unit: '%', defaultValue: 8, step: 0.1 },
-      { key: 'finalMoisture', label: 'Конечная влажность форм', unit: '%', defaultValue: 2, step: 0.1 },
-      { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
-      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
-      { key: 'recirculateTemp', label: 'Температура рециркулята', unit: '°C', defaultValue: 230 },
-      { key: 'cartAndFurnaceMass', label: 'Масса топки и тележки', unit: 'кг', defaultValue: 2000 },
-    ],
-    2: [ // Электрическая печь
-      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
-      { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 8, step: 0.1 },
-      { key: 'finalMoisture', label: 'Конечная влажность', unit: '%', defaultValue: 2, step: 0.1 },
-      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
-      { key: 'heatingElementPower', label: 'Мощность нагревателя', unit: 'кВт', defaultValue: 120 },
-    ],
-    3: [ // Сушильный барабан
-      { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
-      { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 18.5, step: 0.1 },
-      { key: 'finalMoisture', label: 'Конечная влажность', unit: '%', defaultValue: 2, step: 0.1 },
-      { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
-      { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
-      { key: 'drumRotationSpeed', label: 'Частота вращения барабана', unit: 'об/мин', defaultValue: 3.5, step: 0.1 },
-    ],
+  // Get sensor fields for a given device (from its sensorType)
+  const getSensorFields = (device) => {
+    const sensor = SENSOR_CATALOG.find(s => s.id === device?.sensorType);
+    return sensor?.fields || [];
+  };
+
+  const getSensorLabel = (sensorType) => {
+    const sensor = SENSOR_CATALOG.find(s => s.id === sensorType);
+    return sensor ? `${sensor.icon} ${sensor.name}` : 'Неизвестный';
   };
 
   const handleOpenSendModal = (device) => {
     setSendModalDevice(device);
-    const fields = sensorFieldsByType[device.calculationType] || [];
+    const fields = getSensorFields(device);
     const defaults = {};
     fields.forEach(f => { defaults[f.key] = f.defaultValue; });
     setTimeout(() => sendForm.setFieldsValue(defaults), 0);
@@ -250,6 +332,12 @@ export default function IoTPanel() {
       dataIndex: 'name',
       key: 'name',
       render: (text) => <Text strong>{text}</Text>
+    },
+    {
+      title: 'Тип датчика',
+      dataIndex: 'sensorType',
+      key: 'sensorType',
+      render: (type) => <Tag color="purple">{getSensorLabel(type)}</Tag>
     },
     {
       title: 'Тип установки',
@@ -563,6 +651,21 @@ export default function IoTPanel() {
           </Form.Item>
 
           <Form.Item
+            name="sensorType"
+            label="Тип датчика"
+            rules={[{ required: true, message: 'Выберите тип датчика!' }]}
+            tooltip="Каждый тип определяет, какие параметры устройство будет передавать"
+          >
+            <Select placeholder="Выберите тип датчика...">
+              {SENSOR_CATALOG.map(s => (
+                <Select.Option key={s.id} value={s.id}>
+                  {s.icon} {s.name} — <Text type="secondary" style={{ fontSize: 12 }}>{s.description}</Text>
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
             name="calculationType"
             label="Тип промышленной печи"
             rules={[{ required: true, message: 'Выберите тип печи!' }]}
@@ -657,7 +760,7 @@ export default function IoTPanel() {
           />
           <Form form={sendForm} layout="vertical">
             <Row gutter={[16, 0]}>
-              {(sensorFieldsByType[sendModalDevice?.calculationType] || []).map(field => (
+              {getSensorFields(sendModalDevice).map(field => (
                 <Col xs={24} md={12} key={field.key}>
                   <Form.Item
                     name={field.key}

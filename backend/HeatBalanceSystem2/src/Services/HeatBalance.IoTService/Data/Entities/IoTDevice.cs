@@ -9,6 +9,7 @@ public sealed class IoTDevice
     public string AccessToken { get; set; } = string.Empty;
     public CalculationType CalculationType { get; set; }
     public Guid DatasetId { get; set; }
+    public int SensorType { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? LastSeenAt { get; set; }
 }
