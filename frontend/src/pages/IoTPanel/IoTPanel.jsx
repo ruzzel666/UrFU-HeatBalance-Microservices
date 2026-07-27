@@ -17,6 +17,8 @@ import {
   Col,
   Descriptions,
   Statistic,
+  Popconfirm,
+  Checkbox,
   message,
   Alert,
   Empty
@@ -29,11 +31,26 @@ import {
   ExclamationCircleOutlined,
   ReloadOutlined,
   PlusOutlined,
+  DeleteOutlined,
   EyeOutlined,
   DashboardOutlined,
-  LineChartOutlined
+  LineChartOutlined,
+  ClusterOutlined,
+  ThunderboltOutlined,
+  HistoryOutlined
 } from '@ant-design/icons';
-import { getDevices, createDevice, getTelemetryLogs, sendTelemetry } from '../../api/iotApi';
+import { 
+  getDevices, 
+  createDevice, 
+  deleteDevice, 
+  getTelemetryLogs, 
+  sendTelemetry,
+  getDeviceGroups,
+  createDeviceGroup,
+  deleteDeviceGroup,
+  calculateGroupTelemetry,
+  getGroupHistory
+} from '../../api/iotApi';
 import { getDatasets } from '../../api/datasetApi';
 import './IoTPanel.css';
 
@@ -162,16 +179,18 @@ export default function IoTPanel() {
   // Detailed Log Modal
   const [detailedLog, setDetailedLog] = useState(null);
 
-  // Results Modal
-  const [resultLog, setResultLog] = useState(null);
+  // Group State
+  const [groups, setGroups] = useState([]);
+  const [groupsLoading, setGroupsLoading] = useState(false);
+  const [createGroupModalOpen, setCreateGroupModalOpen] = useState(false);
+  const [groupForm] = Form.useForm();
+  const [isSubmittingGroup, setIsSubmittingGroup] = useState(false);
+  const [calculatingGroupId, setCalculatingGroupId] = useState(null);
 
-  // Send Telemetry Modal
-  const [sendModalDevice, setSendModalDevice] = useState(null);
-  const [sendForm] = Form.useForm();
-  const [isSending, setIsSending] = useState(false);
-
-  // Check roles
-  const [isAdmin, setIsAdmin] = useState(false);
+  // Group History Modal State
+  const [groupHistoryModalGroup, setGroupHistoryModalGroup] = useState(null);
+  const [groupHistoryLogs, setGroupHistoryLogs] = useState([]);
+  const [groupHistoryLoading, setGroupHistoryLoading] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('auth_token');
@@ -191,6 +210,7 @@ export default function IoTPanel() {
     }
     loadDevices();
     loadDatasets();
+    loadGroups();
   }, []);
 
   const loadDevices = async () => {
@@ -202,6 +222,18 @@ export default function IoTPanel() {
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadGroups = async () => {
+    setGroupsLoading(true);
+    try {
+      const data = await getDeviceGroups();
+      setGroups(data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setGroupsLoading(false);
     }
   };
 
@@ -238,6 +270,80 @@ export default function IoTPanel() {
       console.error(e);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteDevice = async (deviceId, deviceName) => {
+    try {
+      await deleteDevice(deviceId);
+      message.success(`Устройство "${deviceName}" удалено!`);
+      loadDevices();
+      loadGroups();
+      if (expandedDeviceLogs === deviceId) {
+        setExpandedDeviceLogs(null);
+      }
+    } catch (e) {
+      console.error(e);
+      message.error('Ошибка при удалении устройства: ' + (e.response?.data || e.message));
+    }
+  };
+
+  const handleCreateGroup = async (values) => {
+    setIsSubmittingGroup(true);
+    try {
+      const result = await createDeviceGroup(values);
+      message.success(`Группа устройств "${result.name}" создана!`);
+      setCreateGroupModalOpen(false);
+      groupForm.resetFields();
+      loadGroups();
+    } catch (e) {
+      console.error(e);
+      message.error('Ошибка при создании группы: ' + (e.response?.data || e.message));
+    } finally {
+      setIsSubmittingGroup(false);
+    }
+  };
+
+  const handleDeleteGroup = async (groupId, groupName) => {
+    try {
+      await deleteDeviceGroup(groupId);
+      message.success(`Группа "${groupName}" удалена!`);
+      loadGroups();
+    } catch (e) {
+      console.error(e);
+      message.error('Ошибка при удалении группы: ' + (e.response?.data || e.message));
+    }
+  };
+
+  const handleCalculateGroup = async (group) => {
+    setCalculatingGroupId(group.id);
+    try {
+      const resultLog = await calculateGroupTelemetry(group.id);
+      if (resultLog.status === 'Success' || resultLog.status === 1) {
+        message.success(`Расчёт группы "${group.name}" выполнен! КПД: ${(resultLog.efficiency || 0).toFixed(2)}%`);
+        setResultLog(resultLog);
+      } else {
+        message.error(`Ошибка при расчёте группы: ${resultLog.errorMessage || 'Неизвестная ошибка'}`);
+      }
+      loadGroups();
+    } catch (e) {
+      console.error(e);
+      message.error('Ошибка при выполнении расчёта группы: ' + (e.response?.data || e.message));
+    } finally {
+      setCalculatingGroupId(null);
+    }
+  };
+
+  const handleOpenGroupHistory = async (group) => {
+    setGroupHistoryModalGroup(group);
+    setGroupHistoryLoading(true);
+    try {
+      const history = await getGroupHistory(group.id);
+      setGroupHistoryLogs(history);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setGroupHistoryLoading(false);
     }
   };
 
@@ -384,10 +490,9 @@ export default function IoTPanel() {
       title: 'Действия',
       key: 'action',
       render: (_, record) => (
-        <Space direction="vertical" size={4}>
+        <Space size="small">
           <Button 
-            type="primary"
-            ghost
+            type="default"
             size="small"
             icon={<ReloadOutlined />}
             onClick={() => {
@@ -398,13 +503,121 @@ export default function IoTPanel() {
           >
             История телеметрии
           </Button>
-          <Button
-            size="small"
-            icon={<PlayCircleOutlined />}
-            onClick={() => handleOpenSendModal(record)}
+          <Tooltip title="Отправить данные с датчика">
+            <Button
+              type="primary"
+              size="small"
+              icon={<PlayCircleOutlined />}
+              onClick={() => handleOpenSendModal(record)}
+            />
+          </Tooltip>
+          <Popconfirm
+            title="Удалить устройство?"
+            description={`Вы действительно хотите удалить "${record.name}"?`}
+            onConfirm={() => handleDeleteDevice(record.id, record.name)}
+            okText="Удалить"
+            cancelText="Отмена"
+            okButtonProps={{ danger: true }}
           >
-            Отправить данные
-          </Button>
+            <Tooltip title="Удалить устройство">
+              <Button
+                type="primary"
+                danger
+                size="small"
+                icon={<DeleteOutlined />}
+              />
+            </Tooltip>
+          </Popconfirm>
+        </Space>
+      )
+    }
+  ];
+
+  const groupColumns = [
+    {
+      title: 'Название установки / группы',
+      dataIndex: 'name',
+      key: 'name',
+      render: (text) => <Text strong>{text}</Text>
+    },
+    {
+      title: 'Тип установки',
+      dataIndex: 'calculationType',
+      key: 'calculationType',
+      render: (type) => <Tag color="blue">{getFurnaceLabel(type)}</Tag>
+    },
+    {
+      title: 'Шаблон (Dataset)',
+      dataIndex: 'datasetId',
+      key: 'datasetId',
+      render: (id) => {
+        const ds = datasets.find(d => d.id === id);
+        return <Text>{ds ? ds.name : id.substring(0, 8) + '...'}</Text>;
+      }
+    },
+    {
+      title: 'Входящие датчики',
+      dataIndex: 'deviceIds',
+      key: 'deviceIds',
+      render: (ids) => {
+        if (!ids || ids.length === 0) return <Text type="secondary">Нет привязанных датчиков</Text>;
+        return (
+          <Space wrap size={[0, 4]}>
+            {ids.map(id => {
+              const d = devices.find(dev => dev.id === id);
+              if (!d) return null;
+              return (
+                <Tag key={id} color="purple">
+                  {getSensorLabel(d.sensorType)} ({d.name})
+                </Tag>
+              );
+            })}
+          </Space>
+        );
+      }
+    },
+    {
+      title: 'Действия',
+      key: 'actions',
+      render: (_, record) => (
+        <Space size="small">
+          <Tooltip title="Выполнить единый расчёт КПД установки по актуальным показаниям всех привязанных датчиков">
+            <Button
+              type="primary"
+              size="small"
+              icon={<ThunderboltOutlined />}
+              loading={calculatingGroupId === record.id}
+              onClick={() => handleCalculateGroup(record)}
+            >
+              Расчёт группы
+            </Button>
+          </Tooltip>
+          <Tooltip title="История расчётов группы">
+            <Button
+              size="small"
+              icon={<HistoryOutlined />}
+              onClick={() => handleOpenGroupHistory(record)}
+            >
+              История
+            </Button>
+          </Tooltip>
+          <Popconfirm
+            title="Удалить группу?"
+            description={`Вы действительно хотите удалить группу "${record.name}"?`}
+            onConfirm={() => handleDeleteGroup(record.id, record.name)}
+            okText="Удалить"
+            cancelText="Отмена"
+            okButtonProps={{ danger: true }}
+          >
+            <Tooltip title="Удалить группу">
+              <Button
+                type="primary"
+                danger
+                size="small"
+                icon={<DeleteOutlined />}
+              />
+            </Tooltip>
+          </Popconfirm>
         </Space>
       )
     }
@@ -432,7 +645,13 @@ export default function IoTPanel() {
           </Paragraph>
         </div>
         <Space>
-          <Button icon={<ReloadOutlined />} onClick={loadDevices}>Обновить данные</Button>
+          <Button icon={<ReloadOutlined />} onClick={() => { loadDevices(); loadGroups(); }}>Обновить данные</Button>
+          <Button 
+            icon={<ClusterOutlined />}
+            onClick={() => setCreateGroupModalOpen(true)}
+          >
+            Создать группу устройств
+          </Button>
           <Button 
             type="primary" 
             icon={<PlusOutlined />}
@@ -471,6 +690,23 @@ export default function IoTPanel() {
                   rowKey="id" 
                   loading={loading}
                   pagination={{ pageSize: 10 }}
+                  scroll={{ x: 'max-content' }}
+                />
+              </Card>
+            )
+          },
+          {
+            key: 'groups',
+            label: 'Группы устройств (Установки)',
+            children: (
+              <Card className="iot-card">
+                <Table 
+                  dataSource={groups} 
+                  columns={groupColumns} 
+                  rowKey="id" 
+                  loading={groupsLoading}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: 'max-content' }}
                 />
               </Card>
             )
@@ -499,6 +735,7 @@ export default function IoTPanel() {
                     dataSource={telemetryLogs[expandedDeviceLogs] || []}
                     loading={telemetryLoading}
                     rowKey="id"
+                    scroll={{ x: 'max-content' }}
                     columns={[
                       {
                         title: 'Время приема',
@@ -851,6 +1088,145 @@ export default function IoTPanel() {
             </div>
           );
         })()}
+      </Modal>
+      {/* Create Device Group Modal */}
+      <Modal
+        title={<span><ClusterOutlined /> Создание группы устройств (Установки)</span>}
+        open={createGroupModalOpen}
+        onCancel={() => setCreateGroupModalOpen(false)}
+        footer={null}
+        destroyOnClose
+        width={650}
+      >
+        <Form
+          form={groupForm}
+          layout="vertical"
+          onFinish={handleCreateGroup}
+          style={{ marginTop: 16 }}
+        >
+          <Form.Item
+            name="name"
+            label="Название группы / установки"
+            rules={[{ required: true, message: 'Введите название группы!' }]}
+          >
+            <Input placeholder="Например, Комплекс сушки и обжига печи №1" />
+          </Form.Item>
+
+          <Form.Item
+            name="calculationType"
+            label="Тип промышленной печи"
+            rules={[{ required: true, message: 'Выберите тип печи!' }]}
+          >
+            <Select placeholder="Выберите тип печи...">
+              <Select.Option value={0}>Конвейерная печь</Select.Option>
+              <Select.Option value={1}>Камерная печь</Select.Option>
+              <Select.Option value={2}>Электрическая печь</Select.Option>
+              <Select.Option value={3}>Сушильный барабан</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name="datasetId"
+            label="Базовый шаблон Dataset"
+            rules={[{ required: true, message: 'Выберите шаблон!' }]}
+            tooltip="На этот шаблон будут накладываться совместные показания всех привязанных датчиков при выполнении расчёта группы."
+          >
+            <Select placeholder="Выберите базовый вариант расчета...">
+              {datasets.map(d => (
+                <Select.Option key={d.id} value={d.id}>
+                  {d.name} ({getFurnaceLabel(d.calculationType)})
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name="deviceIds"
+            label="Привязанные датчики"
+            rules={[{ required: true, message: 'Выберите хотя бы один датчик!' }]}
+            tooltip="Отметьте датчики, показания которых будут объединяться при едином расчёте."
+          >
+            <Checkbox.Group style={{ width: '100%' }}>
+              <Row gutter={[16, 12]}>
+                {devices.map(d => (
+                  <Col span={12} key={d.id}>
+                    <Checkbox value={d.id}>
+                      <Space>
+                        <Tag color="purple">{getSensorLabel(d.sensorType)}</Tag>
+                        <span>{d.name}</span>
+                      </Space>
+                    </Checkbox>
+                  </Col>
+                ))}
+              </Row>
+            </Checkbox.Group>
+          </Form.Item>
+
+          <Form.Item style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 0, marginTop: 24 }}>
+            <Space>
+              <Button onClick={() => setCreateGroupModalOpen(false)}>Отмена</Button>
+              <Button type="primary" htmlType="submit" loading={isSubmittingGroup}>
+                Создать группу
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Group History Log Modal */}
+      <Modal
+        title={<span><HistoryOutlined /> История расчётов группы — {groupHistoryModalGroup?.name}</span>}
+        open={!!groupHistoryModalGroup}
+        onCancel={() => setGroupHistoryModalGroup(null)}
+        footer={[<Button key="close" type="primary" onClick={() => setGroupHistoryModalGroup(null)}>Закрыть</Button>]}
+        width={750}
+      >
+        <div style={{ marginTop: 16 }}>
+          <Table 
+            dataSource={groupHistoryLogs}
+            loading={groupHistoryLoading}
+            rowKey="id"
+            pagination={{ pageSize: 5 }}
+            columns={[
+              {
+                title: 'Время расчёта',
+                dataIndex: 'timestamp',
+                key: 'timestamp',
+                render: (t) => new Date(t).toLocaleString('ru-RU')
+              },
+              {
+                title: 'Статус',
+                dataIndex: 'status',
+                key: 'status',
+                render: (status) => getStatusTag(status)
+              },
+              {
+                title: 'КПД группы (η)',
+                key: 'efficiency',
+                render: (_, record) => record.efficiency != null ? (
+                  <Tag color="green" style={{ fontSize: 14, padding: '2px 10px' }}>
+                    <DashboardOutlined /> {record.efficiency.toFixed(2)}%
+                  </Tag>
+                ) : <Text type="secondary">—</Text>
+              },
+              {
+                title: 'Действия',
+                key: 'actions',
+                render: (_, record) => record.resultJson ? (
+                  <Button 
+                    size="small" 
+                    type="primary" 
+                    ghost 
+                    icon={<EyeOutlined />}
+                    onClick={() => setResultLog(record)}
+                  >
+                    Результат
+                  </Button>
+                ) : null
+              }
+            ]}
+          />
+        </div>
       </Modal>
     </div>
   );

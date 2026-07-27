@@ -53,6 +53,22 @@ public sealed class DevicesController : ControllerBase
         return CreatedAtAction(nameof(GetAll), new { id = device.Id }, device);
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var device = await _dbContext.Devices.FindAsync(new object[] { id }, ct);
+        if (device == null)
+            return NotFound("Device not found.");
+
+        var logs = await _dbContext.TelemetryLogs.Where(l => l.DeviceId == id).ToListAsync(ct);
+        _dbContext.TelemetryLogs.RemoveRange(logs);
+
+        _dbContext.Devices.Remove(device);
+        await _dbContext.SaveChangesAsync(ct);
+
+        return NoContent();
+    }
+
     private static string GenerateToken()
     {
         var bytes = new byte[32];

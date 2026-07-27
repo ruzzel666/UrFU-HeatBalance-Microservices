@@ -91,3 +91,71 @@ export async function sendTelemetry(accessToken, payloadJson) {
   });
   return response.data;
 }
+
+export async function deleteDevice(deviceId) {
+  if (getUseMocks()) {
+    const idx = MOCK_DEVICES.findIndex(d => d.id === deviceId);
+    if (idx !== -1) MOCK_DEVICES.splice(idx, 1);
+    return Promise.resolve(true);
+  }
+  const response = await axiosInstance.delete(`/iot/devices/${deviceId}`);
+  return response.data;
+}
+
+// Device Group APIs
+const MOCK_GROUPS = [];
+
+export async function getDeviceGroups() {
+  if (getUseMocks()) {
+    return Promise.resolve(MOCK_GROUPS);
+  }
+  const response = await axiosInstance.get('/iot/groups');
+  return response.data;
+}
+
+export async function createDeviceGroup(groupData) {
+  if (getUseMocks()) {
+    const newGroup = {
+      id: Math.random().toString(36).substr(2, 9),
+      ...groupData,
+      createdAt: new Date().toISOString()
+    };
+    MOCK_GROUPS.push(newGroup);
+    return Promise.resolve(newGroup);
+  }
+  const response = await axiosInstance.post('/iot/groups', groupData);
+  return response.data;
+}
+
+export async function deleteDeviceGroup(groupId) {
+  if (getUseMocks()) {
+    const idx = MOCK_GROUPS.findIndex(g => g.id === groupId);
+    if (idx !== -1) MOCK_GROUPS.splice(idx, 1);
+    return Promise.resolve(true);
+  }
+  const response = await axiosInstance.delete(`/iot/groups/${groupId}`);
+  return response.data;
+}
+
+export async function calculateGroupTelemetry(groupId) {
+  if (getUseMocks()) {
+    return Promise.resolve({
+      id: 'mock-group-run-' + Date.now(),
+      groupId,
+      timestamp: new Date().toISOString(),
+      status: 'Success',
+      efficiency: 86.4
+    });
+  }
+  const response = await axiosInstance.post(`/iot/groups/${groupId}/calculate`);
+  return response.data;
+}
+
+export async function getGroupHistory(groupId) {
+  if (getUseMocks()) {
+    return Promise.resolve([]);
+  }
+  const response = await axiosInstance.get(`/iot/groups/${groupId}/history`);
+  return response.data;
+}
+

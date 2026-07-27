@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HeatBalance.IoTService.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,8 @@ public sealed class IoTDbContext : DbContext
 
     public DbSet<IoTDevice> Devices => Set<IoTDevice>();
     public DbSet<TelemetryLog> TelemetryLogs => Set<TelemetryLog>();
+    public DbSet<DeviceGroup> DeviceGroups => Set<DeviceGroup>();
+    public DbSet<GroupTelemetryLog> GroupTelemetryLogs => Set<GroupTelemetryLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +30,24 @@ public sealed class IoTDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.PayloadJson).IsRequired();
+            entity.Property(e => e.Status).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<DeviceGroup>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.DeviceIds)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<List<Guid>>(v, (JsonSerializerOptions?)null) ?? new List<Guid>()
+                );
+        });
+
+        modelBuilder.Entity<GroupTelemetryLog>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.MergedPayloadJson).IsRequired();
             entity.Property(e => e.Status).HasConversion<string>();
         });
     }
