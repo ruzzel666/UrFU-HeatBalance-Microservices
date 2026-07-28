@@ -72,7 +72,7 @@ public sealed class DeviceGroupsController : ControllerBase
         _dbContext.DeviceGroups.Add(group);
         await _dbContext.SaveChangesAsync(ct);
 
-        return CreatedAtAction(nameof(GetAll), new { id = group.Id }, group);
+        return Ok(group);
     }
 
     [HttpDelete("{id:guid}")]

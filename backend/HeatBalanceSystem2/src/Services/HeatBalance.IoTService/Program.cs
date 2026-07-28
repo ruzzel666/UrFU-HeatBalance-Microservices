@@ -78,6 +78,10 @@ using (var scope = app.Services.CreateScope())
                 "ALTER TABLE \"TelemetryLogs\" ADD COLUMN IF NOT EXISTS \"Efficiency\" double precision");
             await db.Database.ExecuteSqlRawAsync(
                 "ALTER TABLE \"Devices\" ADD COLUMN IF NOT EXISTS \"SensorType\" integer NOT NULL DEFAULT 0");
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE IF NOT EXISTS \"DeviceGroups\" (\"Id\" uuid NOT NULL PRIMARY KEY, \"Name\" text NOT NULL, \"CalculationType\" integer NOT NULL, \"DatasetId\" uuid NOT NULL, \"DeviceIds\" text NOT NULL, \"CreatedAt\" timestamp with time zone NOT NULL)");
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE IF NOT EXISTS \"GroupTelemetryLogs\" (\"Id\" uuid NOT NULL PRIMARY KEY, \"GroupId\" uuid NOT NULL, \"Timestamp\" timestamp with time zone NOT NULL, \"MergedPayloadJson\" text NOT NULL, \"Status\" text NOT NULL, \"Efficiency\" double precision, \"ResultJson\" text, \"ErrorMessage\" text)");
         }
         else
         {
@@ -85,6 +89,8 @@ using (var scope = app.Services.CreateScope())
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN ResultJson TEXT"); } catch { }
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN Efficiency REAL"); } catch { }
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE Devices ADD COLUMN SensorType INTEGER NOT NULL DEFAULT 0"); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DeviceGroups (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, CalculationType INTEGER NOT NULL, DatasetId TEXT NOT NULL, DeviceIds TEXT NOT NULL, CreatedAt TEXT NOT NULL)"); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS GroupTelemetryLogs (Id TEXT PRIMARY KEY, GroupId TEXT NOT NULL, Timestamp TEXT NOT NULL, MergedPayloadJson TEXT NOT NULL, Status TEXT NOT NULL, Efficiency REAL, ResultJson TEXT, ErrorMessage TEXT)"); } catch { }
         }
     }
     catch (Exception ex)

@@ -342,12 +342,16 @@ export default function IoTPanel() {
 
   // Get sensor fields for a given device (from its sensorType)
   const getSensorFields = (device) => {
-    const sensor = SENSOR_CATALOG.find(s => s.id === device?.sensorType);
-    return sensor?.fields || [];
+    if (!device) return [];
+    const type = device.sensorType !== undefined && device.sensorType !== null ? Number(device.sensorType) : null;
+    const sensor = SENSOR_CATALOG.find(s => Number(s.id) === type);
+    return sensor?.fields || SENSOR_CATALOG[0].fields;
   };
 
   const getSensorLabel = (sensorType) => {
-    const sensor = SENSOR_CATALOG.find(s => s.id === sensorType);
+    if (sensorType === undefined || sensorType === null) return 'Неизвестный';
+    const type = Number(sensorType);
+    const sensor = SENSOR_CATALOG.find(s => Number(s.id) === type);
     return sensor ? `${sensor.icon} ${sensor.name}` : 'Неизвестный';
   };
 
