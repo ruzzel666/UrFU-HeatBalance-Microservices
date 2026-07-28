@@ -179,6 +179,14 @@ export default function IoTPanel() {
   // Detailed Log Modal
   const [detailedLog, setDetailedLog] = useState(null);
 
+  // Results Modal
+  const [resultLog, setResultLog] = useState(null);
+
+  // Send Telemetry Modal
+  const [sendModalDevice, setSendModalDevice] = useState(null);
+  const [sendForm] = Form.useForm();
+  const [isSending, setIsSending] = useState(false);
+
   // Group State
   const [groups, setGroups] = useState([]);
   const [groupsLoading, setGroupsLoading] = useState(false);
@@ -192,13 +200,7 @@ export default function IoTPanel() {
   const [groupHistoryLogs, setGroupHistoryLogs] = useState([]);
   const [groupHistoryLoading, setGroupHistoryLoading] = useState(false);
 
-  useEffect(() => {
-    loadDevices();
-    loadDatasets();
-    loadGroups();
-  }, []);
-
-  const loadDevices = async () => {
+  async function loadDevices() {
     setLoading(true);
     try {
       const data = await getDevices();
@@ -208,9 +210,9 @@ export default function IoTPanel() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const loadGroups = async () => {
+  async function loadGroups() {
     setGroupsLoading(true);
     try {
       const data = await getDeviceGroups();
@@ -220,18 +222,18 @@ export default function IoTPanel() {
     } finally {
       setGroupsLoading(false);
     }
-  };
+  }
 
-  const loadDatasets = async () => {
+  async function loadDatasets() {
     try {
       const data = await getDatasets(true); // Load all options
       setDatasets(data);
     } catch (e) {
       console.error(e);
     }
-  };
+  }
 
-  const loadTelemetry = async (deviceId) => {
+  async function loadTelemetry(deviceId) {
     setTelemetryLoading(true);
     try {
       const data = await getTelemetryLogs(deviceId);
@@ -241,7 +243,13 @@ export default function IoTPanel() {
     } finally {
       setTelemetryLoading(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    loadDevices();
+    loadDatasets();
+    loadGroups();
+  }, []);
 
   const handleCreateDevice = async (values) => {
     setIsSubmitting(true);
