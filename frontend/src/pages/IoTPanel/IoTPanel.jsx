@@ -37,7 +37,8 @@ import {
   LineChartOutlined,
   ClusterOutlined,
   ThunderboltOutlined,
-  HistoryOutlined
+  HistoryOutlined,
+  ArrowLeftOutlined
 } from '@ant-design/icons';
 import { 
   getDevices, 
@@ -52,6 +53,10 @@ import {
   getGroupHistory
 } from '../../api/iotApi';
 import { getDatasets } from '../../api/datasetApi';
+import ResultsView from '../ChamberFurnace/ResultsView';
+import ConveyorResultsView from '../ConveyorFurnace/ConveyorResultsView';
+import ElectricResultsView from '../ElectricFurnace/ElectricResultsView';
+import DrumDryerResultsView from '../DrumDryer/DrumDryerResultsView';
 import './IoTPanel.css';
 
 const { Title, Paragraph, Text } = Typography;
@@ -314,7 +319,7 @@ export default function IoTPanel() {
       const resultLog = await calculateGroupTelemetry(group.id);
       if (resultLog.status === 'Success' || resultLog.status === 1) {
         message.success(`Расчёт группы "${group.name}" выполнен! КПД: ${(resultLog.efficiency || 0).toFixed(2)}%`);
-        setResultLog(resultLog);
+        setResultLog({ ...resultLog, calculationType: group.calculationType, groupName: group.name });
       } else {
         message.error(`Ошибка при расчёте группы: ${resultLog.errorMessage || 'Неизвестная ошибка'}`);
       }
@@ -630,6 +635,74 @@ export default function IoTPanel() {
     { time: '11:50', value: 84.9 }
   ];
 
+  const getParsedResultData = (log) => {
+    if (!log || !log.resultJson) return null;
+    try {
+      return typeof log.resultJson === 'string' ? JSON.parse(log.resultJson) : log.resultJson;
+    } catch (e) {
+      console.error('Failed to parse resultJson:', e);
+      return null;
+    }
+  };
+
+  if (resultLog) {
+    const data = getParsedResultData(resultLog);
+    const calcType = resultLog.calculationType ?? 0;
+
+    return (
+      <div className="iot-panel-container" style={{ padding: '24px 32px' }}>
+        <Card style={{ marginBottom: 20, background: '#1f1f1f', borderColor: '#303030', borderRadius: 12 }}>
+          <Row align="middle" justify="space-between">
+            <Col>
+              <Space size="middle">
+                <Button 
+                  icon={<ArrowLeftOutlined />} 
+                  type="primary"
+                  size="large"
+                  onClick={() => setResultLog(null)}
+                >
+                  Вернуться к IoT Панели
+                </Button>
+                <Title level={3} style={{ margin: 0, color: '#fff' }}>
+                  <DashboardOutlined /> Результаты расчёта установки: {resultLog.groupName || getFurnaceLabel(calcType)}
+                </Title>
+                <Tag color="orange" style={{ fontSize: 14, padding: '4px 12px', borderRadius: 6 }}>
+                  {getFurnaceLabel(calcType)}
+                </Tag>
+              </Space>
+            </Col>
+            <Col>
+              <Text type="secondary" style={{ fontSize: 13 }}>
+                <HistoryOutlined /> Дата расчёта: {new Date(resultLog.timestamp || Date.now()).toLocaleString('ru-RU')}
+              </Text>
+            </Col>
+          </Row>
+        </Card>
+
+        {data ? (
+          calcType === 1 ? (
+            <ResultsView data={data} onBack={() => setResultLog(null)} />
+          ) : calcType === 0 ? (
+            <ConveyorResultsView data={data} onBack={() => setResultLog(null)} />
+          ) : calcType === 2 ? (
+            <ElectricResultsView data={data} onBack={() => setResultLog(null)} />
+          ) : calcType === 3 ? (
+            <DrumDryerResultsView data={data} onBack={() => setResultLog(null)} />
+          ) : (
+            <ResultsView data={data} onBack={() => setResultLog(null)} />
+          )
+        ) : (
+          <Alert 
+            message="Ошибка формата данных" 
+            description="Не удалось распарсить результат расчёта установки." 
+            type="error" 
+            showIcon 
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="iot-panel-container">
       <div className="iot-header">
@@ -748,42 +821,17 @@ export default function IoTPanel() {
                         render: (status) => getStatusTag(status)
                       },
                       {
-                        title: 'КПД (η)',
-                        key: 'efficiency',
-                        width: 120,
-                        render: (_, record) => record.efficiency != null ? (
-                          <Tag color="green" style={{ fontSize: 14, padding: '2px 10px' }}>
-                            <DashboardOutlined /> {record.efficiency.toFixed(2)}%
-                          </Tag>
-                        ) : record.status === 'Pending' || record.status === 0 ? (
-                          <Tag color="processing">Расчёт...</Tag>
-                        ) : (
-                          <Text type="secondary">—</Text>
-                        )
-                      },
-                      {
                         title: 'Действия',
                         key: 'actions',
                         render: (_, record) => (
-                          <Space>
-                            <Button 
-                              size="small" 
-                              onClick={() => setDetailedLog(record)}
-                            >
-                              Показания
-                            </Button>
-                            {record.resultJson && (
-                              <Button 
-                                size="small" 
-                                type="primary"
-                                ghost
-                                icon={<EyeOutlined />}
-                                onClick={() => setResultLog(record)}
-                              >
-                                Результат
-                              </Button>
-                            )}
-                          </Space>
+                          <Button 
+                            size="small" 
+                            type="primary"
+                            ghost
+                            onClick={() => setDetailedLog(record)}
+                          >
+                            Показания
+                          </Button>
                         )
                       }
                     ]}
@@ -1014,78 +1062,7 @@ export default function IoTPanel() {
         </div>
       </Modal>
 
-      {/* Calculation Result Modal */}
-      <Modal
-        title={<span><DashboardOutlined /> Результат расчёта теплового баланса</span>}
-        open={!!resultLog}
-        onCancel={() => setResultLog(null)}
-        footer={[<Button key="close" type="primary" onClick={() => setResultLog(null)}>Закрыть</Button>]}
-        width={700}
-      >
-        {resultLog && (() => {
-          const result = parseResultSummary(resultLog.resultJson);
-          if (!result) return <Text type="secondary">Нет данных</Text>;
-          return (
-            <div style={{ marginTop: 16 }}>
-              <Row gutter={16} style={{ marginBottom: 24 }}>
-                <Col span={8}>
-                  <Statistic
-                    title="КПД (η)"
-                    value={result.efficiency != null ? result.efficiency.toFixed(2) : (resultLog.efficiency?.toFixed(2) || '—')}
-                    suffix="%"
-                    valueStyle={{ color: '#3f8600', fontSize: 28 }}
-                    prefix={<DashboardOutlined />}
-                  />
-                </Col>
-                <Col span={8}>
-                  <Statistic
-                    title="Подведённая теплота"
-                    value={result.totalInputKJPerHour != null ? (result.totalInputKJPerHour / 1000).toFixed(1) : '—'}
-                    suffix="МДж/ч"
-                  />
-                </Col>
-                <Col span={8}>
-                  <Statistic
-                    title="Полезная теплота"
-                    value={result.usefulHeatKJPerHour != null ? (result.usefulHeatKJPerHour / 1000).toFixed(1) : '—'}
-                    suffix="МДж/ч"
-                  />
-                </Col>
-              </Row>
 
-              {result.components && result.components.length > 0 && (
-                <>
-                  <Text strong style={{ marginBottom: 8, display: 'block' }}>Составляющие теплового баланса:</Text>
-                  <Table
-                    size="small"
-                    dataSource={result.components.map((c, i) => ({ key: i, ...c }))}
-                    pagination={false}
-                    columns={[
-                      { title: 'Статья', dataIndex: 'label', key: 'label' },
-                      {
-                        title: 'Значение (кДж/ч)',
-                        dataIndex: 'value',
-                        key: 'value',
-                        render: (v) => v != null ? v.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '—'
-                      },
-                      {
-                        title: 'Доля (%)',
-                        dataIndex: 'percentage',
-                        key: 'percentage',
-                        render: (v) => v != null ? v.toFixed(2) + '%' : '—'
-                      }
-                    ]}
-                  />
-                </>
-              )}
-
-              <div style={{ marginTop: 16 }}>
-                <Text type="secondary">Время расчёта: {new Date(resultLog.timestamp).toLocaleString('ru-RU')}</Text>
-              </div>
-            </div>
-          );
-        })()}
-      </Modal>
       {/* Create Device Group Modal */}
       <Modal
         title={<span><ClusterOutlined /> Создание группы устройств (Установки)</span>}
@@ -1215,7 +1192,10 @@ export default function IoTPanel() {
                     type="primary" 
                     ghost 
                     icon={<EyeOutlined />}
-                    onClick={() => setResultLog(record)}
+                    onClick={() => {
+                      setResultLog({ ...record, calculationType: groupHistoryModalGroup.calculationType, groupName: groupHistoryModalGroup.name });
+                      setGroupHistoryModalGroup(null);
+                    }}
                   >
                     Результат
                   </Button>
