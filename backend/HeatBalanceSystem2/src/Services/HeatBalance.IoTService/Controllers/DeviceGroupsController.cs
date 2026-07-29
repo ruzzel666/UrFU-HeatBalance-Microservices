@@ -133,7 +133,7 @@ public sealed class DeviceGroupsController : ControllerBase
                 foreach (var deviceId in group.DeviceIds)
                 {
                     var latestDeviceLog = await _dbContext.TelemetryLogs
-                        .Where(l => l.DeviceId == deviceId && l.Status == TelemetryStatus.Success)
+                        .Where(l => l.DeviceId == deviceId && !string.IsNullOrWhiteSpace(l.PayloadJson))
                         .OrderByDescending(l => l.Timestamp)
                         .FirstOrDefaultAsync(ct);
 

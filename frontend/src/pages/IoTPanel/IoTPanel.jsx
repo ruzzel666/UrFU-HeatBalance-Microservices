@@ -200,6 +200,22 @@ export default function IoTPanel() {
   const [isSubmittingGroup, setIsSubmittingGroup] = useState(false);
   const [calculatingGroupId, setCalculatingGroupId] = useState(null);
 
+  // Form watchers & filtered lists for furnace-specific isolation
+  const selectedDeviceFurnaceType = Form.useWatch('calculationType', form);
+  const selectedGroupFurnaceType = Form.useWatch('calculationType', groupForm);
+
+  const filteredDeviceDatasets = selectedDeviceFurnaceType !== undefined && selectedDeviceFurnaceType !== null
+    ? datasets.filter(d => Number(d.calculationType) === Number(selectedDeviceFurnaceType))
+    : datasets;
+
+  const filteredGroupDatasets = selectedGroupFurnaceType !== undefined && selectedGroupFurnaceType !== null
+    ? datasets.filter(d => Number(d.calculationType) === Number(selectedGroupFurnaceType))
+    : datasets;
+
+  const availableGroupDevices = selectedGroupFurnaceType !== undefined && selectedGroupFurnaceType !== null
+    ? devices.filter(d => Number(d.calculationType) === Number(selectedGroupFurnaceType))
+    : [];
+
   // Group History Modal State
   const [groupHistoryModalGroup, setGroupHistoryModalGroup] = useState(null);
   const [groupHistoryLogs, setGroupHistoryLogs] = useState([]);
@@ -231,7 +247,7 @@ export default function IoTPanel() {
 
   async function loadDatasets() {
     try {
-      const data = await getDatasets(true); // Load all options
+      const data = await getDatasets(); // Load current user's datasets only
       setDatasets(data);
     } catch (e) {
       console.error(e);
@@ -540,18 +556,21 @@ export default function IoTPanel() {
       title: 'Название установки / группы',
       dataIndex: 'name',
       key: 'name',
+      width: 180,
       render: (text) => <Text strong>{text}</Text>
     },
     {
       title: 'Тип установки',
       dataIndex: 'calculationType',
       key: 'calculationType',
+      width: 150,
       render: (type) => <Tag color="blue">{getFurnaceLabel(type)}</Tag>
     },
     {
       title: 'Шаблон (Dataset)',
       dataIndex: 'datasetId',
       key: 'datasetId',
+      width: 160,
       render: (id) => {
         const ds = datasets.find(d => d.id === id);
         return <Text>{ds ? ds.name : id.substring(0, 8) + '...'}</Text>;
@@ -561,26 +580,28 @@ export default function IoTPanel() {
       title: 'Входящие датчики',
       dataIndex: 'deviceIds',
       key: 'deviceIds',
+      width: 320,
       render: (ids) => {
         if (!ids || ids.length === 0) return <Text type="secondary">Нет привязанных датчиков</Text>;
         return (
-          <Space wrap size={[0, 4]}>
+          <div style={{ maxWidth: 320, display: 'flex', flexWrap: 'wrap', gap: '4px 4px' }}>
             {ids.map(id => {
               const d = devices.find(dev => dev.id === id);
               if (!d) return null;
               return (
-                <Tag key={id} color="purple">
+                <Tag key={id} color="purple" style={{ margin: 0, fontSize: 12 }}>
                   {getSensorLabel(d.sensorType)} ({d.name})
                 </Tag>
               );
             })}
-          </Space>
+          </div>
         );
       }
     },
     {
       title: 'Действия',
       key: 'actions',
+      width: 250,
       render: (_, record) => (
         <Space size="small">
           <Tooltip title="Выполнить единый расчёт КПД установки по актуальным показаниям всех привязанных датчиков">
@@ -651,10 +672,10 @@ export default function IoTPanel() {
 
     return (
       <div className="iot-panel-container" style={{ padding: '24px 32px' }}>
-        <Card style={{ marginBottom: 20, background: '#1f1f1f', borderColor: '#303030', borderRadius: 12 }}>
-          <Row align="middle" justify="space-between">
+        <Card className="iot-card" style={{ marginBottom: 20, borderRadius: 12 }}>
+          <Row align="middle" justify="space-between" wrap gutter={[16, 16]}>
             <Col>
-              <Space size="middle">
+              <Space size="middle" wrap>
                 <Button 
                   icon={<ArrowLeftOutlined />} 
                   type="primary"
@@ -663,18 +684,18 @@ export default function IoTPanel() {
                 >
                   Вернуться к IoT Панели
                 </Button>
-                <Title level={3} style={{ margin: 0, color: '#fff' }}>
+                <Title level={3} style={{ margin: 0 }}>
                   <DashboardOutlined /> Результаты расчёта установки: {resultLog.groupName || getFurnaceLabel(calcType)}
                 </Title>
-                <Tag color="orange" style={{ fontSize: 14, padding: '4px 12px', borderRadius: 6 }}>
+                <Tag color="blue" style={{ fontSize: 14, padding: '4px 12px', borderRadius: 6 }}>
                   {getFurnaceLabel(calcType)}
                 </Tag>
               </Space>
             </Col>
             <Col>
-              <Text type="secondary" style={{ fontSize: 13 }}>
-                <HistoryOutlined /> Дата расчёта: {new Date(resultLog.timestamp || Date.now()).toLocaleString('ru-RU')}
-              </Text>
+              <Tag icon={<HistoryOutlined />} color="default" style={{ fontSize: 13, padding: '4px 10px', borderRadius: 6 }}>
+                Дата расчёта: {new Date(resultLog.timestamp || Date.now()).toLocaleString('ru-RU')}
+              </Tag>
             </Col>
           </Row>
         </Card>
@@ -952,7 +973,10 @@ export default function IoTPanel() {
             label="Тип промышленной печи"
             rules={[{ required: true, message: 'Выберите тип печи!' }]}
           >
-            <Select placeholder="Выберите установку...">
+            <Select 
+              placeholder="Выберите установку..."
+              onChange={() => form.setFieldsValue({ datasetId: undefined })}
+            >
               <Select.Option value={0}>Конвейерная печь</Select.Option>
               <Select.Option value={1}>Камерная печь</Select.Option>
               <Select.Option value={2}>Электрическая печь</Select.Option>
@@ -966,8 +990,13 @@ export default function IoTPanel() {
             rules={[{ required: true, message: 'Выберите шаблон!' }]}
             tooltip="Данный датасет будет использоваться в качестве основы. Показания датчиков будут перезаписывать соответствующие параметры в нем при расчете."
           >
-            <Select placeholder="Выберите сохраненный вариант расчета...">
-              {datasets.map(d => (
+            <Select 
+              placeholder="Выберите сохраненный вариант расчета..."
+              notFoundContent={selectedDeviceFurnaceType !== undefined && selectedDeviceFurnaceType !== null 
+                ? `У вас нет сохраненных шаблонов расчёта для установки "${getFurnaceLabel(selectedDeviceFurnaceType)}".`
+                : "Сначала выберите тип печи выше."}
+            >
+              {filteredDeviceDatasets.map(d => (
                 <Select.Option key={d.id} value={d.id}>
                   {d.name} ({getFurnaceLabel(d.calculationType)})
                 </Select.Option>
@@ -1091,7 +1120,10 @@ export default function IoTPanel() {
             label="Тип промышленной печи"
             rules={[{ required: true, message: 'Выберите тип печи!' }]}
           >
-            <Select placeholder="Выберите тип печи...">
+            <Select 
+              placeholder="Выберите тип печи..."
+              onChange={() => groupForm.setFieldsValue({ datasetId: undefined, deviceIds: [] })}
+            >
               <Select.Option value={0}>Конвейерная печь</Select.Option>
               <Select.Option value={1}>Камерная печь</Select.Option>
               <Select.Option value={2}>Электрическая печь</Select.Option>
@@ -1105,8 +1137,13 @@ export default function IoTPanel() {
             rules={[{ required: true, message: 'Выберите шаблон!' }]}
             tooltip="На этот шаблон будут накладываться совместные показания всех привязанных датчиков при выполнении расчёта группы."
           >
-            <Select placeholder="Выберите базовый вариант расчета...">
-              {datasets.map(d => (
+            <Select 
+              placeholder="Выберите базовый вариант расчета..."
+              notFoundContent={selectedGroupFurnaceType !== undefined && selectedGroupFurnaceType !== null 
+                ? `У вас нет сохраненных шаблонов расчёта для установки "${getFurnaceLabel(selectedGroupFurnaceType)}".`
+                : "Сначала выберите тип печи выше."}
+            >
+              {filteredGroupDatasets.map(d => (
                 <Select.Option key={d.id} value={d.id}>
                   {d.name} ({getFurnaceLabel(d.calculationType)})
                 </Select.Option>
@@ -1118,22 +1155,36 @@ export default function IoTPanel() {
             name="deviceIds"
             label="Привязанные датчики"
             rules={[{ required: true, message: 'Выберите хотя бы один датчик!' }]}
-            tooltip="Отметьте датчики, показания которых будут объединяться при едином расчёте."
+            tooltip="Отметьте датчики, принадлежащие выбранному типу печи, показания которых будут объединяться при едином расчёте."
           >
-            <Checkbox.Group style={{ width: '100%' }}>
-              <Row gutter={[16, 12]}>
-                {devices.map(d => (
-                  <Col span={12} key={d.id}>
-                    <Checkbox value={d.id}>
-                      <Space>
-                        <Tag color="purple">{getSensorLabel(d.sensorType)}</Tag>
-                        <span>{d.name}</span>
-                      </Space>
-                    </Checkbox>
-                  </Col>
-                ))}
-              </Row>
-            </Checkbox.Group>
+            {selectedGroupFurnaceType === undefined || selectedGroupFurnaceType === null ? (
+              <Alert 
+                type="info" 
+                message="Сначала выберите тип промышленной печи выше, чтобы отобразить датчики этой печи." 
+                showIcon 
+              />
+            ) : availableGroupDevices.length === 0 ? (
+              <Alert 
+                type="warning" 
+                message={`У вас пока нет зарегистрированных датчиков для установки "${getFurnaceLabel(selectedGroupFurnaceType)}". Сначала зарегистрируйте датчик для этой печи.`} 
+                showIcon 
+              />
+            ) : (
+              <Checkbox.Group style={{ width: '100%' }}>
+                <Row gutter={[16, 12]}>
+                  {availableGroupDevices.map(d => (
+                    <Col span={12} key={d.id}>
+                      <Checkbox value={d.id}>
+                        <Space>
+                          <Tag color="purple">{getSensorLabel(d.sensorType)}</Tag>
+                          <span>{d.name}</span>
+                        </Space>
+                      </Checkbox>
+                    </Col>
+                  ))}
+                </Row>
+              </Checkbox.Group>
+            )}
           </Form.Item>
 
           <Form.Item style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 0, marginTop: 24 }}>
