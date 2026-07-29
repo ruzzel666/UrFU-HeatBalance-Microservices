@@ -422,11 +422,11 @@ export default function IoTPanel() {
   };
 
   const getFurnaceLabel = (type) => {
-    switch (type) {
-      case 0: return 'Конвейерная печь';
-      case 1: return 'Камерная печь';
-      case 2: return 'Электрическая печь';
-      case 3: return 'Сушильный барабан';
+    switch (Number(type)) {
+      case 1: return 'Конвейерная печь';
+      case 2: return 'Камерная печь';
+      case 3: return 'Электрическая печь';
+      case 4: return 'Сушильный барабан';
       default: return 'Неизвестный тип';
     }
   };
@@ -668,7 +668,7 @@ export default function IoTPanel() {
 
   if (resultLog) {
     const data = getParsedResultData(resultLog);
-    const calcType = resultLog.calculationType ?? 0;
+    const calcType = Number(resultLog.calculationType ?? 1);
 
     return (
       <div className="iot-panel-container" style={{ padding: '24px 32px' }}>
@@ -702,12 +702,12 @@ export default function IoTPanel() {
 
         {data ? (
           calcType === 1 ? (
-            <ResultsView data={data} onBack={() => setResultLog(null)} />
-          ) : calcType === 0 ? (
             <ConveyorResultsView data={data} onBack={() => setResultLog(null)} />
           ) : calcType === 2 ? (
-            <ElectricResultsView data={data} onBack={() => setResultLog(null)} />
+            <ResultsView data={data} onBack={() => setResultLog(null)} />
           ) : calcType === 3 ? (
+            <ElectricResultsView data={data} onBack={() => setResultLog(null)} />
+          ) : calcType === 4 ? (
             <DrumDryerResultsView data={data} onBack={() => setResultLog(null)} />
           ) : (
             <ResultsView data={data} onBack={() => setResultLog(null)} />
@@ -977,10 +977,10 @@ export default function IoTPanel() {
               placeholder="Выберите установку..."
               onChange={() => form.setFieldsValue({ datasetId: undefined })}
             >
-              <Select.Option value={0}>Конвейерная печь</Select.Option>
-              <Select.Option value={1}>Камерная печь</Select.Option>
-              <Select.Option value={2}>Электрическая печь</Select.Option>
-              <Select.Option value={3}>Сушильный барабан</Select.Option>
+              <Select.Option value={1}>Конвейерная печь</Select.Option>
+              <Select.Option value={2}>Камерная печь</Select.Option>
+              <Select.Option value={3}>Электрическая печь</Select.Option>
+              <Select.Option value={4}>Сушильный барабан</Select.Option>
             </Select>
           </Form.Item>
 
@@ -1124,10 +1124,10 @@ export default function IoTPanel() {
               placeholder="Выберите тип печи..."
               onChange={() => groupForm.setFieldsValue({ datasetId: undefined, deviceIds: [] })}
             >
-              <Select.Option value={0}>Конвейерная печь</Select.Option>
-              <Select.Option value={1}>Камерная печь</Select.Option>
-              <Select.Option value={2}>Электрическая печь</Select.Option>
-              <Select.Option value={3}>Сушильный барабан</Select.Option>
+              <Select.Option value={1}>Конвейерная печь</Select.Option>
+              <Select.Option value={2}>Камерная печь</Select.Option>
+              <Select.Option value={3}>Электрическая печь</Select.Option>
+              <Select.Option value={4}>Сушильный барабан</Select.Option>
             </Select>
           </Form.Item>
 
