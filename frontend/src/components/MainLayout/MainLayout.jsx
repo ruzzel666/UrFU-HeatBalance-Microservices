@@ -76,14 +76,14 @@ export default function MainLayout() {
       icon: <ExperimentOutlined />,
       label: 'Сушильный барабан',
     },
+    {
+      key: '/iot',
+      icon: <ApiOutlined />,
+      label: 'IoT Панель',
+    },
   ];
 
   if (isAdmin) {
-    activeMenuItems.push({
-      key: '/iot',
-      icon: <ApiOutlined />,
-      label: 'IoT Панель (Демо)',
-    });
     activeMenuItems.push({
       key: '/admin',
       icon: <SettingOutlined />,
