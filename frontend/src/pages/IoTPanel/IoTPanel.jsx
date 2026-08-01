@@ -21,7 +21,8 @@ import {
   Checkbox,
   message,
   Alert,
-  Empty
+  Empty,
+  Segmented
 } from 'antd';
 import {
   ApiOutlined,
@@ -38,16 +39,19 @@ import {
   ClusterOutlined,
   ThunderboltOutlined,
   HistoryOutlined,
-  ArrowLeftOutlined
+  ArrowLeftOutlined,
+  EditOutlined
 } from '@ant-design/icons';
 import { 
   getDevices, 
   createDevice, 
+  updateDevice,
   deleteDevice, 
   getTelemetryLogs, 
   sendTelemetry,
   getDeviceGroups,
   createDeviceGroup,
+  updateDeviceGroup,
   deleteDeviceGroup,
   calculateGroupTelemetry,
   getGroupHistory
@@ -216,10 +220,118 @@ export default function IoTPanel() {
     ? devices.filter(d => Number(d.calculationType) === Number(selectedGroupFurnaceType))
     : [];
 
+  // Edit Device Modal State
+  const [editDeviceModalOpen, setEditDeviceModalOpen] = useState(false);
+  const [editingDevice, setEditingDevice] = useState(null);
+  const [editDeviceForm] = Form.useForm();
+  const [isEditingDevice, setIsEditingDevice] = useState(false);
+  const selectedEditDeviceFurnaceType = Form.useWatch('calculationType', editDeviceForm);
+  const filteredEditDeviceDatasets = selectedEditDeviceFurnaceType !== undefined && selectedEditDeviceFurnaceType !== null
+    ? datasets.filter(d => Number(d.calculationType) === Number(selectedEditDeviceFurnaceType))
+    : datasets;
+
+  // Edit Group Modal State
+  const [editGroupModalOpen, setEditGroupModalOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState(null);
+  const [editGroupForm] = Form.useForm();
+  const [isEditingGroup, setIsEditingGroup] = useState(false);
+  const selectedEditGroupFurnaceType = Form.useWatch('calculationType', editGroupForm);
+  const filteredEditGroupDatasets = selectedEditGroupFurnaceType !== undefined && selectedEditGroupFurnaceType !== null
+    ? datasets.filter(d => Number(d.calculationType) === Number(selectedEditGroupFurnaceType))
+    : datasets;
+  const availableEditGroupDevices = selectedEditGroupFurnaceType !== undefined && selectedEditGroupFurnaceType !== null
+    ? devices.filter(d => Number(d.calculationType) === Number(selectedEditGroupFurnaceType))
+    : [];
+
   // Group History Modal State
   const [groupHistoryModalGroup, setGroupHistoryModalGroup] = useState(null);
   const [groupHistoryLogs, setGroupHistoryLogs] = useState([]);
   const [groupHistoryLoading, setGroupHistoryLoading] = useState(false);
+
+  // Efficiency Monitoring State
+  const [monitoringType, setMonitoringType] = useState('group'); // 'group' | 'device'
+  const [selectedMonitoringTargetId, setSelectedMonitoringTargetId] = useState(null);
+  const [monitoringLogs, setMonitoringLogs] = useState([]);
+  const [monitoringLoading, setMonitoringLoading] = useState(false);
+
+  // Auto-select initial target when opening monitoring tab or switching type
+  useEffect(() => {
+    if (activeTab === 'monitoring') {
+      if (monitoringType === 'group' && groups.length > 0) {
+        if (!selectedMonitoringTargetId || !groups.some(g => g.id === selectedMonitoringTargetId)) {
+          setSelectedMonitoringTargetId(groups[0].id);
+        }
+      } else if (monitoringType === 'device' && devices.length > 0) {
+        if (!selectedMonitoringTargetId || !devices.some(d => d.id === selectedMonitoringTargetId)) {
+          setSelectedMonitoringTargetId(devices[0].id);
+        }
+      }
+    }
+  }, [activeTab, monitoringType, groups, devices]);
+
+  // Load telemetry/history logs for monitoring
+  const fetchMonitoringData = async (type, targetId) => {
+    if (!targetId) {
+      setMonitoringLogs([]);
+      return;
+    }
+    setMonitoringLoading(true);
+    try {
+      if (type === 'group') {
+        const history = await getGroupHistory(targetId);
+        const targetGroup = groups.find(g => g.id === targetId);
+        const parsed = (history || []).map(log => {
+          let eff = log.efficiency;
+          if (eff === null || eff === undefined) {
+            const res = parseResultSummary(log.resultJson);
+            if (res) eff = res.efficiency ?? res.eta ?? res.totalEfficiency;
+          }
+          if (eff !== null && eff !== undefined && eff <= 1.0 && eff > 0) {
+            eff = eff * 100;
+          }
+          return {
+            ...log,
+            efficiencyValue: eff,
+            calculationType: targetGroup?.calculationType ?? 1,
+            targetName: targetGroup?.name ?? 'Группа'
+          };
+        }).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        setMonitoringLogs(parsed);
+      } else {
+        const logs = await getTelemetryLogs(targetId);
+        const targetDevice = devices.find(d => d.id === targetId);
+        const parsed = (logs || []).map(log => {
+          let eff = null;
+          const res = parseResultSummary(log.resultJson);
+          if (res) {
+            eff = res.efficiency ?? res.eta ?? res.totalEfficiency;
+          }
+          if (eff !== null && eff !== undefined && eff <= 1.0 && eff > 0) {
+            eff = eff * 100;
+          }
+          return {
+            ...log,
+            efficiencyValue: eff,
+            calculationType: targetDevice?.calculationType ?? 1,
+            targetName: targetDevice?.name ?? 'Устройство'
+          };
+        }).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        setMonitoringLogs(parsed);
+      }
+    } catch (e) {
+      console.error(e);
+      setMonitoringLogs([]);
+    } finally {
+      setMonitoringLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'monitoring' && selectedMonitoringTargetId) {
+      fetchMonitoringData(monitoringType, selectedMonitoringTargetId);
+    }
+  }, [activeTab, monitoringType, selectedMonitoringTargetId]);
+
 
   async function loadDevices() {
     setLoading(true);
@@ -299,6 +411,72 @@ export default function IoTPanel() {
     } catch (e) {
       console.error(e);
       message.error('Ошибка при удалении устройства: ' + (e.response?.data || e.message));
+    }
+  };
+
+  const handleOpenEditDevice = (device) => {
+    setEditingDevice(device);
+    setEditDeviceModalOpen(true);
+    setTimeout(() => editDeviceForm.setFieldsValue({
+      name: device.name,
+      calculationType: device.calculationType,
+      sensorType: device.sensorType,
+      datasetId: device.datasetId
+    }), 0);
+  };
+
+  const handleEditDevice = async (values) => {
+    if (!editingDevice) return;
+    setIsEditingDevice(true);
+    try {
+      await updateDevice(editingDevice.id, {
+        name: values.name,
+        datasetId: values.datasetId,
+        sensorType: values.sensorType
+      });
+      message.success(`Устройство "${values.name}" обновлено!`);
+      setEditDeviceModalOpen(false);
+      editDeviceForm.resetFields();
+      setEditingDevice(null);
+      loadDevices();
+    } catch (e) {
+      console.error(e);
+      message.error('Ошибка при обновлении устройства: ' + (e.response?.data || e.message));
+    } finally {
+      setIsEditingDevice(false);
+    }
+  };
+
+  const handleOpenEditGroup = (group) => {
+    setEditingGroup(group);
+    setEditGroupModalOpen(true);
+    setTimeout(() => editGroupForm.setFieldsValue({
+      name: group.name,
+      calculationType: group.calculationType,
+      datasetId: group.datasetId,
+      deviceIds: group.deviceIds || []
+    }), 0);
+  };
+
+  const handleEditGroup = async (values) => {
+    if (!editingGroup) return;
+    setIsEditingGroup(true);
+    try {
+      await updateDeviceGroup(editingGroup.id, {
+        name: values.name,
+        datasetId: values.datasetId,
+        deviceIds: values.deviceIds
+      });
+      message.success(`Группа "${values.name}" обновлена!`);
+      setEditGroupModalOpen(false);
+      editGroupForm.resetFields();
+      setEditingGroup(null);
+      loadGroups();
+    } catch (e) {
+      console.error(e);
+      message.error('Ошибка при обновлении группы: ' + (e.response?.data || e.message));
+    } finally {
+      setIsEditingGroup(false);
     }
   };
 
@@ -507,26 +685,34 @@ export default function IoTPanel() {
     {
       title: 'Действия',
       key: 'action',
+      width: 160,
       render: (_, record) => (
         <Space size="small">
-          <Button 
-            type="default"
-            size="small"
-            icon={<ReloadOutlined />}
-            onClick={() => {
-              setExpandedDeviceLogs(record.id);
-              loadTelemetry(record.id);
-              setActiveTab('telemetry');
-            }}
-          >
-            История телеметрии
-          </Button>
+          <Tooltip title="История телеметрии">
+            <Button 
+              type="default"
+              size="small"
+              icon={<HistoryOutlined />}
+              onClick={() => {
+                setExpandedDeviceLogs(record.id);
+                loadTelemetry(record.id);
+                setActiveTab('telemetry');
+              }}
+            />
+          </Tooltip>
           <Tooltip title="Отправить данные с датчика">
             <Button
               type="primary"
               size="small"
               icon={<PlayCircleOutlined />}
               onClick={() => handleOpenSendModal(record)}
+            />
+          </Tooltip>
+          <Tooltip title="Изменить устройство">
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => handleOpenEditDevice(record)}
             />
           </Tooltip>
           <Popconfirm
@@ -601,9 +787,9 @@ export default function IoTPanel() {
     {
       title: 'Действия',
       key: 'actions',
-      width: 250,
+      width: 130,
       render: (_, record) => (
-        <Space size="small">
+        <Space direction="vertical" size={4} style={{ width: '100%' }}>
           <Tooltip title="Выполнить единый расчёт КПД установки по актуальным показаниям всех привязанных датчиков">
             <Button
               type="primary"
@@ -611,36 +797,44 @@ export default function IoTPanel() {
               icon={<ThunderboltOutlined />}
               loading={calculatingGroupId === record.id}
               onClick={() => handleCalculateGroup(record)}
+              block
             >
-              Расчёт группы
+              Расчёт
             </Button>
           </Tooltip>
-          <Tooltip title="История расчётов группы">
-            <Button
-              size="small"
-              icon={<HistoryOutlined />}
-              onClick={() => handleOpenGroupHistory(record)}
-            >
-              История
-            </Button>
-          </Tooltip>
-          <Popconfirm
-            title="Удалить группу?"
-            description={`Вы действительно хотите удалить группу "${record.name}"?`}
-            onConfirm={() => handleDeleteGroup(record.id, record.name)}
-            okText="Удалить"
-            cancelText="Отмена"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Удалить группу">
+          <Space size={4}>
+            <Tooltip title="История расчётов группы">
               <Button
-                type="primary"
-                danger
                 size="small"
-                icon={<DeleteOutlined />}
+                icon={<HistoryOutlined />}
+                onClick={() => handleOpenGroupHistory(record)}
               />
             </Tooltip>
-          </Popconfirm>
+            <Tooltip title="Изменить группу">
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => handleOpenEditGroup(record)}
+              />
+            </Tooltip>
+            <Popconfirm
+              title="Удалить группу?"
+              description={`Вы действительно хотите удалить группу "${record.name}"?`}
+              onConfirm={() => handleDeleteGroup(record.id, record.name)}
+              okText="Удалить"
+              cancelText="Отмена"
+              okButtonProps={{ danger: true }}
+            >
+              <Tooltip title="Удалить группу">
+                <Button
+                  type="primary"
+                  danger
+                  size="small"
+                  icon={<DeleteOutlined />}
+                />
+              </Tooltip>
+            </Popconfirm>
+          </Space>
         </Space>
       )
     }
@@ -868,62 +1062,307 @@ export default function IoTPanel() {
             label: 'Мониторинг эффективности (КПД)',
             children: (
               <Card className="iot-card">
-                <Title level={4}><LineChartOutlined /> Динамика энергетического КПД (η)</Title>
-                <Paragraph>
-                  Анализ энергоэффективности печей на основе непрерывных данных телеметрии.
-                </Paragraph>
-                
-                <div className="iot-chart-wrapper">
-                  <div className="iot-chart-header">
-                    <Text strong>Электропечь №1</Text>
-                    <Tag color="success">Текущий КПД: 84.9%</Tag>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
+                  <div>
+                    <Title level={4} style={{ margin: 0 }}><LineChartOutlined /> Мониторинг энергетического КПД (η)</Title>
+                    <Text type="secondary">Анализ динамики энергоэффективности оборудования по данным телеметрии</Text>
                   </div>
-                  
-                  {/* Custom SVG Line Chart */}
-                  <svg className="iot-svg-chart" viewBox="0 0 500 150">
-                    <defs>
-                      <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#e8590c" stopOpacity="0.4" />
-                        <stop offset="100%" stopColor="#e8590c" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    {/* Grid Lines */}
-                    <line x1="0" y1="25" x2="500" y2="25" stroke="rgba(255,255,255,0.05)" />
-                    <line x1="0" y1="75" x2="500" y2="75" stroke="rgba(255,255,255,0.05)" />
-                    <line x1="0" y1="125" x2="500" y2="125" stroke="rgba(255,255,255,0.05)" />
-                    
-                    {/* Area path */}
-                    <path 
-                      d="M 10 130 L 10 110 L 100 100 L 200 120 L 300 90 L 400 60 L 490 70 L 490 150 L 10 150 Z" 
-                      fill="url(#chartGrad)" 
+                  <Space flexWrap="wrap">
+                    <Segmented
+                      options={[
+                        { label: 'Группы (Установки)', value: 'group', icon: <ClusterOutlined /> },
+                        { label: 'Отдельные датчики', value: 'device', icon: <ApiOutlined /> }
+                      ]}
+                      value={monitoringType}
+                      onChange={(val) => {
+                        setMonitoringType(val);
+                        setSelectedMonitoringTargetId(null);
+                      }}
                     />
-                    
-                    {/* Line path */}
-                    <path 
-                      d="M 10 110 L 100 100 L 200 120 L 300 90 L 400 60 L 490 70" 
-                      fill="none" 
-                      stroke="#e8590c" 
-                      strokeWidth="3" 
-                      strokeLinecap="round"
+                    <Select
+                      style={{ width: 280 }}
+                      placeholder={monitoringType === 'group' ? "Выберите группу..." : "Выберите датчик..."}
+                      value={selectedMonitoringTargetId}
+                      onChange={setSelectedMonitoringTargetId}
+                      options={
+                        monitoringType === 'group'
+                          ? groups.map(g => ({ label: `${g.name} (${getFurnaceLabel(g.calculationType)})`, value: g.id }))
+                          : devices.map(d => ({ label: `${d.name} (${getSensorLabel(d.sensorType)})`, value: d.id }))
+                      }
                     />
-                    
-                    {/* Chart Dots */}
-                    <circle cx="10" cy="110" r="4" fill="#e8590c" />
-                    <circle cx="100" cy="100" r="4" fill="#e8590c" />
-                    <circle cx="200" cy="120" r="4" fill="#e8590c" />
-                    <circle cx="300" cy="90" r="4" fill="#e8590c" />
-                    <circle cx="400" cy="60" r="4" fill="#e8590c" />
-                    <circle cx="490" cy="70" r="4" fill="#e8590c" />
-                  </svg>
-                  
-                  <div className="iot-chart-labels">
-                    <span>11:00</span>
-                    <span>11:10</span>
-                    <span>11:20</span>
-                    <span>11:30</span>
-                    <span>11:40</span>
-                    <span>11:50</span>
-                  </div>
+                    <Button 
+                      icon={<ReloadOutlined />} 
+                      onClick={() => fetchMonitoringData(monitoringType, selectedMonitoringTargetId)}
+                      loading={monitoringLoading}
+                    />
+                  </Space>
+                </div>
+
+                {/* KPI Metrics Summary Row */}
+                {(() => {
+                  const validEffs = monitoringLogs
+                    .map(l => l.efficiencyValue)
+                    .filter(val => val !== null && val !== undefined && !isNaN(val));
+
+                  const latest = validEffs.length > 0 ? validEffs[validEffs.length - 1] : null;
+                  const avg = validEffs.length > 0 ? (validEffs.reduce((a, b) => a + b, 0) / validEffs.length) : null;
+                  const min = validEffs.length > 0 ? Math.min(...validEffs) : null;
+                  const max = validEffs.length > 0 ? Math.max(...validEffs) : null;
+
+                  const getEffColor = (val) => {
+                    if (val === null) return 'default';
+                    if (val >= 80) return '#52c41a';
+                    if (val >= 60) return '#fa8c16';
+                    return '#f5222d';
+                  };
+
+                  return (
+                    <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+                      <Col xs={12} sm={6}>
+                        <Card size="small" style={{ background: 'rgba(15, 23, 42, 0.4)', borderRadius: 8, borderColor: 'rgba(255,255,255,0.08)' }}>
+                          <Statistic 
+                            title="Текущий КПД (η)" 
+                            value={latest !== null ? latest.toFixed(2) : '—'} 
+                            suffix="%" 
+                            valueStyle={{ color: getEffColor(latest), fontWeight: 700 }}
+                            prefix={<DashboardOutlined />}
+                          />
+                        </Card>
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Card size="small" style={{ background: 'rgba(15, 23, 42, 0.4)', borderRadius: 8, borderColor: 'rgba(255,255,255,0.08)' }}>
+                          <Statistic 
+                            title="Средний КПД" 
+                            value={avg !== null ? avg.toFixed(2) : '—'} 
+                            suffix="%" 
+                            valueStyle={{ color: getEffColor(avg) }}
+                          />
+                        </Card>
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Card size="small" style={{ background: 'rgba(15, 23, 42, 0.4)', borderRadius: 8, borderColor: 'rgba(255,255,255,0.08)' }}>
+                          <Statistic 
+                            title="Диапазон Min ... Max" 
+                            value={min !== null && max !== null ? `${min.toFixed(1)}% ... ${max.toFixed(1)}%` : '—'} 
+                            valueStyle={{ fontSize: 16, marginTop: 4 }}
+                          />
+                        </Card>
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Card size="small" style={{ background: 'rgba(15, 23, 42, 0.4)', borderRadius: 8, borderColor: 'rgba(255,255,255,0.08)' }}>
+                          <Statistic 
+                            title="Всего расчётов" 
+                            value={monitoringLogs.length} 
+                            prefix={<HistoryOutlined />}
+                          />
+                        </Card>
+                      </Col>
+                    </Row>
+                  );
+                })()}
+
+                {/* SVG Line Chart for Real Monitoring Data */}
+                {(() => {
+                  const chartLogs = monitoringLogs.filter(l => l.efficiencyValue !== null && l.efficiencyValue !== undefined && !isNaN(l.efficiencyValue));
+
+                  if (chartLogs.length === 0) {
+                    return (
+                      <Card style={{ background: 'rgba(15, 23, 42, 0.3)', textAlign: 'center', padding: '30px 0', borderRadius: 8, borderColor: 'rgba(255,255,255,0.08)' }}>
+                        <Empty 
+                          description={
+                            <span>
+                              Нет зафиксированных расчётов КПД для данного объекта.<br />
+                              <Text type="secondary" style={{ fontSize: 13 }}>
+                                Отправьте телеметрию или выполните расчёт группы, чтобы сформировать график динамики КПД.
+                              </Text>
+                            </span>
+                          } 
+                        />
+                      </Card>
+                    );
+                  }
+
+                  const effs = chartLogs.map(l => l.efficiencyValue);
+                  const minE = Math.max(0, Math.floor(Math.min(...effs) - 5));
+                  const maxE = Math.min(100, Math.ceil(Math.max(...effs) + 5));
+                  const rangeE = maxE - minE || 1;
+
+                  const chartWidth = 650;
+                  const chartHeight = 160;
+                  const padLeft = 45;
+                  const padRight = 20;
+                  const padTop = 20;
+                  const padBottom = 30;
+                  const drawW = chartWidth - padLeft - padRight;
+                  const drawH = chartHeight - padTop - padBottom;
+
+                  const points = chartLogs.map((log, index) => {
+                    const x = chartLogs.length > 1
+                      ? padLeft + (index / (chartLogs.length - 1)) * drawW
+                      : padLeft + drawW / 2;
+                    const y = padTop + drawH - ((log.efficiencyValue - minE) / rangeE) * drawH;
+                    return { x, y, log };
+                  });
+
+                  let pathD = '';
+                  let areaD = '';
+
+                  if (points.length === 1) {
+                    pathD = `M ${padLeft} ${points[0].y} L ${chartWidth - padRight} ${points[0].y}`;
+                    areaD = `M ${padLeft} ${points[0].y} L ${chartWidth - padRight} ${points[0].y} L ${chartWidth - padRight} ${padTop + drawH} L ${padLeft} ${padTop + drawH} Z`;
+                  } else {
+                    pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+                    areaD = `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${(padTop + drawH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + drawH).toFixed(1)} Z`;
+                  }
+
+                  return (
+                    <div className="iot-chart-wrapper" style={{ maxWidth: '100%' }}>
+                      <div className="iot-chart-header">
+                        <Text strong>График динамики КПД</Text>
+                        <Tag color="cyan">Зафиксировано точек: {chartLogs.length}</Tag>
+                      </div>
+
+                      <svg className="iot-svg-chart" viewBox={`0 0 ${chartWidth} ${chartHeight}`} style={{ overflow: 'visible' }}>
+                        <defs>
+                          <linearGradient id="realChartGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#1890ff" stopOpacity="0.4" />
+                            <stop offset="100%" stopColor="#1890ff" stopOpacity="0.0" />
+                          </linearGradient>
+                        </defs>
+
+                        {/* Y Grid lines and labels */}
+                        {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
+                          const val = (maxE - ratio * rangeE).toFixed(0);
+                          const yPos = padTop + ratio * drawH;
+                          return (
+                            <g key={idx}>
+                              <line 
+                                x1={padLeft} 
+                                y1={yPos} 
+                                x2={chartWidth - padRight} 
+                                y2={yPos} 
+                                stroke="rgba(255,255,255,0.06)" 
+                                strokeDasharray="3 3"
+                              />
+                              <text 
+                                x={padLeft - 8} 
+                                y={yPos + 4} 
+                                fill="rgba(255,255,255,0.45)" 
+                                fontSize="10" 
+                                textAnchor="end"
+                              >
+                                {val}%
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        {/* Area path */}
+                        <path d={areaD} fill="url(#realChartGrad)" />
+
+                        {/* Line path */}
+                        <path 
+                          d={pathD} 
+                          fill="none" 
+                          stroke="#1890ff" 
+                          strokeWidth="3" 
+                          strokeLinecap="round" 
+                          strokeLinejoin="round" 
+                        />
+
+                        {/* Interactive Data Dots with Tooltip */}
+                        {points.map((p, idx) => (
+                          <g key={idx}>
+                            <Tooltip
+                              title={
+                                <div>
+                                  <div><strong>Время:</strong> {new Date(p.log.timestamp).toLocaleString('ru-RU')}</div>
+                                  <div><strong>КПД (η):</strong> <span style={{ color: '#52c41a', fontWeight: 'bold' }}>{p.log.efficiencyValue.toFixed(2)}%</span></div>
+                                </div>
+                              }
+                            >
+                              <circle 
+                                cx={p.x} 
+                                cy={p.y} 
+                                r="5" 
+                                fill="#1890ff" 
+                                stroke="#ffffff" 
+                                strokeWidth="2" 
+                                style={{ cursor: 'pointer' }}
+                              />
+                            </Tooltip>
+                          </g>
+                        ))}
+                      </svg>
+
+                      {/* X-axis time labels */}
+                      <div className="iot-chart-labels" style={{ paddingLeft: padLeft, paddingRight: padRight }}>
+                        {points.length > 0 && <span>{new Date(points[0].log.timestamp).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span>}
+                        {points.length > 2 && <span>{new Date(points[Math.floor(points.length / 2)].log.timestamp).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span>}
+                        {points.length > 1 && <span>{new Date(points[points.length - 1].log.timestamp).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span>}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* History Table */}
+                <div style={{ marginTop: 28 }}>
+                  <Title level={5}>Журнал расчётов оборудования</Title>
+                  <Table
+                    dataSource={monitoringLogs}
+                    loading={monitoringLoading}
+                    rowKey="id"
+                    pagination={{ pageSize: 5 }}
+                    scroll={{ x: 'max-content' }}
+                    columns={[
+                      {
+                        title: 'Время расчёта',
+                        dataIndex: 'timestamp',
+                        key: 'timestamp',
+                        render: (t) => new Date(t).toLocaleString('ru-RU')
+                      },
+                      {
+                        title: 'Объект',
+                        key: 'targetName',
+                        render: (_, record) => <Text strong>{record.targetName}</Text>
+                      },
+                      {
+                        title: 'Статус',
+                        dataIndex: 'status',
+                        key: 'status',
+                        width: 120,
+                        render: (s) => getStatusTag(s)
+                      },
+                      {
+                        title: 'Энергетический КПД (η)',
+                        key: 'efficiency',
+                        render: (_, record) => record.efficiencyValue !== null && record.efficiencyValue !== undefined ? (
+                          <Tag color="green" style={{ fontSize: 13, padding: '2px 8px' }}>
+                            <DashboardOutlined /> {record.efficiencyValue.toFixed(2)}%
+                          </Tag>
+                        ) : <Text type="secondary">—</Text>
+                      },
+                      {
+                        title: 'Действия',
+                        key: 'actions',
+                        render: (_, record) => record.resultJson ? (
+                          <Button 
+                            size="small" 
+                            type="primary"
+                            ghost
+                            icon={<EyeOutlined />}
+                            onClick={() => setResultLog({
+                              ...record,
+                              calculationType: record.calculationType,
+                              groupName: record.targetName
+                            })}
+                          >
+                            Просмотреть баланс
+                          </Button>
+                        ) : null
+                      }
+                    ]}
+                  />
                 </div>
               </Card>
             )
@@ -1255,6 +1694,175 @@ export default function IoTPanel() {
             ]}
           />
         </div>
+      </Modal>
+
+      {/* Edit Device Modal */}
+      <Modal
+        title={<span><EditOutlined /> Изменить устройство</span>}
+        open={editDeviceModalOpen}
+        onCancel={() => { setEditDeviceModalOpen(false); setEditingDevice(null); editDeviceForm.resetFields(); }}
+        footer={null}
+        destroyOnClose
+      >
+        <Form
+          form={editDeviceForm}
+          layout="vertical"
+          onFinish={handleEditDevice}
+          style={{ marginTop: 16 }}
+        >
+          <Form.Item
+            name="name"
+            label="Имя устройства / Название датчика"
+            rules={[{ required: true, message: 'Введите имя прибора!' }]}
+          >
+            <Input />
+          </Form.Item>
+
+          <Form.Item
+            name="sensorType"
+            label="Тип датчика"
+            rules={[{ required: true, message: 'Выберите тип датчика!' }]}
+          >
+            <Select>
+              {SENSOR_CATALOG.map(s => (
+                <Select.Option key={s.id} value={s.id}>
+                  {s.icon} {s.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name="calculationType"
+            label="Тип промышленной печи"
+          >
+            <Select disabled>
+              <Select.Option value={1}>Конвейерная печь</Select.Option>
+              <Select.Option value={2}>Камерная печь</Select.Option>
+              <Select.Option value={3}>Электрическая печь</Select.Option>
+              <Select.Option value={4}>Сушильный барабан</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name="datasetId"
+            label="Шаблон Dataset"
+            rules={[{ required: true, message: 'Выберите шаблон!' }]}
+          >
+            <Select
+              placeholder="Выберите вариант расчета..."
+              notFoundContent="Нет шаблонов для этого типа печи."
+            >
+              {filteredEditDeviceDatasets.map(d => (
+                <Select.Option key={d.id} value={d.id}>
+                  {d.name} ({getFurnaceLabel(d.calculationType)})
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 0, marginTop: 24 }}>
+            <Space>
+              <Button onClick={() => { setEditDeviceModalOpen(false); setEditingDevice(null); editDeviceForm.resetFields(); }}>Отмена</Button>
+              <Button type="primary" htmlType="submit" loading={isEditingDevice}>
+                Сохранить
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Edit Group Modal */}
+      <Modal
+        title={<span><EditOutlined /> Изменить группу</span>}
+        open={editGroupModalOpen}
+        onCancel={() => { setEditGroupModalOpen(false); setEditingGroup(null); editGroupForm.resetFields(); }}
+        footer={null}
+        destroyOnClose
+        width={650}
+      >
+        <Form
+          form={editGroupForm}
+          layout="vertical"
+          onFinish={handleEditGroup}
+          style={{ marginTop: 16 }}
+        >
+          <Form.Item
+            name="name"
+            label="Название группы / установки"
+            rules={[{ required: true, message: 'Введите название группы!' }]}
+          >
+            <Input />
+          </Form.Item>
+
+          <Form.Item
+            name="calculationType"
+            label="Тип промышленной печи"
+          >
+            <Select disabled>
+              <Select.Option value={1}>Конвейерная печь</Select.Option>
+              <Select.Option value={2}>Камерная печь</Select.Option>
+              <Select.Option value={3}>Электрическая печь</Select.Option>
+              <Select.Option value={4}>Сушильный барабан</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name="datasetId"
+            label="Базовый шаблон Dataset"
+            rules={[{ required: true, message: 'Выберите шаблон!' }]}
+          >
+            <Select
+              placeholder="Выберите базовый вариант расчета..."
+              notFoundContent="Нет шаблонов для этого типа печи."
+            >
+              {filteredEditGroupDatasets.map(d => (
+                <Select.Option key={d.id} value={d.id}>
+                  {d.name} ({getFurnaceLabel(d.calculationType)})
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name="deviceIds"
+            label="Привязанные датчики"
+            rules={[{ required: true, message: 'Выберите хотя бы один датчик!' }]}
+            tooltip="Отметьте датчики, показания которых будут объединяться при едином расчёте."
+          >
+            {availableEditGroupDevices.length === 0 ? (
+              <Alert 
+                type="warning" 
+                message="Нет зарегистрированных датчиков для этого типа печи." 
+                showIcon 
+              />
+            ) : (
+              <Checkbox.Group style={{ width: '100%' }}>
+                <Row gutter={[16, 12]}>
+                  {availableEditGroupDevices.map(d => (
+                    <Col span={12} key={d.id}>
+                      <Checkbox value={d.id}>
+                        <Space>
+                          <Tag color="purple">{getSensorLabel(d.sensorType)}</Tag>
+                          <span>{d.name}</span>
+                        </Space>
+                      </Checkbox>
+                    </Col>
+                  ))}
+                </Row>
+              </Checkbox.Group>
+            )}
+          </Form.Item>
+
+          <Form.Item style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 0, marginTop: 24 }}>
+            <Space>
+              <Button onClick={() => { setEditGroupModalOpen(false); setEditingGroup(null); editGroupForm.resetFields(); }}>Отмена</Button>
+              <Button type="primary" htmlType="submit" loading={isEditingGroup}>
+                Сохранить
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
       </Modal>
     </div>
   );

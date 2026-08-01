@@ -53,6 +53,26 @@ public sealed class DevicesController : ControllerBase
         return CreatedAtAction(nameof(GetAll), new { id = device.Id }, device);
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<IoTDevice>> Update(Guid id, [FromBody] UpdateDeviceRequest request, CancellationToken ct)
+    {
+        var device = await _dbContext.Devices.FindAsync(new object[] { id }, ct);
+        if (device == null)
+            return NotFound("Device not found.");
+
+        if (!string.IsNullOrWhiteSpace(request.Name))
+            device.Name = request.Name;
+
+        if (request.DatasetId != Guid.Empty)
+            device.DatasetId = request.DatasetId;
+
+        if (request.SensorType.HasValue)
+            device.SensorType = request.SensorType.Value;
+
+        await _dbContext.SaveChangesAsync(ct);
+        return Ok(device);
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
@@ -90,4 +110,11 @@ public sealed class CreateDeviceRequest
     public CalculationType CalculationType { get; set; }
     public Guid DatasetId { get; set; }
     public int SensorType { get; set; }
+}
+
+public sealed class UpdateDeviceRequest
+{
+    public string? Name { get; set; }
+    public Guid DatasetId { get; set; }
+    public int? SensorType { get; set; }
 }

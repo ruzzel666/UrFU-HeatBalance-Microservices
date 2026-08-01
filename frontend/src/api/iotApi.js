@@ -92,6 +92,16 @@ export async function sendTelemetry(accessToken, payloadJson) {
   return response.data;
 }
 
+export async function updateDevice(deviceId, data) {
+  if (getUseMocks()) {
+    const device = MOCK_DEVICES.find(d => d.id === deviceId);
+    if (device) Object.assign(device, data);
+    return Promise.resolve(device);
+  }
+  const response = await axiosInstance.put(`/iot/devices/${deviceId}`, data);
+  return response.data;
+}
+
 export async function deleteDevice(deviceId) {
   if (getUseMocks()) {
     const idx = MOCK_DEVICES.findIndex(d => d.id === deviceId);
@@ -134,6 +144,16 @@ export async function deleteDeviceGroup(groupId) {
     return Promise.resolve(true);
   }
   const response = await axiosInstance.delete(`/iot/groups/${groupId}`);
+  return response.data;
+}
+
+export async function updateDeviceGroup(groupId, data) {
+  if (getUseMocks()) {
+    const group = MOCK_GROUPS.find(g => g.id === groupId);
+    if (group) Object.assign(group, data);
+    return Promise.resolve(group);
+  }
+  const response = await axiosInstance.put(`/iot/groups/${groupId}`, data);
   return response.data;
 }
 

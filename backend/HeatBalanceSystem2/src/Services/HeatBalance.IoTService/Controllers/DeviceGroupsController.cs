@@ -75,6 +75,26 @@ public sealed class DeviceGroupsController : ControllerBase
         return Ok(group);
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<DeviceGroup>> Update(Guid id, [FromBody] UpdateDeviceGroupRequest request, CancellationToken ct)
+    {
+        var group = await _dbContext.DeviceGroups.FindAsync(new object[] { id }, ct);
+        if (group == null)
+            return NotFound("Group not found.");
+
+        if (!string.IsNullOrWhiteSpace(request.Name))
+            group.Name = request.Name;
+
+        if (request.DatasetId != Guid.Empty)
+            group.DatasetId = request.DatasetId;
+
+        if (request.DeviceIds != null)
+            group.DeviceIds = request.DeviceIds;
+
+        await _dbContext.SaveChangesAsync(ct);
+        return Ok(group);
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
@@ -199,6 +219,13 @@ public sealed class CreateDeviceGroupRequest
 {
     public string Name { get; set; } = string.Empty;
     public CalculationType CalculationType { get; set; }
+    public Guid DatasetId { get; set; }
+    public List<Guid>? DeviceIds { get; set; }
+}
+
+public sealed class UpdateDeviceGroupRequest
+{
+    public string? Name { get; set; }
     public Guid DatasetId { get; set; }
     public List<Guid>? DeviceIds { get; set; }
 }
