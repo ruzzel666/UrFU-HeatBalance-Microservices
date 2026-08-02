@@ -29,6 +29,7 @@ public sealed class HealthController : ControllerBase
             new { Name = "Сервис наборов данных (Dataset)", Url = (_config["Services:DatasetService"] ?? "http://127.0.0.1:5100").Replace("localhost", "127.0.0.1") + "/health" },
             new { Name = "Расчетный сервис (Run)", Url = (_config["Services:RunService"] ?? "http://127.0.0.1:5200").Replace("localhost", "127.0.0.1") + "/health" },
             new { Name = "Сервис отчетов (Report)", Url = (_config["Services:ReportService"] ?? "http://127.0.0.1:5300").Replace("localhost", "127.0.0.1") + "/health" },
+            new { Name = "IoT Сервис (IoT)", Url = (_config["Services:IoTService"] ?? "http://127.0.0.1:5400").Replace("localhost", "127.0.0.1") + "/health" },
             new { Name = "Конвейерная печь (Conveyor)", Url = (_config["Services:ConveyorKiln"] ?? "http://127.0.0.1:5101").Replace("localhost", "127.0.0.1") + "/health" },
             new { Name = "Камерная печь (Chamber)", Url = (_config["Services:ChamberKiln"] ?? "http://127.0.0.1:5102").Replace("localhost", "127.0.0.1") + "/health" },
             new { Name = "Электрическая печь (Electric)", Url = (_config["Services:ElectricKiln"] ?? "http://127.0.0.1:5103").Replace("localhost", "127.0.0.1") + "/health" },
