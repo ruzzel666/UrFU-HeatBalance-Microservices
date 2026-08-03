@@ -169,6 +169,63 @@ const SENSOR_CATALOG = [
       { key: 'coPercentage', label: 'Содержание CO', unit: '%', defaultValue: 0.1, step: 0.01 },
     ]
   },
+  {
+    id: 10,
+    name: 'Датчик теплового потока',
+    icon: '🔥',
+    description: 'Измеряет тепловой поток через ограждения печи (стенки, свод, двери)',
+    fields: [
+      { key: 'wallsHtc', label: 'Коэффициент теплоотдачи стенок', unit: 'Вт/(м²·°С)', defaultValue: 8.5, step: 0.1 },
+      { key: 'wallsTempDiff', label: 'Перепад температуры на стенках', unit: '°C', defaultValue: 40 },
+      { key: 'vaultHtc', label: 'Коэффициент теплоотдачи свода', unit: 'Вт/(м²·°С)', defaultValue: 9.0, step: 0.1 },
+      { key: 'vaultTempDiff', label: 'Перепад температуры на своде', unit: '°C', defaultValue: 35 },
+    ]
+  },
+  {
+    id: 11,
+    name: 'Датчик расхода воды',
+    icon: '🚰',
+    description: 'Измеряет расход и температуру охлаждающей воды',
+    fields: [
+      { key: 'coolingWaterFlow', label: 'Расход охлаждающей воды', unit: 'м³/ч', defaultValue: 2.5, step: 0.1 },
+      { key: 'waterInletTemp', label: 'Температура воды на входе', unit: '°C', defaultValue: 15 },
+      { key: 'waterOutletTemp', label: 'Температура воды на выходе', unit: '°C', defaultValue: 45 },
+    ]
+  },
+  {
+    id: 12,
+    name: 'Датчик толщины футеровки',
+    icon: '🧱',
+    description: 'Измеряет толщину и характеристики огнеупорной кладки',
+    fields: [
+      { key: 'brickThickness', label: 'Толщина кирпичной кладки', unit: 'м', defaultValue: 0.12, step: 0.01 },
+      { key: 'backfillThickness', label: 'Толщина засыпки', unit: 'м', defaultValue: 0.08, step: 0.01 },
+      { key: 'doorThickness', label: 'Толщина двери', unit: 'м', defaultValue: 0.04, step: 0.01 },
+    ]
+  },
+  {
+    id: 13,
+    name: 'Пирометр (ИК-датчик)',
+    icon: '🎯',
+    description: 'Бесконтактное ИК-измерение температуры поверхностей печи',
+    fields: [
+      { key: 'outerWallTemp', label: 'Температура наружной стенки', unit: '°C', defaultValue: 60 },
+      { key: 'outerVaultTemp', label: 'Температура наружного свода', unit: '°C', defaultValue: 55 },
+      { key: 'outerDoorTemp', label: 'Температура наружной двери', unit: '°C', defaultValue: 65 },
+    ]
+  },
+  {
+    id: 14,
+    name: 'Датчик расхода воздуха',
+    icon: '🌬️',
+    description: 'Измеряет расход и температуру вентиляционного воздуха',
+    fields: [
+      { key: 'airFlowRate', label: 'Расход вентиляционного воздуха', unit: 'м³/ч', defaultValue: 500 },
+      { key: 'inletAirTemp', label: 'Температура входящего воздуха', unit: '°C', defaultValue: 20 },
+      { key: 'outletAirTemp', label: 'Температура уходящего воздуха', unit: '°C', defaultValue: 130 },
+      { key: 'airHeatCapacity', label: 'Теплоёмкость воздуха', unit: 'кДж/(м³·°С)', defaultValue: 1.32, step: 0.01 },
+    ]
+  },
 ];
 
 export default function IoTPanel() {
