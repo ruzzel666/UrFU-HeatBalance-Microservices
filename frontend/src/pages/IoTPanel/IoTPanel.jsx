@@ -569,7 +569,8 @@ export default function IoTPanel() {
     try {
       const resultLog = await calculateGroupTelemetry(group.id);
       if (resultLog.status === 'Success' || resultLog.status === 1) {
-        message.success(`Расчёт группы "${group.name}" выполнен! КПД: ${(resultLog.efficiency || 0).toFixed(2)}%`);
+        const effPct = (resultLog.efficiency || 0) <= 1.0 ? (resultLog.efficiency || 0) * 100 : (resultLog.efficiency || 0);
+        message.success(`Расчёт группы "${group.name}" выполнен! КПД: ${effPct.toFixed(2)}%`);
         setResultLog({ ...resultLog, calculationType: group.calculationType, groupName: group.name });
       } else {
         message.error(`Ошибка при расчёте группы: ${resultLog.errorMessage || 'Неизвестная ошибка'}`);
@@ -1726,7 +1727,7 @@ export default function IoTPanel() {
                 key: 'efficiency',
                 render: (_, record) => record.efficiency != null ? (
                   <Tag color="green" style={{ fontSize: 14, padding: '2px 10px' }}>
-                    <DashboardOutlined /> {record.efficiency.toFixed(2)}%
+                    <DashboardOutlined /> {(record.efficiency <= 1.0 ? record.efficiency * 100 : record.efficiency).toFixed(2)}%
                   </Tag>
                 ) : <Text type="secondary">—</Text>
               },
