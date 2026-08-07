@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Layout, Menu, Typography, Button, Drawer, message } from 'antd';
+import { Layout, Menu, Typography, Button, Drawer, Tag, message } from 'antd';
 import {
   HomeOutlined,
   FireOutlined,
@@ -79,7 +79,14 @@ export default function MainLayout() {
     {
       key: '/iot',
       icon: <ApiOutlined />,
-      label: 'IoT Панель',
+      label: (
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', paddingRight: 4 }}>
+          <span>IoT Панель</span>
+          <Tag color="gold" style={{ fontSize: 10, lineHeight: '16px', padding: '0 5px', borderRadius: 4, margin: 0, fontWeight: 600, border: 'none' }}>
+            бета
+          </Tag>
+        </span>
+      ),
     },
   ];
 

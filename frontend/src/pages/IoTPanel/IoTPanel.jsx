@@ -980,8 +980,11 @@ export default function IoTPanel() {
     <div className="iot-panel-container">
       <div className="iot-header">
         <div>
-          <Title level={2} className="iot-title">
-            <ApiOutlined /> Панель управления IoT
+          <Title level={2} className="iot-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span><ApiOutlined /> Панель управления IoT</span>
+            <Tag color="gold" style={{ fontSize: 12, lineHeight: '20px', padding: '0 8px', borderRadius: 6, margin: 0, fontWeight: 600, border: 'none' }}>
+              бета
+            </Tag>
           </Title>
           <Paragraph className="iot-subtitle">
             Интеграция промышленных контроллеров и сбор телеметрии с датчиков печей в реальном времени.
