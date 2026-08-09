@@ -60,5 +60,6 @@ public record CalculationDataRecord(
     string ScopeName,
     double Efficiency,
     string InputJson,
-    string OutputJson
+    string OutputJson,
+    bool IsIoT = false
 );

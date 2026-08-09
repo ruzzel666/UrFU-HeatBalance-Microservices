@@ -27,6 +27,29 @@ public sealed class RunsController : ControllerBase
         _furnaceClient = furnaceClient;
     }
 
+    [HttpGet]
+    [Authorize(Policy = AuthPolicies.RunsRead)]
+    public async Task<ActionResult<List<CalculationRunDto>>> GetAll(CancellationToken ct)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var query = _db.CalculationRuns.AsQueryable();
+
+        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+            query = query.Where(x => x.OwnerId == userId);
+
+        var items = await query.OrderByDescending(x => x.ExecutedAt).ToListAsync(ct);
+        return items
+            .Select(x => new CalculationRunDto
+            {
+                Id = x.Id,
+                InputDataSetId = x.InputDataSetId,
+                ExecutedAt = x.ExecutedAt,
+                ResultJson = x.ResultJson,
+                Notes = x.Notes
+            })
+            .ToList();
+    }
+
     [HttpPost]
     [Authorize(Policy = AuthPolicies.RunsExecute)]
     public async Task<ActionResult<CreateRunResponse>> Create([FromBody] CreateRunRequest request, CancellationToken ct)

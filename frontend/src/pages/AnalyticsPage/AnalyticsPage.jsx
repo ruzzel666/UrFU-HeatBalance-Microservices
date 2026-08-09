@@ -277,7 +277,7 @@ export default function AnalyticsPage() {
           <Row gutter={[24, 24]} style={{ marginBottom: 24 }}>
             <Col xs={24} lg={16}>
               <Card 
-                title={<Space><RiseOutlined /> Dinamica и прогнозирование КПД (η)</Space>} 
+                title={<Space><RiseOutlined /> Динамика и прогнозирование КПД (η)</Space>} 
                 className="analytics-card"
               >
                 {renderTrendChart()}

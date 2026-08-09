@@ -100,29 +100,31 @@ public sealed class AnalyticsController : ControllerBase
 
         if (calculationType.HasValue && calculationType.Value > 0)
         {
-            filtered = filtered.Where(r => r.CalculationType == calculationType.Value);
+            // When filtering by calculationType, only include non-IoT records
+            filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == calculationType.Value);
         }
         else if (!string.IsNullOrEmpty(scope) && scope != "all")
         {
             if (scope == "iot")
             {
-                filtered = filtered.Where(r => r.ScopeName.StartsWith("IoT"));
+                // Only IoT records
+                filtered = filtered.Where(r => r.IsIoT);
             }
             else if (scope == "chamber")
             {
-                filtered = filtered.Where(r => r.CalculationType == 1);
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 1);
             }
             else if (scope == "electric")
             {
-                filtered = filtered.Where(r => r.CalculationType == 2);
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 2);
             }
             else if (scope == "conveyor")
             {
-                filtered = filtered.Where(r => r.CalculationType == 3);
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 3);
             }
             else if (scope == "drum")
             {
-                filtered = filtered.Where(r => r.CalculationType == 4);
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 4);
             }
         }
 

@@ -115,11 +115,12 @@ public sealed class AnalyticsEngine
                 records.Add(new CalculationDataRecord(
                     log.Id,
                     log.Timestamp,
-                    log.MergedPayloadJson != "{}" ? group.CalculationType : 1,
+                    group.CalculationType,
                     $"IoT Группа: {group.Name}",
                     effPct,
                     log.MergedPayloadJson,
-                    log.ResultJson ?? "{}"
+                    log.ResultJson ?? "{}",
+                    IsIoT: true
                 ));
             }
         }
@@ -139,7 +140,8 @@ public sealed class AnalyticsEngine
                     $"IoT Датчик: {dev.Name}",
                     effPct,
                     t.PayloadJson,
-                    t.ResultJson ?? "{}"
+                    t.ResultJson ?? "{}",
+                    IsIoT: true
                 ));
             }
         }
