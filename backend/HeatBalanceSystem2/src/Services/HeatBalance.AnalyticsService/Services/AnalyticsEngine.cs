@@ -1,0 +1,418 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HeatBalance.AnalyticsService.Models;
+using HeatBalance.Contracts;
+
+namespace HeatBalance.AnalyticsService.Services;
+
+public sealed class AnalyticsEngine
+{
+    private readonly RunServiceClient _runServiceClient;
+    private readonly DatasetServiceClient _datasetServiceClient;
+    private readonly IoTServiceClient _ioTServiceClient;
+    private readonly ILogger<AnalyticsEngine> _logger;
+
+    private static readonly Dictionary<int, string> FurnaceTypeLabels = new()
+    {
+        { 1, "Камерная печь" },
+        { 2, "Электрическая печь" },
+        { 3, "Конвейерная печь" },
+        { 4, "Сушильный барабан" }
+    };
+
+    private static readonly Dictionary<string, string> FieldLabels = new()
+    {
+        { "airTemperature", "Температура воздуха" },
+        { "initialMaterialTemp", "Начальная температура материала" },
+        { "recirculateTemp", "Температура рециркулята" },
+        { "gasPressureKPa", "Давление газа" },
+        { "airPressureKPa", "Давление воздуха" },
+        { "initialMoisture", "Начальная влажность" },
+        { "finalMoisture", "Конечная влажность" },
+        { "airFlowCoefficient", "Коэффициент расхода воздуха (α)" },
+        { "deltaAlpha", "Увеличение α при рециркуляции" },
+        { "dryMaterialMass", "Масса сухого материала" },
+        { "cartAndFurnaceMass", "Масса тележки и оснастки" },
+        { "heatingElementPower", "Мощность нагревателя" },
+        { "electricPower", "Электрическая мощность" },
+        { "voltageV", "Напряжение" },
+        { "currentA", "Сила тока" },
+        { "dryingTime", "Время сушки" },
+        { "tempRiseTime", "Время подъёма температуры" },
+        { "holdingTime", "Время выдержки" },
+        { "coolingTime", "Время охлаждения" },
+        { "drumRotationSpeed", "Частота вращения барабана" },
+        { "co2Percentage", "Содержание CO₂" },
+        { "o2Percentage", "Содержание O₂" },
+        { "coPercentage", "Содержание CO" },
+        { "wallsHtc", "Коэффициент теплоотдачи стенок" },
+        { "wallsTempDiff", "Перепад температуры на стенках" },
+        { "vaultHtc", "Коэффициент теплоотдачи свода" },
+        { "vaultTempDiff", "Перепад температуры на своде" },
+        { "coolingWaterFlow", "Расход охлаждающей воды" },
+        { "waterInletTemp", "Температура воды на входе" },
+        { "waterOutletTemp", "Температура воды на выходе" },
+        { "brickThickness", "Толщина кирпичной кладки" },
+        { "backfillThickness", "Толщина засыпки" },
+        { "doorThickness", "Толщина двери" },
+        { "outerWallTemp", "Температура наружной стенки" },
+        { "outerVaultTemp", "Температура наружного свода" },
+        { "outerDoorTemp", "Температура наружной двери" },
+        { "airFlowRate", "Расход вентиляционного воздуха" },
+        { "inletAirTemp", "Температура входящего воздуха" },
+        { "outletAirTemp", "Температура уходящего воздуха" },
+        { "airHeatCapacity", "Теплоёмкость воздуха" }
+    };
+
+    public AnalyticsEngine(
+        RunServiceClient runServiceClient,
+        DatasetServiceClient datasetServiceClient,
+        IoTServiceClient ioTServiceClient,
+        ILogger<AnalyticsEngine> logger)
+    {
+        _runServiceClient = runServiceClient;
+        _datasetServiceClient = datasetServiceClient;
+        _ioTServiceClient = ioTServiceClient;
+        _logger = logger;
+    }
+
+    public async Task<List<CalculationDataRecord>> FetchAllRecordsAsync(string userToken, CancellationToken ct = default)
+    {
+        var records = new List<CalculationDataRecord>();
+
+        // 1. Fetch standard runs from RunService and join with DatasetService metadata
+        var runs = await _runServiceClient.GetAllRunsAsync(userToken, ct);
+        var datasets = await _datasetServiceClient.GetAllDatasetsAsync(userToken, ct);
+        var datasetMap = datasets.ToDictionary(d => d.Id);
+
+        foreach (var run in runs)
+        {
+            var eff = ExtractEfficiency(run.ResultJson);
+            datasetMap.TryGetValue(run.InputDataSetId, out var dataset);
+            var calcType = dataset != null ? (int)dataset.CalculationType : 1;
+            var scopeName = dataset != null ? dataset.Name : (FurnaceTypeLabels.GetValueOrDefault(calcType, "Установка"));
+            var inputJson = dataset?.InputJson ?? "{}";
+
+            records.Add(new CalculationDataRecord(
+                run.Id,
+                run.ExecutedAt,
+                calcType,
+                scopeName,
+                eff,
+                inputJson,
+                run.ResultJson
+            ));
+        }
+
+        // 2. Fetch IoT groups and group history
+        var groups = await _ioTServiceClient.GetGroupsAsync(userToken, ct);
+        foreach (var group in groups)
+        {
+            var history = await _ioTServiceClient.GetGroupHistoryAsync(group.Id, userToken, ct);
+            foreach (var log in history.Where(h => h.Status == 1 && h.Efficiency.HasValue))
+            {
+                var effPct = NormalizeEfficiency(log.Efficiency.GetValueOrDefault());
+                records.Add(new CalculationDataRecord(
+                    log.Id,
+                    log.Timestamp,
+                    log.MergedPayloadJson != "{}" ? group.CalculationType : 1,
+                    $"IoT Группа: {group.Name}",
+                    effPct,
+                    log.MergedPayloadJson,
+                    log.ResultJson ?? "{}"
+                ));
+            }
+        }
+
+        // 3. Fetch IoT devices and telemetry logs
+        var devices = await _ioTServiceClient.GetDevicesAsync(userToken, ct);
+        foreach (var dev in devices)
+        {
+            var telemetry = await _ioTServiceClient.GetDeviceTelemetryAsync(dev.Id, userToken, ct);
+            foreach (var t in telemetry.Where(l => l.Status == 1 && l.Efficiency.HasValue))
+            {
+                var effPct = NormalizeEfficiency(t.Efficiency.GetValueOrDefault());
+                records.Add(new CalculationDataRecord(
+                    t.Id,
+                    t.Timestamp,
+                    dev.CalculationType,
+                    $"IoT Датчик: {dev.Name}",
+                    effPct,
+                    t.PayloadJson,
+                    t.ResultJson ?? "{}"
+                ));
+            }
+        }
+
+        return records.OrderBy(r => r.Timestamp).ToList();
+    }
+
+    public AnalyticsSummaryDto GetSummary(List<CalculationDataRecord> records)
+    {
+        if (records.Count == 0)
+        {
+            return new AnalyticsSummaryDto(0, 0, 0, "stable", 0, 0, new List<RecommendationDto>());
+        }
+
+        var efficiencies = records.Select(r => r.Efficiency).ToList();
+        var avg = System.Math.Round(efficiencies.Average(), 2);
+        var min = System.Math.Round(efficiencies.Min(), 2);
+        var max = System.Math.Round(efficiencies.Max(), 2);
+
+        var trend = DetermineTrend(records);
+        var anomalies = DetectAnomalies(records);
+        var recommendations = GenerateRecommendations(records);
+
+        return new AnalyticsSummaryDto(
+            avg,
+            min,
+            max,
+            trend,
+            records.Count,
+            anomalies.Count,
+            recommendations.Take(4).ToList()
+        );
+    }
+
+    public EfficiencyTrendDto GetEfficiencyTrend(List<CalculationDataRecord> records, int windowSize = 5)
+    {
+        if (records.Count == 0)
+        {
+            return new EfficiencyTrendDto(new List<EfficiencyPointDto>(), "stable", 0, 0);
+        }
+
+        var points = new List<EfficiencyPointDto>();
+        for (int i = 0; i < records.Count; i++)
+        {
+            var current = records[i];
+            double? sma = null;
+            if (i >= windowSize - 1)
+            {
+                sma = System.Math.Round(records.Skip(i - windowSize + 1).Take(windowSize).Average(r => r.Efficiency), 2);
+            }
+
+            points.Add(new EfficiencyPointDto(
+                current.Timestamp,
+                System.Math.Round(current.Efficiency, 2),
+                sma,
+                current.ScopeName
+            ));
+        }
+
+        var trend = DetermineTrend(records);
+        var slope = CalculateSlope(records);
+        var avg = System.Math.Round(records.Average(r => r.Efficiency), 2);
+
+        return new EfficiencyTrendDto(points, trend, slope, avg);
+    }
+
+    public List<AnomalyDto> DetectAnomalies(List<CalculationDataRecord> records)
+    {
+        var anomalies = new List<AnomalyDto>();
+        if (records.Count == 0) return anomalies;
+
+        // Group records by Parameter key across inputs
+        var paramValues = new Dictionary<string, List<(CalculationDataRecord record, double value)>>();
+
+        foreach (var rec in records)
+        {
+            try
+            {
+                var node = JsonNode.Parse(rec.InputJson);
+                if (node is JsonObject obj)
+                {
+                    foreach (var prop in obj)
+                    {
+                        if (prop.Value is JsonValue val && val.TryGetValue<double>(out var dVal))
+                        {
+                            if (!paramValues.ContainsKey(prop.Key))
+                                paramValues[prop.Key] = new List<(CalculationDataRecord, double)>();
+
+                            paramValues[prop.Key].Add((rec, dVal));
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        foreach (var (key, list) in paramValues)
+        {
+            if (list.Count < 3) continue;
+
+            var vals = list.Select(x => x.value).ToList();
+            var mean = vals.Average();
+            var stdDev = System.Math.Sqrt(vals.Select(v => System.Math.Pow(v - mean, 2)).Average());
+
+            if (stdDev < 1e-6) continue;
+
+            foreach (var (rec, val) in list)
+            {
+                var zScore = (val - mean) / stdDev;
+                if (System.Math.Abs(zScore) >= 2.0)
+                {
+                    var severity = System.Math.Abs(zScore) >= 3.0 ? "critical" : "warning";
+                    var label = FieldLabels.GetValueOrDefault(key, key);
+                    anomalies.Add(new AnomalyDto(
+                        rec.Id,
+                        rec.Timestamp,
+                        rec.ScopeName,
+                        label,
+                        System.Math.Round(val, 2),
+                        System.Math.Round(mean, 2),
+                        System.Math.Round(zScore, 2),
+                        severity
+                    ));
+                }
+            }
+        }
+
+        return anomalies.OrderByDescending(a => a.Timestamp).ToList();
+    }
+
+    public DegradationForecastDto GetDegradationForecast(List<CalculationDataRecord> records, double threshold = 15.0)
+    {
+        if (records.Count < 2)
+        {
+            var currentAvg = records.Count > 0 ? records.Average(r => r.Efficiency) : 0;
+            return new DegradationForecastDto(0, System.Math.Round(currentAvg, 2), null, threshold, "low");
+        }
+
+        var slope = CalculateSlope(records);
+        var currentAvgEff = System.Math.Round(records.Average(r => r.Efficiency), 2);
+
+        DateTimeOffset? estimatedDate = null;
+        string riskLevel = "low";
+
+        if (slope < 0)
+        {
+            var lastRecord = records.Last();
+            var daysRemaining = (threshold - lastRecord.Efficiency) / slope;
+            if (daysRemaining > 0 && daysRemaining < 365)
+            {
+                estimatedDate = lastRecord.Timestamp.AddDays(daysRemaining);
+                riskLevel = daysRemaining < 30 ? "high" : daysRemaining < 90 ? "medium" : "low";
+            }
+        }
+
+        return new DegradationForecastDto(
+            System.Math.Round(slope, 4),
+            currentAvgEff,
+            estimatedDate,
+            threshold,
+            riskLevel
+        );
+    }
+
+    public List<RecommendationDto> GenerateRecommendations(List<CalculationDataRecord> records)
+    {
+        var recommendations = new List<RecommendationDto>();
+        if (records.Count == 0) return recommendations;
+
+        var bestRecord = records.OrderByDescending(r => r.Efficiency).First();
+        var lastRecord = records.Last();
+
+        if (bestRecord.Id == lastRecord.Id) return recommendations;
+
+        try
+        {
+            var bestObj = JsonNode.Parse(bestRecord.InputJson) as JsonObject;
+            var lastObj = JsonNode.Parse(lastRecord.InputJson) as JsonObject;
+
+            if (bestObj != null && lastObj != null)
+            {
+                foreach (var prop in lastObj)
+                {
+                    if (bestObj.ContainsKey(prop.Key) &&
+                        prop.Value is JsonValue valLast && valLast.TryGetValue<double>(out var lastVal) &&
+                        bestObj[prop.Key] is JsonValue valBest && valBest.TryGetValue<double>(out var bestVal))
+                    {
+                        if (System.Math.Abs(lastVal) > 1e-6 && System.Math.Abs(bestVal - lastVal) > 1e-3)
+                        {
+                            var deltaPct = ((bestVal - lastVal) / System.Math.Abs(lastVal)) * 100.0;
+                            if (System.Math.Abs(deltaPct) >= 3.0)
+                            {
+                                var action = deltaPct > 0 ? "increase" : "decrease";
+                                var impact = System.Math.Abs(deltaPct) >= 15.0 ? "high" : System.Math.Abs(deltaPct) >= 8.0 ? "medium" : "low";
+                                var label = FieldLabels.GetValueOrDefault(prop.Key, prop.Key);
+
+                                recommendations.Add(new RecommendationDto(
+                                    prop.Key,
+                                    label,
+                                    System.Math.Round(lastVal, 2),
+                                    System.Math.Round(bestVal, 2),
+                                    System.Math.Round(System.Math.Abs(deltaPct), 1),
+                                    action,
+                                    impact
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        catch { }
+
+        return recommendations.OrderByDescending(r => r.Impact == "high" ? 3 : r.Impact == "medium" ? 2 : 1).ToList();
+    }
+
+    private static double ExtractEfficiency(string resultJson)
+    {
+        try
+        {
+            var node = JsonNode.Parse(resultJson);
+            if (node is JsonObject obj)
+            {
+                if (obj.TryGetPropertyValue("efficiency", out var effVal) && effVal != null && effVal.GetValue<double>() is double d)
+                {
+                    return NormalizeEfficiency(d);
+                }
+                if (obj.TryGetPropertyValue("Efficiency", out var effVal2) && effVal2 != null && effVal2.GetValue<double>() is double d2)
+                {
+                    return NormalizeEfficiency(d2);
+                }
+            }
+        }
+        catch { }
+        return 75.0; // Default baseline fallback
+    }
+
+    private static double NormalizeEfficiency(double eff)
+    {
+        if (eff <= 1.0) return eff * 100.0;
+        return eff;
+    }
+
+    private static string DetermineTrend(List<CalculationDataRecord> records)
+    {
+        if (records.Count < 3) return "stable";
+        var slope = CalculateSlope(records);
+        if (slope > 0.1) return "up";
+        if (slope < -0.1) return "down";
+        return "stable";
+    }
+
+    private static double CalculateSlope(List<CalculationDataRecord> records)
+    {
+        if (records.Count < 2) return 0;
+
+        int n = records.Count;
+        double sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+
+        for (int i = 0; i < n; i++)
+        {
+            double x = i;
+            double y = records[i].Efficiency;
+
+            sumX += x;
+            sumY += y;
+            sumXY += x * y;
+            sumX2 += x * x;
+        }
+
+        double denominator = (n * sumX2 - sumX * sumX);
+        if (System.Math.Abs(denominator) < 1e-6) return 0;
+
+        return (n * sumXY - sumX * sumY) / denominator;
+    }
+}

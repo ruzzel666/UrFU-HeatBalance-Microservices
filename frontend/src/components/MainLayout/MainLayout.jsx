@@ -12,6 +12,7 @@ import {
   SettingOutlined,
   ThunderboltOutlined,
   ApiOutlined,
+  FundOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
@@ -87,6 +88,11 @@ export default function MainLayout() {
           </Tag>
         </span>
       ),
+    },
+    {
+      key: '/analytics',
+      icon: <FundOutlined />,
+      label: 'Аналитика',
     },
   ];
 

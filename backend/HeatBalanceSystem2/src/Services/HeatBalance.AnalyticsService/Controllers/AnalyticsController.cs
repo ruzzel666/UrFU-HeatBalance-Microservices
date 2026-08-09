@@ -1,0 +1,146 @@
+using HeatBalance.AnalyticsService.Models;
+using HeatBalance.AnalyticsService.Services;
+using HeatBalance.ServiceDefaults;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace HeatBalance.AnalyticsService.Controllers;
+
+[ApiController]
+[Route("api/v1/analytics")]
+[Authorize]
+public sealed class AnalyticsController : ControllerBase
+{
+    private readonly AnalyticsEngine _engine;
+    private readonly ILogger<AnalyticsController> _logger;
+
+    public AnalyticsController(AnalyticsEngine engine, ILogger<AnalyticsController> logger)
+    {
+        _engine = engine;
+        _logger = logger;
+    }
+
+    [HttpGet("summary")]
+    public async Task<ActionResult<AnalyticsSummaryDto>> GetSummary(
+        [FromQuery] string? scope,
+        [FromQuery] int? calculationType,
+        [FromQuery] int? days,
+        CancellationToken ct)
+    {
+        var token = GetUserToken();
+        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var filtered = FilterRecords(allRecords, scope, calculationType, days);
+
+        return Ok(_engine.GetSummary(filtered));
+    }
+
+    [HttpGet("efficiency-trend")]
+    public async Task<ActionResult<EfficiencyTrendDto>> GetEfficiencyTrend(
+        [FromQuery] string? scope,
+        [FromQuery] int? calculationType,
+        [FromQuery] int? days,
+        [FromQuery] int windowSize = 5,
+        CancellationToken ct = default)
+    {
+        var token = GetUserToken();
+        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var filtered = FilterRecords(allRecords, scope, calculationType, days);
+
+        return Ok(_engine.GetEfficiencyTrend(filtered, windowSize));
+    }
+
+    [HttpGet("anomalies")]
+    public async Task<ActionResult<List<AnomalyDto>>> GetAnomalies(
+        [FromQuery] string? scope,
+        [FromQuery] int? calculationType,
+        [FromQuery] int? days,
+        CancellationToken ct)
+    {
+        var token = GetUserToken();
+        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var filtered = FilterRecords(allRecords, scope, calculationType, days);
+
+        return Ok(_engine.DetectAnomalies(filtered));
+    }
+
+    [HttpGet("degradation")]
+    public async Task<ActionResult<DegradationForecastDto>> GetDegradationForecast(
+        [FromQuery] string? scope,
+        [FromQuery] int? calculationType,
+        [FromQuery] double threshold = 15.0,
+        CancellationToken ct = default)
+    {
+        var token = GetUserToken();
+        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var filtered = FilterRecords(allRecords, scope, calculationType, null);
+
+        return Ok(_engine.GetDegradationForecast(filtered, threshold));
+    }
+
+    [HttpGet("recommendations")]
+    public async Task<ActionResult<List<RecommendationDto>>> GetRecommendations(
+        [FromQuery] string? scope,
+        [FromQuery] int? calculationType,
+        CancellationToken ct)
+    {
+        var token = GetUserToken();
+        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var filtered = FilterRecords(allRecords, scope, calculationType, null);
+
+        return Ok(_engine.GenerateRecommendations(filtered));
+    }
+
+    private static List<CalculationDataRecord> FilterRecords(
+        List<CalculationDataRecord> records,
+        string? scope,
+        int? calculationType,
+        int? days)
+    {
+        var filtered = records.AsEnumerable();
+
+        if (calculationType.HasValue && calculationType.Value > 0)
+        {
+            filtered = filtered.Where(r => r.CalculationType == calculationType.Value);
+        }
+        else if (!string.IsNullOrEmpty(scope) && scope != "all")
+        {
+            if (scope == "iot")
+            {
+                filtered = filtered.Where(r => r.ScopeName.StartsWith("IoT"));
+            }
+            else if (scope == "chamber")
+            {
+                filtered = filtered.Where(r => r.CalculationType == 1);
+            }
+            else if (scope == "electric")
+            {
+                filtered = filtered.Where(r => r.CalculationType == 2);
+            }
+            else if (scope == "conveyor")
+            {
+                filtered = filtered.Where(r => r.CalculationType == 3);
+            }
+            else if (scope == "drum")
+            {
+                filtered = filtered.Where(r => r.CalculationType == 4);
+            }
+        }
+
+        if (days.HasValue && days.Value > 0)
+        {
+            var cutoff = DateTimeOffset.UtcNow.AddDays(-days.Value);
+            filtered = filtered.Where(r => r.Timestamp >= cutoff);
+        }
+
+        return filtered.ToList();
+    }
+
+    private string GetUserToken()
+    {
+        var header = Request.Headers.Authorization.ToString();
+        const string prefix = "Bearer ";
+        return header.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? header[prefix.Length..].Trim()
+            : string.Empty;
+    }
+}

@@ -96,6 +96,8 @@ const getAppTheme = (themeName) => {
   };
 };
 
+import AnalyticsPage from './pages/AnalyticsPage/AnalyticsPage';
+
 export default function App() {
   const [themeName, setThemeName] = useState(() => {
     return localStorage.getItem('theme') || 'light';
@@ -132,6 +134,7 @@ export default function App() {
             <Route path="settings" element={<SettingsPage />} />
             <Route path="admin" element={<AdminPanel />} />
             <Route path="iot" element={<IoTPanel />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
           </Route>
         </Routes>
       </ConfigProvider>

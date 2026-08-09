@@ -46,6 +46,7 @@ services:
       - Services__ElectricKiln=http://electric:8080
       - Services__DrumDryer=http://drum:8080
       - Services__IoTService=http://iot:8080
+      - Services__AnalyticsService=http://analytics:8080
     ports:
       - "5001:8080"
     depends_on:
@@ -89,6 +90,7 @@ services:
       - ReverseProxy__Clusters__electric__Destinations__d1__Address=http://electric:8080
       - ReverseProxy__Clusters__drum__Destinations__d1__Address=http://drum:8080
       - ReverseProxy__Clusters__iot__Destinations__d1__Address=http://iot:8080
+      - ReverseProxy__Clusters__analytics__Destinations__d1__Address=http://analytics:8080
     depends_on:
       - auth
       - dataset
@@ -187,6 +189,26 @@ services:
       - auth
       - rabbitmq
       - dataset
+    restart: unless-stopped
+
+  analytics:
+    image: heatbalance-analytics:latest
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.AnalyticsService/Dockerfile
+    container_name: heatbalance-analytics
+    environment:
+      - Services__Auth=http://auth:8080
+      - Services__RunService=http://run-service:8080
+      - Services__IoTService=http://iot:8080
+      - Services__DatasetService=http://dataset:8080
+      - Auth__Authority=http://auth:8080
+    ports:
+      - "5007:8080"
+    depends_on:
+      - auth
+      - run-service
+      - iot
     restart: unless-stopped
 
   frontend:

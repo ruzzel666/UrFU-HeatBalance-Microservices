@@ -37,6 +37,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Services", "Services", "{98
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HeatBalance.IoTService", "src\Services\HeatBalance.IoTService\HeatBalance.IoTService.csproj", "{9FC3A83F-01A5-42D6-9643-36CC6A5A95B2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HeatBalance.AnalyticsService", "src\Services\HeatBalance.AnalyticsService\HeatBalance.AnalyticsService.csproj", "{2147995F-36C2-4553-B0EF-22BF2F25ED7E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -215,6 +217,18 @@ Global
 		{9FC3A83F-01A5-42D6-9643-36CC6A5A95B2}.Release|x64.Build.0 = Release|Any CPU
 		{9FC3A83F-01A5-42D6-9643-36CC6A5A95B2}.Release|x86.ActiveCfg = Release|Any CPU
 		{9FC3A83F-01A5-42D6-9643-36CC6A5A95B2}.Release|x86.Build.0 = Release|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Debug|x64.Build.0 = Debug|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Debug|x86.Build.0 = Debug|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|x64.ActiveCfg = Release|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|x64.Build.0 = Release|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|x86.ActiveCfg = Release|Any CPU
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -234,5 +248,6 @@ Global
 		{C10C3C62-1EC0-41DE-A297-DCA1BA4E5024} = {C8E42992-5E42-0C2B-DBFE-AA848D06431C}
 		{984BB9B3-3FA3-BE33-9484-CAC21695A33C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{9FC3A83F-01A5-42D6-9643-36CC6A5A95B2} = {984BB9B3-3FA3-BE33-9484-CAC21695A33C}
+		{2147995F-36C2-4553-B0EF-22BF2F25ED7E} = {984BB9B3-3FA3-BE33-9484-CAC21695A33C}
 	EndGlobalSection
 EndGlobal

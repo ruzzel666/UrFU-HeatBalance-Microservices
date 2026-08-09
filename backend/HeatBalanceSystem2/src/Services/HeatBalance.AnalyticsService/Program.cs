@@ -1,0 +1,24 @@
+using HeatBalance.AnalyticsService.Services;
+using HeatBalance.ServiceDefaults;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Configure HTTP Clients & Services
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<ServiceTokenProvider>();
+builder.Services.AddTransient<RunServiceClient>();
+builder.Services.AddTransient<DatasetServiceClient>();
+builder.Services.AddTransient<IoTServiceClient>();
+builder.Services.AddTransient<AnalyticsEngine>();
+
+builder.Services.AddHeatBalanceApiDefaults();
+builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
+
+var app = builder.Build();
+
+app.UseHeatBalanceApiDefaults();
+
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy", service = "Analytics" }));
+app.MapGet("/", () => Results.Ok(new { service = "analytics" }));
+
+app.Run();
