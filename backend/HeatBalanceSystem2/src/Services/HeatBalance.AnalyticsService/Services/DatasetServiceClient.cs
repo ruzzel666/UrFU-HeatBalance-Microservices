@@ -41,7 +41,7 @@ public sealed class DatasetServiceClient
 
         try
         {
-            var result = await client.GetFromJsonAsync<List<DatasetDto>>($"{baseUrl.TrimEnd('/')}/api/v1/datasets", ct);
+            var result = await client.GetFromJsonAsync<List<DatasetDto>>($"{baseUrl.TrimEnd('/')}/api/v1/datasets?all=true", ct);
             return result ?? new List<DatasetDto>();
         }
         catch (Exception ex)

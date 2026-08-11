@@ -1,6 +1,6 @@
 import axiosInstance, { getUseMocks } from './axiosInstance';
 
-// Mock data when VITE_USE_MOCKS is active or service offline fallback
+// Mock data when VITE_USE_MOCKS is active (development only)
 const MOCK_SUMMARY = {
   averageEfficiency: 84.6,
   minEfficiency: 68.2,
@@ -85,14 +85,41 @@ const MOCK_DEGRADATION = {
   riskLevel: 'low'
 };
 
+// Empty-state defaults returned when the real API responds with an error.
+// These show "no data" instead of fake numbers, so the UI is honest.
+const EMPTY_SUMMARY = {
+  averageEfficiency: 0,
+  minEfficiency: 0,
+  maxEfficiency: 0,
+  trend: 'stable',
+  totalCalculations: 0,
+  anomalyCount: 0,
+  topRecommendations: []
+};
+
+const EMPTY_TREND = {
+  trend: 'stable',
+  slope: 0,
+  averageEfficiency: 0,
+  points: []
+};
+
+const EMPTY_DEGRADATION = {
+  currentSlope: 0,
+  currentAvgEfficiency: 0,
+  estimatedThresholdDate: null,
+  thresholdEfficiency: 15.0,
+  riskLevel: 'low'
+};
+
 export async function getAnalyticsSummary(params = {}) {
   if (getUseMocks()) return Promise.resolve(MOCK_SUMMARY);
   try {
     const response = await axiosInstance.get('/analytics/summary', { params });
     return response.data;
   } catch (e) {
-    console.warn('Analytics API offline, using fallback data:', e);
-    return MOCK_SUMMARY;
+    console.warn('Analytics summary API error:', e);
+    return EMPTY_SUMMARY;
   }
 }
 
@@ -102,8 +129,8 @@ export async function getEfficiencyTrend(params = {}) {
     const response = await axiosInstance.get('/analytics/efficiency-trend', { params });
     return response.data;
   } catch (e) {
-    console.warn('Analytics API offline, using fallback data:', e);
-    return MOCK_TREND;
+    console.warn('Analytics efficiency-trend API error:', e);
+    return EMPTY_TREND;
   }
 }
 
@@ -113,8 +140,8 @@ export async function getAnomalies(params = {}) {
     const response = await axiosInstance.get('/analytics/anomalies', { params });
     return response.data;
   } catch (e) {
-    console.warn('Analytics API offline, using fallback data:', e);
-    return MOCK_ANOMALIES;
+    console.warn('Analytics anomalies API error:', e);
+    return [];
   }
 }
 
@@ -124,8 +151,8 @@ export async function getDegradationForecast(params = {}) {
     const response = await axiosInstance.get('/analytics/degradation', { params });
     return response.data;
   } catch (e) {
-    console.warn('Analytics API offline, using fallback data:', e);
-    return MOCK_DEGRADATION;
+    console.warn('Analytics degradation API error:', e);
+    return EMPTY_DEGRADATION;
   }
 }
 
@@ -135,7 +162,7 @@ export async function getRecommendations(params = {}) {
     const response = await axiosInstance.get('/analytics/recommendations', { params });
     return response.data;
   } catch (e) {
-    console.warn('Analytics API offline, using fallback data:', e);
-    return MOCK_SUMMARY.topRecommendations;
+    console.warn('Analytics recommendations API error:', e);
+    return [];
   }
 }

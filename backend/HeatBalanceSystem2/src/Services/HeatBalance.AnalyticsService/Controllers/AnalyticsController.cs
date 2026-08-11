@@ -1,5 +1,6 @@
 using HeatBalance.AnalyticsService.Models;
 using HeatBalance.AnalyticsService.Services;
+using HeatBalance.Contracts;
 using HeatBalance.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -110,21 +111,21 @@ public sealed class AnalyticsController : ControllerBase
                 // Only IoT records
                 filtered = filtered.Where(r => r.IsIoT);
             }
+            else if (scope == "conveyor")
+            {
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == (int)CalculationType.ConveyorKiln); // 1
+            }
             else if (scope == "chamber")
             {
-                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 1);
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == (int)CalculationType.ChamberKiln); // 2
             }
             else if (scope == "electric")
             {
-                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 2);
-            }
-            else if (scope == "conveyor")
-            {
-                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 3);
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == (int)CalculationType.ElectricKiln); // 3
             }
             else if (scope == "drum")
             {
-                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == 4);
+                filtered = filtered.Where(r => !r.IsIoT && r.CalculationType == (int)CalculationType.DrumDryer); // 4
             }
         }
 

@@ -14,10 +14,10 @@ public sealed class AnalyticsEngine
 
     private static readonly Dictionary<int, string> FurnaceTypeLabels = new()
     {
-        { 1, "Камерная печь" },
-        { 2, "Электрическая печь" },
-        { 3, "Конвейерная печь" },
-        { 4, "Сушильный барабан" }
+        { 1, "Конвейерная печь" },   // ConveyorKiln = 1
+        { 2, "Камерная печь" },      // ChamberKiln = 2
+        { 3, "Электрическая печь" }, // ElectricKiln = 3
+        { 4, "Сушильный барабан" }   // DrumDryer = 4
     };
 
     private static readonly Dictionary<string, string> FieldLabels = new()
