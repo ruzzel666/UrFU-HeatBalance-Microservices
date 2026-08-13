@@ -9,7 +9,7 @@ namespace HeatBalance.AnalyticsService.Controllers;
 
 [ApiController]
 [Route("api/v1/analytics")]
-[Authorize]
+[Authorize(Policy = AuthPolicies.Admin)]
 public sealed class AnalyticsController : ControllerBase
 {
     private readonly AnalyticsEngine _engine;

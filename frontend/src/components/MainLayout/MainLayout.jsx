@@ -89,14 +89,14 @@ export default function MainLayout() {
         </span>
       ),
     },
-    {
-      key: '/analytics',
-      icon: <FundOutlined />,
-      label: 'Аналитика',
-    },
   ];
 
   if (isAdmin) {
+    activeMenuItems.push({
+      key: '/analytics',
+      icon: <FundOutlined />,
+      label: 'Аналитика',
+    });
     activeMenuItems.push({
       key: '/admin',
       icon: <SettingOutlined />,

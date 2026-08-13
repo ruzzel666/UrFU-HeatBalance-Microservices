@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using HeatBalance.Contracts;
 using HeatBalance.IoTService.Data;
 using HeatBalance.IoTService.Data.Entities;
+using HeatBalance.ServiceDefaults;
 
 namespace HeatBalance.IoTService.Controllers;
 
@@ -23,13 +25,25 @@ public sealed class DevicesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<IoTDevice>>> GetAll(CancellationToken ct)
     {
-        var devices = await _dbContext.Devices.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var query = _dbContext.Devices.AsQueryable();
+
+        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            query = query.Where(x => x.OwnerId == userId);
+        }
+
+        var devices = await query.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
         return Ok(devices);
     }
 
     [HttpPost]
     public async Task<ActionResult<IoTDevice>> Create([FromBody] CreateDeviceRequest request, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest("Device name is required.");
 
@@ -39,6 +53,7 @@ public sealed class DevicesController : ControllerBase
         var device = new IoTDevice
         {
             Id = Guid.NewGuid(),
+            OwnerId = userId,
             Name = request.Name,
             CalculationType = request.CalculationType,
             DatasetId = request.DatasetId,
@@ -56,9 +71,15 @@ public sealed class DevicesController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<IoTDevice>> Update(Guid id, [FromBody] UpdateDeviceRequest request, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var device = await _dbContext.Devices.FindAsync(new object[] { id }, ct);
         if (device == null)
             return NotFound("Device not found.");
+
+        if (device.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            return Forbid();
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Name))
             device.Name = request.Name;
@@ -76,9 +97,15 @@ public sealed class DevicesController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var device = await _dbContext.Devices.FindAsync(new object[] { id }, ct);
         if (device == null)
             return NotFound("Device not found.");
+
+        if (device.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            return Forbid();
+        }
 
         var logs = await _dbContext.TelemetryLogs.Where(l => l.DeviceId == id).ToListAsync(ct);
         _dbContext.TelemetryLogs.RemoveRange(logs);

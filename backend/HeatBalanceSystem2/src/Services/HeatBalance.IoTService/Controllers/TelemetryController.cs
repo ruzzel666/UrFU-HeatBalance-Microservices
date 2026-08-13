@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using MassTransit;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +8,7 @@ using HeatBalance.Contracts;
 using HeatBalance.Contracts.Events;
 using HeatBalance.IoTService.Data;
 using HeatBalance.IoTService.Data.Entities;
+using HeatBalance.ServiceDefaults;
 
 namespace HeatBalance.IoTService.Controllers;
 
@@ -68,6 +70,16 @@ public sealed class TelemetryController : ControllerBase
     [Authorize]
     public async Task<ActionResult<List<TelemetryLog>>> GetByDevice(Guid deviceId, [FromQuery] int limit = 50, CancellationToken ct = default)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var device = await _dbContext.Devices.FirstOrDefaultAsync(x => x.Id == deviceId, ct);
+        if (device == null)
+            return NotFound("Device not found.");
+
+        if (device.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            return Forbid();
+        }
+
         var logs = await _dbContext.TelemetryLogs
             .Where(x => x.DeviceId == deviceId)
             .OrderByDescending(x => x.Timestamp)

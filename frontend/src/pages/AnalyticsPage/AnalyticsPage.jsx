@@ -14,7 +14,8 @@ import {
   Alert,
   Empty,
   Progress,
-  Tooltip
+  Tooltip,
+  Result
 } from 'antd';
 import {
   FundOutlined,
@@ -33,6 +34,7 @@ import {
   ApiOutlined,
   AimOutlined
 } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import {
   getAnalyticsSummary,
   getEfficiencyTrend,
@@ -45,9 +47,11 @@ import './AnalyticsPage.css';
 const { Title, Paragraph, Text } = Typography;
 
 export default function AnalyticsPage() {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [scope, setScope] = useState('all');
   const [days, setDays] = useState(30);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   // Data states
   const [summary, setSummary] = useState(null);
@@ -57,8 +61,30 @@ export default function AnalyticsPage() {
   const [recommendations, setRecommendations] = useState([]);
 
   useEffect(() => {
-    loadAnalytics();
-  }, [scope, days]);
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join(''));
+        const payload = JSON.parse(jsonPayload);
+        const roles = payload.role || payload.roles;
+        setIsAdmin(Array.isArray(roles) ? roles.includes('Admin') : roles === 'Admin');
+      } catch (e) {
+        console.error('Error parsing token:', e);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAdmin) {
+      loadAnalytics();
+    } else {
+      setLoading(false);
+    }
+  }, [scope, days, isAdmin]);
 
   const loadAnalytics = async () => {
     setLoading(true);
@@ -159,6 +185,23 @@ export default function AnalyticsPage() {
       </div>
     );
   };
+
+  if (!isAdmin) {
+    return (
+      <div className="analytics-container" style={{ padding: '60px 24px', textAlign: 'center' }}>
+        <Result
+          status="403"
+          title="Доступ ограничен"
+          subTitle="Модуль предиктивной аналитики находится в режиме разработки и доступен только администраторам системы."
+          extra={
+            <Button type="primary" onClick={() => navigate('/')}>
+              Вернуться на главную
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="analytics-container">

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MassTransit;
@@ -10,6 +11,7 @@ using HeatBalance.IoTService.Data;
 using HeatBalance.IoTService.Data.Entities;
 using HeatBalance.IoTService.Services;
 using HeatBalance.Math;
+using HeatBalance.ServiceDefaults;
 
 namespace HeatBalance.IoTService.Controllers;
 
@@ -46,13 +48,25 @@ public sealed class DeviceGroupsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<DeviceGroup>>> GetAll(CancellationToken ct)
     {
-        var groups = await _dbContext.DeviceGroups.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var query = _dbContext.DeviceGroups.AsQueryable();
+
+        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            query = query.Where(x => x.OwnerId == userId);
+        }
+
+        var groups = await query.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
         return Ok(groups);
     }
 
     [HttpPost]
     public async Task<ActionResult<DeviceGroup>> Create([FromBody] CreateDeviceGroupRequest request, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest("Group name is required.");
 
@@ -62,6 +76,7 @@ public sealed class DeviceGroupsController : ControllerBase
         var group = new DeviceGroup
         {
             Id = Guid.NewGuid(),
+            OwnerId = userId,
             Name = request.Name,
             CalculationType = request.CalculationType,
             DatasetId = request.DatasetId,
@@ -78,9 +93,15 @@ public sealed class DeviceGroupsController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<DeviceGroup>> Update(Guid id, [FromBody] UpdateDeviceGroupRequest request, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var group = await _dbContext.DeviceGroups.FindAsync(new object[] { id }, ct);
         if (group == null)
             return NotFound("Group not found.");
+
+        if (group.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            return Forbid();
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Name))
             group.Name = request.Name;
@@ -98,9 +119,15 @@ public sealed class DeviceGroupsController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var group = await _dbContext.DeviceGroups.FindAsync(new object[] { id }, ct);
         if (group == null)
             return NotFound("Group not found.");
+
+        if (group.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            return Forbid();
+        }
 
         var logs = await _dbContext.GroupTelemetryLogs.Where(l => l.GroupId == id).ToListAsync(ct);
         _dbContext.GroupTelemetryLogs.RemoveRange(logs);
@@ -114,6 +141,16 @@ public sealed class DeviceGroupsController : ControllerBase
     [HttpGet("{id:guid}/history")]
     public async Task<ActionResult<List<GroupTelemetryLog>>> GetHistory(Guid id, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var group = await _dbContext.DeviceGroups.FindAsync(new object[] { id }, ct);
+        if (group == null)
+            return NotFound("Group not found.");
+
+        if (group.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            return Forbid();
+        }
+
         var logs = await _dbContext.GroupTelemetryLogs
             .Where(l => l.GroupId == id)
             .OrderByDescending(l => l.Timestamp)
@@ -125,9 +162,15 @@ public sealed class DeviceGroupsController : ControllerBase
     [HttpPost("{id:guid}/calculate")]
     public async Task<ActionResult<GroupTelemetryLog>> CalculateGroup(Guid id, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var group = await _dbContext.DeviceGroups.FindAsync(new object[] { id }, ct);
         if (group == null)
             return NotFound("Group not found.");
+
+        if (group.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        {
+            return Forbid();
+        }
 
         var log = new GroupTelemetryLog
         {
@@ -186,7 +229,7 @@ public sealed class DeviceGroupsController : ControllerBase
             await _publishEndpoint.Publish(new SaveRunCommand
             {
                 DatasetId = group.DatasetId,
-                OwnerId = dataset.OwnerId,
+                OwnerId = !string.IsNullOrWhiteSpace(group.OwnerId) ? group.OwnerId : dataset.OwnerId,
                 CalculationType = group.CalculationType,
                 InputJson = mergedInputJson,
                 OutputJson = outputJson,

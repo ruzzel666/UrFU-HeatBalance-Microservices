@@ -88,7 +88,7 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
             await context.Publish(new SaveRunCommand
             {
                 DatasetId = device.DatasetId,
-                OwnerId = dataset.OwnerId,
+                OwnerId = !string.IsNullOrWhiteSpace(device.OwnerId) ? device.OwnerId : dataset.OwnerId,
                 CalculationType = device.CalculationType,
                 InputJson = mergedInputJson,
                 OutputJson = outputJson,
