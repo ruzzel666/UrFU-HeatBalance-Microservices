@@ -16,15 +16,15 @@ services:
     image: redis:7-alpine
     container_name: heatbalance-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     restart: unless-stopped
 
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: heatbalance-rabbitmq
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     restart: unless-stopped
 
   auth:
@@ -48,7 +48,7 @@ services:
       - Services__IoTService=http://iot:8080
       - Services__AnalyticsService=http://analytics:8080
     ports:
-      - "5001:8080"
+      - "127.0.0.1:5001:8080"
     depends_on:
       - postgres
     restart: unless-stopped
@@ -66,7 +66,7 @@ services:
       - ConnectionStrings__Redis=redis:6379
       - MessageBroker__Host=rabbitmq
     ports:
-      - "5100:8080"
+      - "127.0.0.1:5100:8080"
     depends_on:
       - postgres
       - auth
@@ -103,7 +103,7 @@ services:
       dockerfile: src/Services/HeatBalance.ConveyorKilnService/Dockerfile
     container_name: heatbalance-conveyor
     ports:
-      - "5101:8080"
+      - "127.0.0.1:5101:8080"
     restart: unless-stopped
 
   chamber:
@@ -113,7 +113,7 @@ services:
       dockerfile: src/Services/HeatBalance.ChamberKilnService/Dockerfile
     container_name: heatbalance-chamber
     ports:
-      - "5102:8080"
+      - "127.0.0.1:5102:8080"
     restart: unless-stopped
 
   electric:
@@ -123,7 +123,7 @@ services:
       dockerfile: src/Services/HeatBalance.ElectricKilnService/Dockerfile
     container_name: heatbalance-electric
     ports:
-      - "5103:8080"
+      - "127.0.0.1:5103:8080"
     restart: unless-stopped
 
   drum:
@@ -133,7 +133,7 @@ services:
       dockerfile: src/Services/HeatBalance.DrumDryerService/Dockerfile
     container_name: heatbalance-drum
     ports:
-      - "5104:8080"
+      - "127.0.0.1:5104:8080"
     restart: unless-stopped
 
   run-service:
@@ -146,7 +146,7 @@ services:
       - Auth__Authority=http://auth:8080
       - MessageBroker__Host=rabbitmq
     ports:
-      - "5200:8080"
+      - "127.0.0.1:5200:8080"
     depends_on:
       - auth
       - rabbitmq
@@ -161,7 +161,7 @@ services:
     environment:
       - Auth__Authority=http://auth:8080
     ports:
-      - "5300:8080"
+      - "127.0.0.1:5300:8080"
     depends_on:
       - auth
     restart: unless-stopped
@@ -183,7 +183,7 @@ services:
       - Services__Furnaces__electric=http://electric:8080
       - Services__Furnaces__drum=http://drum:8080
     ports:
-      - "5400:8080"
+      - "127.0.0.1:5400:8080"
     depends_on:
       - postgres
       - auth
@@ -204,7 +204,7 @@ services:
       - Services__DatasetService=http://dataset:8080
       - Auth__Authority=http://auth:8080
     ports:
-      - "5007:8080"
+      - "127.0.0.1:5007:8080"
     depends_on:
       - auth
       - run-service
