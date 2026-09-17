@@ -23,6 +23,7 @@ public sealed class DeviceGroupsController : ControllerBase
     private readonly IoTDbContext _dbContext;
     private readonly DatasetApiClient _datasetApiClient;
     private readonly FurnaceCalculationClient _calculationClient;
+    private readonly RunApiClient _runApiClient;
     private readonly IPublishEndpoint _publishEndpoint;
     private readonly ILogger<DeviceGroupsController> _logger;
 
@@ -35,12 +36,14 @@ public sealed class DeviceGroupsController : ControllerBase
         IoTDbContext dbContext,
         DatasetApiClient datasetApiClient,
         FurnaceCalculationClient calculationClient,
+        RunApiClient runApiClient,
         IPublishEndpoint publishEndpoint,
         ILogger<DeviceGroupsController> logger)
     {
         _dbContext = dbContext;
         _datasetApiClient = datasetApiClient;
         _calculationClient = calculationClient;
+        _runApiClient = runApiClient;
         _publishEndpoint = publishEndpoint;
         _logger = logger;
     }
@@ -56,7 +59,7 @@ public sealed class DeviceGroupsController : ControllerBase
             query = query.Where(x => x.OwnerId == userId);
         }
 
-        var groups = await query.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+        var groups = (await query.ToListAsync(ct)).OrderByDescending(x => x.CreatedAt).ToList();
         return Ok(groups);
     }
 
@@ -151,10 +154,11 @@ public sealed class DeviceGroupsController : ControllerBase
             return Forbid();
         }
 
-        var logs = await _dbContext.GroupTelemetryLogs
+        var logs = (await _dbContext.GroupTelemetryLogs
             .Where(l => l.GroupId == id)
+            .ToListAsync(ct))
             .OrderByDescending(l => l.Timestamp)
-            .ToListAsync(ct);
+            .ToList();
 
         return Ok(logs);
     }
@@ -195,10 +199,10 @@ public sealed class DeviceGroupsController : ControllerBase
             {
                 foreach (var deviceId in group.DeviceIds)
                 {
-                    var latestDeviceLog = await _dbContext.TelemetryLogs
+                    var deviceLogs = await _dbContext.TelemetryLogs
                         .Where(l => l.DeviceId == deviceId && !string.IsNullOrWhiteSpace(l.PayloadJson))
-                        .OrderByDescending(l => l.Timestamp)
-                        .FirstOrDefaultAsync(ct);
+                        .ToListAsync(ct);
+                    var latestDeviceLog = deviceLogs.OrderByDescending(l => l.Timestamp).FirstOrDefault();
 
                     if (latestDeviceLog != null && !string.IsNullOrWhiteSpace(latestDeviceLog.PayloadJson))
                     {
@@ -225,16 +229,26 @@ public sealed class DeviceGroupsController : ControllerBase
             var efficiency = calculationResult?.Efficiency ?? 0.0;
 
             // 5. Publish SaveRunCommand to record calculation in RunService
-            var runId = Guid.NewGuid();
-            await _publishEndpoint.Publish(new SaveRunCommand
+            var runOwnerId = !string.IsNullOrWhiteSpace(group.OwnerId) ? group.OwnerId : dataset.OwnerId;
+            try
             {
-                DatasetId = group.DatasetId,
-                OwnerId = !string.IsNullOrWhiteSpace(group.OwnerId) ? group.OwnerId : dataset.OwnerId,
-                CalculationType = group.CalculationType,
-                InputJson = mergedInputJson,
-                OutputJson = outputJson,
-                Efficiency = efficiency
-            }, ct);
+                await _publishEndpoint.Publish(new SaveRunCommand
+                {
+                    DatasetId = group.DatasetId,
+                    OwnerId = runOwnerId,
+                    CalculationType = group.CalculationType,
+                    InputJson = mergedInputJson,
+                    OutputJson = outputJson,
+                    Efficiency = efficiency
+                }, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not publish SaveRunCommand via message bus.");
+            }
+
+            // Direct HTTP save as reliable fallback
+            await _runApiClient.SaveRunAsync(group.DatasetId, runOwnerId, outputJson, ct);
 
             // 6. Update log status to success
             log.Status = TelemetryStatus.Success;

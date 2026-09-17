@@ -50,7 +50,7 @@ export default function AnalyticsPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [scope, setScope] = useState('all');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
 
   // Data states
@@ -235,10 +235,11 @@ export default function AnalyticsPage() {
             onChange={setDays}
             style={{ width: 140 }}
             options={[
-              { label: 'За 7 дней', value: 7 },
-              { label: 'За 14 дней', value: 14 },
+              { label: 'Всё время', value: 0 },
+              { label: 'За 90 дней', value: 90 },
               { label: 'За 30 дней', value: 30 },
-              { label: 'Всё время', value: 0 }
+              { label: 'За 14 дней', value: 14 },
+              { label: 'За 7 дней', value: 7 }
             ]}
           />
           <Button icon={<ReloadOutlined />} onClick={loadAnalytics} loading={loading}>

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HeatBalance.AnalyticsService.Models;
 using HeatBalance.Contracts;
+using HeatBalance.Math;
 
 namespace HeatBalance.AnalyticsService.Services;
 
@@ -84,9 +85,11 @@ public sealed class AnalyticsEngine
         var runs = await _runServiceClient.GetAllRunsAsync(userToken, ct);
         var datasets = await _datasetServiceClient.GetAllDatasetsAsync(userToken, ct);
         var datasetMap = datasets.ToDictionary(d => d.Id);
+        var handledDatasetIds = new HashSet<Guid>();
 
         foreach (var run in runs)
         {
+            handledDatasetIds.Add(run.InputDataSetId);
             var eff = ExtractEfficiency(run.ResultJson);
             datasetMap.TryGetValue(run.InputDataSetId, out var dataset);
             var calcType = dataset != null ? (int)dataset.CalculationType : 1;
@@ -100,16 +103,44 @@ public sealed class AnalyticsEngine
                 scopeName,
                 eff,
                 inputJson,
-                run.ResultJson
+                run.ResultJson,
+                IsIoT: false
             ));
         }
 
-        // 2. Fetch IoT groups and group history
+        // 2. Include all saved calculation variants from DatasetService that don't have a separate run
+        foreach (var dataset in datasets)
+        {
+            if (!handledDatasetIds.Contains(dataset.Id))
+            {
+                var (eff, resultJson) = CalculateForDataset(dataset.CalculationType, dataset.InputJson);
+                var calcType = (int)dataset.CalculationType;
+                var scopeName = !string.IsNullOrWhiteSpace(dataset.Name)
+                    ? dataset.Name
+                    : FurnaceTypeLabels.GetValueOrDefault(calcType, "Установка");
+                var timestamp = dataset.UpdatedAt != default && dataset.UpdatedAt > dataset.CreatedAt
+                    ? dataset.UpdatedAt
+                    : dataset.CreatedAt;
+
+                records.Add(new CalculationDataRecord(
+                    dataset.Id,
+                    timestamp,
+                    calcType,
+                    scopeName,
+                    eff,
+                    dataset.InputJson,
+                    resultJson,
+                    IsIoT: false
+                ));
+            }
+        }
+
+        // 3. Fetch IoT groups and group history
         var groups = await _ioTServiceClient.GetGroupsAsync(userToken, ct);
         foreach (var group in groups)
         {
             var history = await _ioTServiceClient.GetGroupHistoryAsync(group.Id, userToken, ct);
-            foreach (var log in history.Where(h => h.Status == 1 && h.Efficiency.HasValue))
+            foreach (var log in history.Where(h => h.IsSuccess && h.Efficiency.HasValue))
             {
                 var effPct = NormalizeEfficiency(log.Efficiency.GetValueOrDefault());
                 records.Add(new CalculationDataRecord(
@@ -130,7 +161,7 @@ public sealed class AnalyticsEngine
         foreach (var dev in devices)
         {
             var telemetry = await _ioTServiceClient.GetDeviceTelemetryAsync(dev.Id, userToken, ct);
-            foreach (var t in telemetry.Where(l => l.Status == 1 && l.Efficiency.HasValue))
+            foreach (var t in telemetry.Where(l => l.IsSuccess && l.Efficiency.HasValue))
             {
                 var effPct = NormalizeEfficiency(t.Efficiency.GetValueOrDefault());
                 records.Add(new CalculationDataRecord(
@@ -416,5 +447,43 @@ public sealed class AnalyticsEngine
         if (System.Math.Abs(denominator) < 1e-6) return 0;
 
         return (n * sumXY - sumX * sumY) / denominator;
+    }
+
+    private static readonly JsonSerializerOptions JsonCalcOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public static (double efficiency, string resultJson) CalculateForDataset(CalculationType type, string inputJson)
+    {
+        try
+        {
+            HeatBalanceResult? result = type switch
+            {
+                CalculationType.ConveyorKiln => HeatBalanceCalculations.Calculate(
+                    JsonSerializer.Deserialize<ConveyorKilnInput>(inputJson, JsonCalcOptions) ?? new ConveyorKilnInput()),
+                CalculationType.ChamberKiln => HeatBalanceCalculations.Calculate(
+                    JsonSerializer.Deserialize<ChamberKilnInput>(inputJson, JsonCalcOptions) ?? new ChamberKilnInput()),
+                CalculationType.ElectricKiln => HeatBalanceCalculations.Calculate(
+                    JsonSerializer.Deserialize<ElectricKilnInput>(inputJson, JsonCalcOptions) ?? new ElectricKilnInput()),
+                CalculationType.DrumDryer => HeatBalanceCalculations.Calculate(
+                    JsonSerializer.Deserialize<DrumDryerInput>(inputJson, JsonCalcOptions) ?? new DrumDryerInput()),
+                _ => null
+            };
+
+            if (result != null)
+            {
+                var eff = NormalizeEfficiency(result.Efficiency);
+                var resJson = JsonSerializer.Serialize(result, JsonCalcOptions);
+                return (eff, resJson);
+            }
+        }
+        catch
+        {
+            // Fallback if deserialization or calculation fails
+        }
+
+        var fallbackEff = ExtractEfficiency(inputJson);
+        return (fallbackEff, "{}");
     }
 }

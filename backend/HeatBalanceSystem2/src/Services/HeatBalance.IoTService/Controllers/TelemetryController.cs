@@ -18,33 +18,29 @@ public sealed class TelemetryController : ControllerBase
 {
     private readonly IoTDbContext _dbContext;
     private readonly IPublishEndpoint _publishEndpoint;
+    private readonly ILogger<TelemetryController> _logger;
 
-    public TelemetryController(IoTDbContext dbContext, IPublishEndpoint publishEndpoint)
+    public TelemetryController(IoTDbContext dbContext, IPublishEndpoint publishEndpoint, ILogger<TelemetryController> logger)
     {
         _dbContext = dbContext;
         _publishEndpoint = publishEndpoint;
+        _logger = logger;
     }
 
     [HttpPost]
     public async Task<IActionResult> Ingest([FromBody] JsonElement payload, CancellationToken ct)
     {
-        if (!Request.Headers.TryGetValue("X-Device-Token", out var tokenValues) || 
-            string.IsNullOrWhiteSpace(tokenValues.ToString()))
-        {
-            return Unauthorized("Missing device token.");
-        }
+        var tokenHeader = Request.Headers["X-Device-Token"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(tokenHeader))
+            return Unauthorized("Missing X-Device-Token header.");
 
-        var token = tokenValues.ToString();
-        var device = await _dbContext.Devices.FirstOrDefaultAsync(x => x.AccessToken == token, ct);
+        var device = await _dbContext.Devices.FirstOrDefaultAsync(x => x.AccessToken == tokenHeader, ct);
         if (device is null)
-        {
-            return Unauthorized("Invalid device token.");
-        }
+            return Unauthorized("Invalid device access token.");
 
         var rawJson = payload.GetRawText();
         var log = new TelemetryLog
         {
-            Id = Guid.NewGuid(),
             DeviceId = device.Id,
             Timestamp = DateTimeOffset.UtcNow,
             PayloadJson = rawJson,
@@ -54,14 +50,21 @@ public sealed class TelemetryController : ControllerBase
         _dbContext.TelemetryLogs.Add(log);
         await _dbContext.SaveChangesAsync(ct);
 
-        // Publish event to RabbitMQ via MassTransit
-        await _publishEndpoint.Publish(new TelemetryReceivedEvent
+        // Publish event to MassTransit (InMemory or RabbitMQ)
+        try
         {
-            TelemetryLogId = log.Id,
-            DeviceId = device.Id,
-            PayloadJson = rawJson,
-            Timestamp = log.Timestamp
-        }, ct);
+            await _publishEndpoint.Publish(new TelemetryReceivedEvent
+            {
+                TelemetryLogId = log.Id,
+                DeviceId = device.Id,
+                PayloadJson = rawJson,
+                Timestamp = log.Timestamp
+            }, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to publish TelemetryReceivedEvent for log {LogId}.", log.Id);
+        }
 
         return Accepted(new { logId = log.Id, status = log.Status.ToString() });
     }
@@ -80,11 +83,12 @@ public sealed class TelemetryController : ControllerBase
             return Forbid();
         }
 
-        var logs = await _dbContext.TelemetryLogs
+        var logs = (await _dbContext.TelemetryLogs
             .Where(x => x.DeviceId == deviceId)
+            .ToListAsync(ct))
             .OrderByDescending(x => x.Timestamp)
             .Take(limit)
-            .ToListAsync(ct);
+            .ToList();
 
         return Ok(logs);
     }

@@ -38,22 +38,35 @@ builder.Services.AddHttpClient();
 builder.Services.AddSingleton<ServiceTokenProvider>();
 builder.Services.AddTransient<DatasetApiClient>();
 builder.Services.AddTransient<FurnaceCalculationClient>();
+builder.Services.AddTransient<RunApiClient>();
 
-// Configure MassTransit with RabbitMQ
+// Configure MassTransit: RabbitMQ if Host is specified, otherwise InMemory
+var rabbitHost = builder.Configuration["MessageBroker:Host"];
+var useRabbit = !string.IsNullOrWhiteSpace(rabbitHost) && !rabbitHost.Equals("InMemory", StringComparison.OrdinalIgnoreCase);
+
 builder.Services.AddMassTransit(x =>
 {
     x.AddConsumer<TelemetryReceivedConsumer>();
 
-    x.UsingRabbitMq((context, cfg) =>
+    if (useRabbit)
     {
-        var rabbitHost = builder.Configuration["MessageBroker:Host"] ?? "127.0.0.1";
-        cfg.Host(rabbitHost, "/", h =>
+        x.UsingRabbitMq((context, cfg) =>
         {
-            h.Username("guest");
-            h.Password("guest");
+            cfg.Host(rabbitHost, "/", h =>
+            {
+                h.Username(builder.Configuration["MessageBroker:Username"] ?? "guest");
+                h.Password(builder.Configuration["MessageBroker:Password"] ?? "guest");
+            });
+            cfg.ConfigureEndpoints(context);
         });
-        cfg.ConfigureEndpoints(context);
-    });
+    }
+    else
+    {
+        x.UsingInMemory((context, cfg) =>
+        {
+            cfg.ConfigureEndpoints(context);
+        });
+    }
 });
 
 builder.Services.AddHeatBalanceApiDefaults();
@@ -79,7 +92,11 @@ using (var scope = app.Services.CreateScope())
             await db.Database.ExecuteSqlRawAsync(
                 "ALTER TABLE \"Devices\" ADD COLUMN IF NOT EXISTS \"SensorType\" integer NOT NULL DEFAULT 0");
             await db.Database.ExecuteSqlRawAsync(
-                "CREATE TABLE IF NOT EXISTS \"DeviceGroups\" (\"Id\" uuid NOT NULL PRIMARY KEY, \"Name\" text NOT NULL, \"CalculationType\" integer NOT NULL, \"DatasetId\" uuid NOT NULL, \"DeviceIds\" text NOT NULL, \"CreatedAt\" timestamp with time zone NOT NULL)");
+                "ALTER TABLE \"Devices\" ADD COLUMN IF NOT EXISTS \"OwnerId\" text NOT NULL DEFAULT ''");
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE IF NOT EXISTS \"DeviceGroups\" (\"Id\" uuid NOT NULL PRIMARY KEY, \"Name\" text NOT NULL, \"CalculationType\" integer NOT NULL, \"DatasetId\" uuid NOT NULL, \"DeviceIds\" text NOT NULL, \"CreatedAt\" timestamp with time zone NOT NULL, \"OwnerId\" text NOT NULL DEFAULT '')");
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE \"DeviceGroups\" ADD COLUMN IF NOT EXISTS \"OwnerId\" text NOT NULL DEFAULT ''");
             await db.Database.ExecuteSqlRawAsync(
                 "CREATE TABLE IF NOT EXISTS \"GroupTelemetryLogs\" (\"Id\" uuid NOT NULL PRIMARY KEY, \"GroupId\" uuid NOT NULL, \"Timestamp\" timestamp with time zone NOT NULL, \"MergedPayloadJson\" text NOT NULL, \"Status\" text NOT NULL, \"Efficiency\" double precision, \"ResultJson\" text, \"ErrorMessage\" text)");
         }
@@ -89,7 +106,9 @@ using (var scope = app.Services.CreateScope())
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN ResultJson TEXT"); } catch { }
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TelemetryLogs ADD COLUMN Efficiency REAL"); } catch { }
             try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE Devices ADD COLUMN SensorType INTEGER NOT NULL DEFAULT 0"); } catch { }
-            try { await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DeviceGroups (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, CalculationType INTEGER NOT NULL, DatasetId TEXT NOT NULL, DeviceIds TEXT NOT NULL, CreatedAt TEXT NOT NULL)"); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE Devices ADD COLUMN OwnerId TEXT NOT NULL DEFAULT ''"); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DeviceGroups (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, CalculationType INTEGER NOT NULL, DatasetId TEXT NOT NULL, DeviceIds TEXT NOT NULL, CreatedAt TEXT NOT NULL, OwnerId TEXT NOT NULL DEFAULT '')"); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE DeviceGroups ADD COLUMN OwnerId TEXT NOT NULL DEFAULT ''"); } catch { }
             try { await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS GroupTelemetryLogs (Id TEXT PRIMARY KEY, GroupId TEXT NOT NULL, Timestamp TEXT NOT NULL, MergedPayloadJson TEXT NOT NULL, Status TEXT NOT NULL, Efficiency REAL, ResultJson TEXT, ErrorMessage TEXT)"); } catch { }
         }
     }

@@ -18,11 +18,16 @@ public record IoTGroupLogDto(
     Guid GroupId,
     DateTimeOffset Timestamp,
     string MergedPayloadJson,
-    int Status,
+    JsonElement Status,
     double? Efficiency,
     string? ResultJson,
     string? ErrorMessage
-);
+)
+{
+    public bool IsSuccess =>
+        (Status.ValueKind == JsonValueKind.Number && Status.TryGetInt32(out var v) && v == 1) ||
+        (Status.ValueKind == JsonValueKind.String && (Status.GetString() == "Success" || Status.GetString() == "1"));
+}
 
 public record IoTDeviceDto(
     Guid Id,
@@ -39,11 +44,16 @@ public record IoTTelemetryLogDto(
     Guid DeviceId,
     DateTimeOffset Timestamp,
     string PayloadJson,
-    int Status,
+    JsonElement Status,
     double? Efficiency,
     string? ResultJson,
     string? ErrorMessage
-);
+)
+{
+    public bool IsSuccess =>
+        (Status.ValueKind == JsonValueKind.Number && Status.TryGetInt32(out var v) && v == 1) ||
+        (Status.ValueKind == JsonValueKind.String && (Status.GetString() == "Success" || Status.GetString() == "1"));
+}
 
 public sealed class IoTServiceClient
 {

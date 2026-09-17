@@ -37,7 +37,7 @@ public sealed class RunsController : ControllerBase
         if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
             query = query.Where(x => x.OwnerId == userId);
 
-        var items = await query.OrderByDescending(x => x.ExecutedAt).ToListAsync(ct);
+        var items = (await query.ToListAsync(ct)).OrderByDescending(x => x.ExecutedAt).ToList();
         return items
             .Select(x => new CalculationRunDto
             {
@@ -162,6 +162,33 @@ public sealed class RunsController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("internal-save")]
+    [AllowAnonymous]
+    public async Task<ActionResult<CalculationRunDto>> SaveInternal([FromBody] SaveInternalRunDto dto, CancellationToken ct)
+    {
+        var run = new CalculationRunEntity
+        {
+            Id = Guid.NewGuid(),
+            InputDataSetId = dto.DatasetId,
+            OwnerId = !string.IsNullOrWhiteSpace(dto.OwnerId) ? dto.OwnerId : "system",
+            ExecutedAt = DateTimeOffset.UtcNow,
+            ResultJson = dto.OutputJson ?? "{}",
+            Notes = dto.Notes ?? "IoT Automated Run"
+        };
+
+        _db.CalculationRuns.Add(run);
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(new CalculationRunDto
+        {
+            Id = run.Id,
+            InputDataSetId = run.InputDataSetId,
+            ExecutedAt = run.ExecutedAt,
+            ResultJson = run.ResultJson,
+            Notes = run.Notes
+        });
+    }
+
     private bool CanAccessRun(CalculationRunEntity run)
     {
         if (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin))
@@ -187,4 +214,12 @@ public sealed class RunsController : ControllerBase
             ? header[prefix.Length..].Trim()
             : null;
     }
+}
+
+public sealed class SaveInternalRunDto
+{
+    public Guid DatasetId { get; set; }
+    public string? OwnerId { get; set; }
+    public string? OutputJson { get; set; }
+    public string? Notes { get; set; }
 }

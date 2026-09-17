@@ -33,7 +33,7 @@ public sealed class DevicesController : ControllerBase
             query = query.Where(x => x.OwnerId == userId);
         }
 
-        var devices = await query.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+        var devices = (await query.ToListAsync(ct)).OrderByDescending(x => x.CreatedAt).ToList();
         return Ok(devices);
     }
 

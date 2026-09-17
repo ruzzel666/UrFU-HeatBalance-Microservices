@@ -19,12 +19,18 @@ public sealed class DatasetsController : ControllerBase
     private readonly DatasetDbContext _db;
     private readonly IDistributedCache _cache;
     private readonly IPublishEndpoint _publishEndpoint;
+    private readonly ILogger<DatasetsController> _logger;
 
-    public DatasetsController(DatasetDbContext db, IDistributedCache cache, IPublishEndpoint publishEndpoint)
+    public DatasetsController(
+        DatasetDbContext db,
+        IDistributedCache cache,
+        IPublishEndpoint publishEndpoint,
+        ILogger<DatasetsController> logger)
     {
         _db = db;
         _cache = cache;
         _publishEndpoint = publishEndpoint;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -38,10 +44,10 @@ public sealed class DatasetsController : ControllerBase
         bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
         string cacheKey = canViewAll ? "all_datasets" : $"mine_{userId}";
 
-        var cachedData = await _cache.GetStringAsync(cacheKey, ct);
-        if (cachedData is not null)
+        try
         {
-            try
+            var cachedData = await _cache.GetStringAsync(cacheKey, ct);
+            if (cachedData is not null)
             {
                 var cachedList = JsonSerializer.Deserialize<List<DatasetDto>>(cachedData);
                 if (cachedList is not null)
@@ -49,10 +55,10 @@ public sealed class DatasetsController : ControllerBase
                     return Ok(cachedList);
                 }
             }
-            catch
-            {
-                // Fall back to database query on deserialization error
-            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read datasets from cache for key {CacheKey}, falling back to database.", cacheKey);
         }
 
         var query = _db.InputDataSets.AsQueryable();
@@ -67,11 +73,18 @@ public sealed class DatasetsController : ControllerBase
             .Select(x => x.ToDto())
             .ToList();
 
-        var cacheOptions = new DistributedCacheEntryOptions
+        try
         {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5)
-        };
-        await _cache.SetStringAsync(cacheKey, JsonSerializer.Serialize(resultList), cacheOptions, ct);
+            var cacheOptions = new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5)
+            };
+            await _cache.SetStringAsync(cacheKey, JsonSerializer.Serialize(resultList), cacheOptions, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to write datasets to cache for key {CacheKey}.", cacheKey);
+        }
 
         return resultList;
     }
@@ -143,8 +156,15 @@ public sealed class DatasetsController : ControllerBase
 
         await InvalidateUserCacheAsync(entity.OwnerId, ct);
 
-        // Publish deletion event to RabbitMQ
-        await _publishEndpoint.Publish(new DatasetDeletedEvent { DatasetId = id }, ct);
+        // Publish deletion event
+        try
+        {
+            await _publishEndpoint.Publish(new DatasetDeletedEvent { DatasetId = id }, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to publish DatasetDeletedEvent for DatasetId {Id}.", id);
+        }
 
         return NoContent();
     }
@@ -160,7 +180,14 @@ public sealed class DatasetsController : ControllerBase
         
         foreach (var dataset in datasets)
         {
-            await _publishEndpoint.Publish(new DatasetDeletedEvent { DatasetId = dataset.Id }, ct);
+            try
+            {
+                await _publishEndpoint.Publish(new DatasetDeletedEvent { DatasetId = dataset.Id }, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to publish DatasetDeletedEvent for DatasetId {Id}.", dataset.Id);
+            }
         }
 
         _db.InputDataSets.RemoveRange(datasets);
@@ -175,8 +202,15 @@ public sealed class DatasetsController : ControllerBase
     {
         var cacheKeyMine = $"mine_{userId}";
         var cacheKeyAll = "all_datasets";
-        await _cache.RemoveAsync(cacheKeyMine, ct);
-        await _cache.RemoveAsync(cacheKeyAll, ct);
+        try
+        {
+            await _cache.RemoveAsync(cacheKeyMine, ct);
+            await _cache.RemoveAsync(cacheKeyAll, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to invalidate user cache for user {UserId}.", userId);
+        }
     }
 
     private bool CanAccess(InputDataSetEntity entity)

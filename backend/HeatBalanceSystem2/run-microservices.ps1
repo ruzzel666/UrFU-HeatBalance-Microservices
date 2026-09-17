@@ -20,7 +20,8 @@ $services = @(
   @{ Name = "DrumDryer";      Project = "src\Services\HeatBalance.DrumDryerService\HeatBalance.DrumDryerService.csproj"; Port = 5104 },
   @{ Name = "Run";            Project = "src\Services\HeatBalance.RunService\HeatBalance.RunService.csproj";       Port = 5200 },
   @{ Name = "Report";         Project = "src\Services\HeatBalance.ReportService\HeatBalance.ReportService.csproj"; Port = 5300 },
-  @{ Name = "IoT";            Project = "src\Services\HeatBalance.IoTService\HeatBalance.IoTService.csproj";       Port = 5400 }
+  @{ Name = "IoT";            Project = "src\Services\HeatBalance.IoTService\HeatBalance.IoTService.csproj";       Port = 5400 },
+  @{ Name = "Analytics";      Project = "src\Services\HeatBalance.AnalyticsService\HeatBalance.AnalyticsService.csproj"; Port = 5007 }
 )
 Write-Host "Очистка портов от старых процессов..." -ForegroundColor Yellow
 try {
@@ -71,6 +72,7 @@ Write-Host "Все сервисы запущены." -ForegroundColor Cyan
 Write-Host "Web UI:      http://127.0.0.1:$WebPort" -ForegroundColor White
 Write-Host "Gateway:     http://127.0.0.1:5000" -ForegroundColor White
 Write-Host "Auth/OAuth:  http://127.0.0.1:5001" -ForegroundColor White
+Write-Host "Analytics:   http://127.0.0.1:5007" -ForegroundColor White
 Write-Host "Admin:       admin@example.com / Admin123$" -ForegroundColor White
 Write-Host ""
 Write-Host "Нажмите Ctrl+C для остановки всех сервисов." -ForegroundColor Yellow

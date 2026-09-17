@@ -17,22 +17,34 @@ builder.Services.AddSingleton<ServiceTokenProvider>();
 builder.Services.AddScoped<FurnaceCalculationClient>();
 builder.Services.AddScoped<DatasetApiClient>();
 
-// Configure MassTransit with RabbitMQ and register Consumer
+// Configure MassTransit: RabbitMQ if Host is specified, otherwise InMemory
+var rabbitHost = builder.Configuration["MessageBroker:Host"];
+var useRabbit = !string.IsNullOrWhiteSpace(rabbitHost) && !rabbitHost.Equals("InMemory", StringComparison.OrdinalIgnoreCase);
+
 builder.Services.AddMassTransit(x =>
 {
     x.AddConsumer<DatasetDeletedConsumer>();
     x.AddConsumer<SaveRunConsumer>();
 
-    x.UsingRabbitMq((context, cfg) =>
+    if (useRabbit)
     {
-        var rabbitHost = builder.Configuration["MessageBroker:Host"] ?? "127.0.0.1";
-        cfg.Host(rabbitHost, "/", h =>
+        x.UsingRabbitMq((context, cfg) =>
         {
-            h.Username("guest");
-            h.Password("guest");
+            cfg.Host(rabbitHost, "/", h =>
+            {
+                h.Username(builder.Configuration["MessageBroker:Username"] ?? "guest");
+                h.Password(builder.Configuration["MessageBroker:Password"] ?? "guest");
+            });
+            cfg.ConfigureEndpoints(context);
         });
-        cfg.ConfigureEndpoints(context);
-    });
+    }
+    else
+    {
+        x.UsingInMemory((context, cfg) =>
+        {
+            cfg.ConfigureEndpoints(context);
+        });
+    }
 });
 
 builder.Services.AddHeatBalanceApiDefaults();

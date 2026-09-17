@@ -30,27 +30,46 @@ builder.Services.AddDbContext<DatasetDbContext>(options =>
     }
 });
 
-// Configure Redis Caching
-var redisConnStr = builder.Configuration.GetConnectionString("Redis") ?? builder.Configuration["ConnectionStrings:Redis"] ?? "127.0.0.1:6379";
-builder.Services.AddStackExchangeRedisCache(options =>
+// Configure Caching: Redis if configured, otherwise in-memory distributed cache
+var redisConnStr = builder.Configuration.GetConnectionString("Redis") ?? builder.Configuration["ConnectionStrings:Redis"];
+if (!string.IsNullOrWhiteSpace(redisConnStr) && !redisConnStr.Equals("none", StringComparison.OrdinalIgnoreCase))
 {
-    options.Configuration = redisConnStr;
-    options.InstanceName = "Dataset_";
-});
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redisConnStr;
+        options.InstanceName = "Dataset_";
+    });
+}
+else
+{
+    builder.Services.AddDistributedMemoryCache();
+}
 
-// Configure MassTransit with RabbitMQ
+// Configure MassTransit: RabbitMQ if host is specified, otherwise InMemory
+var rabbitHost = builder.Configuration["MessageBroker:Host"];
+var useRabbit = !string.IsNullOrWhiteSpace(rabbitHost) && !rabbitHost.Equals("InMemory", StringComparison.OrdinalIgnoreCase);
+
 builder.Services.AddMassTransit(x =>
 {
-    x.UsingRabbitMq((context, cfg) =>
+    if (useRabbit)
     {
-        var rabbitHost = builder.Configuration["MessageBroker:Host"] ?? "127.0.0.1";
-        cfg.Host(rabbitHost, "/", h =>
+        x.UsingRabbitMq((context, cfg) =>
         {
-            h.Username("guest");
-            h.Password("guest");
+            cfg.Host(rabbitHost, "/", h =>
+            {
+                h.Username(builder.Configuration["MessageBroker:Username"] ?? "guest");
+                h.Password(builder.Configuration["MessageBroker:Password"] ?? "guest");
+            });
+            cfg.ConfigureEndpoints(context);
         });
-        cfg.ConfigureEndpoints(context);
-    });
+    }
+    else
+    {
+        x.UsingInMemory((context, cfg) =>
+        {
+            cfg.ConfigureEndpoints(context);
+        });
+    }
 });
 
 builder.Services.AddHeatBalanceApiDefaults();

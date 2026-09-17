@@ -26,7 +26,7 @@ public sealed class RunServiceClient
 
     public async Task<List<CalculationRunDto>> GetAllRunsAsync(string userToken, CancellationToken ct = default)
     {
-        var baseUrl = _configuration["Services:RunService"] ?? "http://localhost:5004";
+        var baseUrl = _configuration["Services:RunService"] ?? "http://127.0.0.1:5200";
         var client = _httpClientFactory.CreateClient();
         
         if (!string.IsNullOrEmpty(userToken))

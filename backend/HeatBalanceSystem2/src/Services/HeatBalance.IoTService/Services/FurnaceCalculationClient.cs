@@ -31,7 +31,14 @@ public sealed class FurnaceCalculationClient
     {
         var routePrefix = type.ToRoutePrefix();
         var baseUrl = _configuration[$"Services:Furnaces:{routePrefix}"]
-                      ?? throw new InvalidOperationException($"Furnace service URL is not configured for '{routePrefix}'.");
+                      ?? routePrefix switch
+                      {
+                          "conveyor" => "http://127.0.0.1:5101",
+                          "chamber" => "http://127.0.0.1:5102",
+                          "electric" => "http://127.0.0.1:5103",
+                          "drum" => "http://127.0.0.1:5104",
+                          _ => throw new InvalidOperationException($"Furnace service URL is not configured for '{routePrefix}'.")
+                      };
 
         var token = await _tokenProvider.GetTokenAsync(ct);
         var client = _httpClientFactory.CreateClient();

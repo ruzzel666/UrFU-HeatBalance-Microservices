@@ -16,6 +16,7 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
     private readonly IoTDbContext _dbContext;
     private readonly DatasetApiClient _datasetApiClient;
     private readonly FurnaceCalculationClient _calculationClient;
+    private readonly RunApiClient _runApiClient;
     private readonly ILogger<TelemetryReceivedConsumer> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -27,11 +28,13 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
         IoTDbContext dbContext,
         DatasetApiClient datasetApiClient,
         FurnaceCalculationClient calculationClient,
+        RunApiClient runApiClient,
         ILogger<TelemetryReceivedConsumer> logger)
     {
         _dbContext = dbContext;
         _datasetApiClient = datasetApiClient;
         _calculationClient = calculationClient;
+        _runApiClient = runApiClient;
         _logger = logger;
     }
 
@@ -85,15 +88,26 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
 
             // 5. Publish SaveRunCommand to record the calculation in RunService
             var runId = Guid.NewGuid();
-            await context.Publish(new SaveRunCommand
+            var runOwnerId = !string.IsNullOrWhiteSpace(device.OwnerId) ? device.OwnerId : dataset.OwnerId;
+            try
             {
-                DatasetId = device.DatasetId,
-                OwnerId = !string.IsNullOrWhiteSpace(device.OwnerId) ? device.OwnerId : dataset.OwnerId,
-                CalculationType = device.CalculationType,
-                InputJson = mergedInputJson,
-                OutputJson = outputJson,
-                Efficiency = efficiency
-            });
+                await context.Publish(new SaveRunCommand
+                {
+                    DatasetId = device.DatasetId,
+                    OwnerId = runOwnerId,
+                    CalculationType = device.CalculationType,
+                    InputJson = mergedInputJson,
+                    OutputJson = outputJson,
+                    Efficiency = efficiency
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not publish SaveRunCommand via message bus.");
+            }
+
+            // Direct HTTP save as reliable fallback
+            await _runApiClient.SaveRunAsync(device.DatasetId, runOwnerId, outputJson);
 
             // 6. Update log status to success
             log.Status = TelemetryStatus.Success;
