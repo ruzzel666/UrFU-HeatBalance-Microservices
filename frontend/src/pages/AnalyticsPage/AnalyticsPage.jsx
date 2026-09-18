@@ -156,8 +156,8 @@ export default function AnalyticsPage() {
             const val = (minVal + ratio * range).toFixed(0);
             return (
               <g key={i}>
-                <line x1={padding} y1={y} x2={width - padding} y2={y} stroke="rgba(255,255,255,0.08)" strokeDasharray="4 4" />
-                <text x={padding - 8} y={y + 4} fill="rgba(255,255,255,0.45)" fontSize="11" textAnchor="end">{val}%</text>
+                <line x1={padding} y1={y} x2={width - padding} y2={y} stroke="var(--border-color, rgba(255,255,255,0.08))" strokeDasharray="4 4" />
+                <text x={padding - 8} y={y + 4} fill="var(--text-secondary, rgba(255,255,255,0.45))" fontSize="11" textAnchor="end">{val}%</text>
               </g>
             );
           })}
@@ -209,7 +209,10 @@ export default function AnalyticsPage() {
       <div className="analytics-header">
         <div>
           <Title level={2} className="analytics-title">
-            <FundOutlined /> Предиктивная аналитика и оптимизация
+            <span><FundOutlined /> Предиктивная аналитика и оптимизация</span>
+            <Tag color="gold" style={{ fontSize: 12, lineHeight: '20px', padding: '0 8px', borderRadius: 6, margin: 0, fontWeight: 600, border: 'none' }}>
+              бета
+            </Tag>
           </Title>
           <Paragraph className="analytics-subtitle">
             Глобальный анализ технологических режимов, выявление аномалий и оптимизация КПД по всей системе.
@@ -278,8 +281,10 @@ export default function AnalyticsPage() {
                   value={summary?.totalCalculations || 0}
                   prefix={<FilterOutlined style={{ color: '#722ed1' }} />}
                 />
-                <div style={{ marginTop: 8, fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>
-                  Мин: {summary?.minEfficiency || 0}% | Макс: {summary?.maxEfficiency || 0}%
+                <div style={{ marginTop: 8 }}>
+                  <Text type="secondary" style={{ fontSize: 13 }}>
+                    Мин: {summary?.minEfficiency || 0}% | Макс: {summary?.maxEfficiency || 0}%
+                  </Text>
                 </div>
               </Card>
             </Col>
@@ -292,8 +297,10 @@ export default function AnalyticsPage() {
                   valueStyle={{ color: (summary?.anomalyCount || 0) > 0 ? '#fa8c16' : '#52c41a' }}
                   prefix={<ExclamationCircleOutlined />}
                 />
-                <div style={{ marginTop: 8, fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>
-                  {(summary?.anomalyCount || 0) === 0 ? 'Отклонений не обнаружено' : 'Требует внимания инженера'}
+                <div style={{ marginTop: 8 }}>
+                  <Text type="secondary" style={{ fontSize: 13 }}>
+                    {(summary?.anomalyCount || 0) === 0 ? 'Отклонений не обнаружено' : 'Требует внимания инженера'}
+                  </Text>
                 </div>
               </Card>
             </Col>
@@ -308,10 +315,12 @@ export default function AnalyticsPage() {
                   }}
                   prefix={<AimOutlined />}
                 />
-                <div style={{ marginTop: 8, fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>
-                  {degradation?.estimatedThresholdDate 
-                    ? `Снижение до 15%: ${new Date(degradation.estimatedThresholdDate).toLocaleDateString('ru-RU')}` 
-                    : 'Деградация не прогнозируется'}
+                <div style={{ marginTop: 8 }}>
+                  <Text type="secondary" style={{ fontSize: 13 }}>
+                    {degradation?.estimatedThresholdDate 
+                      ? `Снижение до 15%: ${new Date(degradation.estimatedThresholdDate).toLocaleDateString('ru-RU')}` 
+                      : 'Деградация не прогнозируется'}
+                  </Text>
                 </div>
               </Card>
             </Col>
@@ -368,65 +377,91 @@ export default function AnalyticsPage() {
             </Col>
           </Row>
 
-          {/* Optimization Recommendations & Anomalies Table */}
-          <Row gutter={[24, 24]}>
-            <Col xs={24} lg={12}>
+          {/* Optimization Recommendations */}
+          <Row gutter={[24, 24]} style={{ marginBottom: 24 }}>
+            <Col xs={24}>
               <Card 
-                title={<Space><ThunderboltOutlined style={{ color: '#fa8c16' }} /> Рекомендации по оптимизации параметров</Space>} 
+                title={<Space><ThunderboltOutlined style={{ color: '#fa8c16' }} /> <span>Рекомендации по оптимизации параметров</span></Space>} 
                 className="analytics-card"
               >
                 {recommendations.length === 0 ? (
                   <Empty description="Текущие режимы оптимальны, рекомендаций нет." />
                 ) : (
-                  recommendations.map((rec, idx) => (
-                    <div key={idx} className="recommendation-card">
-                      <div className="rec-header">
-                        <span className="rec-title">{rec.parameterLabel || rec.parameterName}</span>
-                        <Tag color={rec.impact === 'high' ? 'red' : rec.impact === 'medium' ? 'orange' : 'blue'}>
-                          Важность: {rec.impact === 'high' ? 'Высокая' : rec.impact === 'medium' ? 'Средняя' : 'Низкая'}
-                        </Tag>
-                      </div>
-                      <div className="rec-body">
-                        {rec.action === 'increase' ? 'Увеличьте' : 'Уменьшите'} параметр с <b>{rec.currentValue}</b> до <b>{rec.optimalValue}</b> (на {rec.deltaPercent}%).
-                      </div>
-                    </div>
-                  ))
+                  <Row gutter={[16, 16]}>
+                    {recommendations.map((rec, idx) => (
+                      <Col xs={24} md={12} xl={8} key={idx}>
+                        <div className="recommendation-card" style={{ height: '100%' }}>
+                          <div className="rec-header">
+                            <span className="rec-title">{rec.parameterLabel || rec.parameterName}</span>
+                            <Tag color={rec.impact === 'high' ? 'red' : rec.impact === 'medium' ? 'orange' : 'blue'}>
+                              {rec.impact === 'high' ? 'Высокая' : rec.impact === 'medium' ? 'Средняя' : 'Низкая'}
+                            </Tag>
+                          </div>
+                          <div className="rec-body">
+                            {rec.action === 'increase' ? 'Увеличьте' : 'Уменьшите'} параметр с <b>{rec.currentValue}</b> до <b>{rec.optimalValue}</b> (на {rec.deltaPercent}%).
+                          </div>
+                        </div>
+                      </Col>
+                    ))}
+                  </Row>
                 )}
               </Card>
             </Col>
+          </Row>
 
-            <Col xs={24} lg={12}>
+          {/* Anomalies Table */}
+          <Row gutter={[24, 24]}>
+            <Col xs={24}>
               <Card 
-                title={<Space><ExclamationCircleOutlined style={{ color: '#ff4d4f' }} /> Выявленные аномалии в режимах</Space>} 
+                title={
+                  <Space>
+                    <ExclamationCircleOutlined style={{ color: '#ff4d4f' }} /> 
+                    <span>Выявленные аномалии в режимах</span>
+                    <Tag color={anomalies.length > 0 ? 'orange' : 'green'} style={{ borderRadius: 10, marginLeft: 8 }}>
+                      {anomalies.length}
+                    </Tag>
+                  </Space>
+                } 
                 className="analytics-card"
               >
                 <Table
                   dataSource={anomalies}
-                  rowKey="logId"
-                  pagination={{ pageSize: 5 }}
+                  rowKey={(record, idx) => record.logId || idx}
+                  pagination={{ 
+                    pageSize: 5,
+                    showSizeChanger: true,
+                    pageSizeOptions: ['5', '10', '20'],
+                    showTotal: (total) => `Всего аномалий: ${total}`
+                  }}
+                  scroll={{ x: 750 }}
                   columns={[
                     {
                       title: 'Дата',
                       dataIndex: 'timestamp',
                       key: 'timestamp',
-                      render: (t) => new Date(t).toLocaleString('ru-RU')
+                      width: 180,
+                      render: (t) => <span style={{ whiteSpace: 'nowrap' }}>{new Date(t).toLocaleString('ru-RU')}</span>
                     },
                     {
                       title: 'Объект',
                       dataIndex: 'entityName',
-                      key: 'entityName'
+                      key: 'entityName',
+                      width: 220,
+                      render: (name) => <span style={{ fontWeight: 500 }}>{name}</span>
                     },
                     {
                       title: 'Параметр',
                       dataIndex: 'fieldName',
-                      key: 'fieldName'
+                      key: 'fieldName',
+                      minWidth: 180
                     },
                     {
                       title: 'Значение',
                       key: 'val',
+                      width: 130,
                       render: (_, r) => (
                         <Tooltip title={`Среднее норматива: ${r.expectedMean}`}>
-                          <Text type={r.severity === 'critical' ? 'danger' : 'warning'} strong>
+                          <Text type={r.severity === 'critical' ? 'danger' : 'warning'} strong style={{ fontSize: 14 }}>
                             {r.value}
                           </Text>
                         </Tooltip>
@@ -435,8 +470,9 @@ export default function AnalyticsPage() {
                     {
                       title: 'Отклонение',
                       key: 'z',
+                      width: 130,
                       render: (_, r) => (
-                        <Tag color={r.severity === 'critical' ? 'red' : 'volcano'}>
+                        <Tag color={r.severity === 'critical' ? 'red' : 'volcano'} style={{ fontWeight: 600 }}>
                           z = {r.zScore}
                         </Tag>
                       )

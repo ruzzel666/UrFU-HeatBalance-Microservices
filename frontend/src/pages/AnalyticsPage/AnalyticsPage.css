@@ -22,12 +22,14 @@
 
 .analytics-subtitle {
   margin: 4px 0 0 0 !important;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--text-secondary, #595959) !important;
+  font-size: 14px;
 }
 
 .analytics-card {
   border-radius: 12px !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  overflow: hidden;
 }
 
 .analytics-kpi-card {
@@ -45,8 +47,8 @@
   padding: 16px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 12px;
-  transition: border-color 0.2s ease;
+  margin-bottom: 0;
+  transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
 .recommendation-card:hover {
@@ -68,6 +70,7 @@
 .rec-body {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.85);
+  line-height: 1.5;
 }
 
 .trend-badge-up {
@@ -93,3 +96,35 @@
   border-radius: 6px;
   font-weight: 600;
 }
+
+/* Light theme overrides */
+.theme-light .analytics-subtitle,
+body.theme-light .analytics-subtitle {
+  color: #595959 !important;
+}
+
+.theme-light .analytics-card,
+body.theme-light .analytics-card {
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
+}
+
+.theme-light .analytics-kpi-card,
+body.theme-light .analytics-kpi-card {
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
+}
+
+.theme-light .recommendation-card,
+body.theme-light .recommendation-card {
+  background: #f8fafc;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.theme-light .rec-body,
+body.theme-light .rec-body {
+  color: #334155;
+}
+

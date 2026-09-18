@@ -95,7 +95,14 @@ export default function MainLayout() {
     activeMenuItems.push({
       key: '/analytics',
       icon: <FundOutlined />,
-      label: 'Аналитика',
+      label: (
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', paddingRight: 4 }}>
+          <span>Аналитика</span>
+          <Tag color="gold" style={{ fontSize: 10, lineHeight: '16px', padding: '0 5px', borderRadius: 4, margin: 0, fontWeight: 600, border: 'none' }}>
+            бета
+          </Tag>
+        </span>
+      ),
     });
     activeMenuItems.push({
       key: '/admin',
