@@ -9,7 +9,7 @@ export default withMermaid(
     titleTemplate: ':title | UrFU HeatBalance',
     description: 'Техническая документация микросервисной платформы теплотехнических расчётов и промышленного мониторинга',
     cleanUrls: true,
-    lastUpdated: true,
+    lastUpdated: false,
     head: [
       ['link', { rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css' }],
       ['meta', { name: 'theme-color', content: '#e8590c' }]
