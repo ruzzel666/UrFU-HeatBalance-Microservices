@@ -14,6 +14,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AdminPanel from './pages/AdminPanel/AdminPanel';
 import SettingsPage from './pages/Settings/SettingsPage';
 import IoTPanel from './pages/IoTPanel/IoTPanel';
+import { UnitsProvider } from './context/UnitsContext';
 
 export const ThemeContext = createContext({
   themeName: 'light',
@@ -116,28 +117,30 @@ export default function App() {
 
   return (
     <ThemeContext.Provider value={{ themeName, setThemeName: handleThemeChange }}>
-      <ConfigProvider theme={getAppTheme(themeName)} locale={ruRU}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          
-          <Route element={
-            <ProtectedRoute>
-              <MainLayout />
-            </ProtectedRoute>
-          }>
-            <Route index element={<HomePage />} />
-            <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
-            <Route path="conveyor-furnace" element={<ConveyorFurnacePage />} />
-            <Route path="electric-furnace" element={<ElectricFurnacePage />} />
-            <Route path="drum-dryer" element={<DrumDryerPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="admin" element={<AdminPanel />} />
-            <Route path="iot" element={<IoTPanel />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
-          </Route>
-        </Routes>
-      </ConfigProvider>
+      <UnitsProvider>
+        <ConfigProvider theme={getAppTheme(themeName)} locale={ruRU}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            
+            <Route element={
+              <ProtectedRoute>
+                <MainLayout />
+              </ProtectedRoute>
+            }>
+              <Route index element={<HomePage />} />
+              <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
+              <Route path="conveyor-furnace" element={<ConveyorFurnacePage />} />
+              <Route path="electric-furnace" element={<ElectricFurnacePage />} />
+              <Route path="drum-dryer" element={<DrumDryerPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="admin" element={<AdminPanel />} />
+              <Route path="iot" element={<IoTPanel />} />
+              <Route path="analytics" element={<AnalyticsPage />} />
+            </Route>
+          </Routes>
+        </ConfigProvider>
+      </UnitsProvider>
     </ThemeContext.Provider>
   );
 }

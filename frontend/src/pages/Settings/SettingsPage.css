@@ -48,9 +48,9 @@
 }
 
 .settings-tabs .ant-tabs-tab {
-  padding: 12px 4px !important;
+  padding: 12px 14px !important;
   font-weight: 500;
-  transition: all var(--transition-normal) !important;
+  transition: all 0.25s ease !important;
 }
 
 .settings-tabs .ant-tabs-tab .anticon {
@@ -95,6 +95,13 @@
   border: 1px solid rgba(255, 255, 255, 0.04);
 }
 
+.security-session-info {
+  background: rgba(82, 196, 26, 0.04);
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(82, 196, 26, 0.15);
+}
+
 /* ===== Theme Cards ===== */
 
 .theme-card {
@@ -105,7 +112,7 @@
   padding: 18px 16px;
   border-radius: 10px;
   cursor: pointer;
-  transition: all var(--transition-normal) ease;
+  transition: all 0.25s ease;
   overflow: hidden;
   user-select: none;
 }
@@ -155,6 +162,124 @@
   border-bottom-left-radius: 8px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+/* ===== Unit Presets ===== */
+
+.preset-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.preset-card:hover {
+  border-color: var(--color-primary);
+  background: rgba(232, 89, 12, 0.04);
+  transform: translateY(-2px);
+}
+
+.preset-card.selected {
+  border-color: var(--color-primary);
+  border-width: 2px;
+  background: rgba(232, 89, 12, 0.06);
+  box-shadow: 0 4px 16px rgba(232, 89, 12, 0.15);
+}
+
+.preset-card-title {
+  font-size: 15px;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+  display: block;
+}
+
+.preset-card-desc {
+  font-size: 12px !important;
+  margin-bottom: 0 !important;
+  flex-grow: 1;
+}
+
+.preset-active-tag {
+  margin-top: 10px;
+  align-self: flex-start;
+}
+
+/* ===== Dimension Selectors ===== */
+
+.dimension-selector-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+/* ===== Sandbox Live Preview ===== */
+
+.sandbox-row {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.sandbox-result-box {
+  margin-top: 4px;
+}
+
+/* ===== Healthcheck Grid ===== */
+
+.health-item-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 12px 14px;
+  transition: all 0.2s ease;
+}
+
+.health-item-card.healthy {
+  border-left: 4px solid #52c41a;
+}
+
+.health-item-card.failed {
+  border-left: 4px solid #f5222d;
+}
+
+.health-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.healthcheck-placeholder {
+  padding: 32px 16px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.01);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+}
+
+/* ===== System Info Box ===== */
+
+.system-info-box {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+/* ===== Reduce Motion & Accessibility ===== */
+
+body.reduce-motion * {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }
 
 /* ===== Responsive Breakpoints ===== */
@@ -208,7 +333,7 @@
   }
 
   .settings-tabs .ant-tabs-tab {
-    padding: 10px 0 !important;
+    padding: 10px 8px !important;
     font-size: 13px;
   }
 
