@@ -221,6 +221,14 @@ services:
       - gateway
     restart: unless-stopped
 
+  docs:
+    image: heatbalance-docs:latest
+    build:
+      context: ./docs
+      dockerfile: Dockerfile
+    container_name: heatbalance-docs
+    restart: unless-stopped
+
   nginx:
     image: nginx:alpine
     container_name: heatbalance-nginx
@@ -234,6 +242,7 @@ services:
       - ${NGINX_SSL_PATH:-./nginx/ssl}:/etc/nginx/ssl:ro
     depends_on:
       - frontend
+      - docs
       - gateway
     restart: unless-stopped
 

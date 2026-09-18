@@ -201,7 +201,8 @@ export default function HomePage() {
       title: 'Название',
       dataIndex: 'name',
       key: 'name',
-      render: (text) => <Text strong>{text}</Text>,
+      width: 180,
+      render: (text) => <Text strong style={{ whiteSpace: 'nowrap' }}>{text}</Text>,
     },
     {
       title: 'Описание / Комментарий',
@@ -360,7 +361,7 @@ export default function HomePage() {
             rowKey="id"
             loading={loading}
             pagination={{ pageSize: 10 }}
-            scroll={{ x: 900 }}
+            scroll={{ x: 1000 }}
             className="variants-table"
             locale={{ emptyText: 'У вас пока нет сохранённых расчётов' }}
           />

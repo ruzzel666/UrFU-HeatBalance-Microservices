@@ -1,0 +1,149 @@
+import { defineConfig } from 'vitepress';
+import { withMermaid } from 'vitepress-plugin-mermaid';
+import markdownItKatex from 'markdown-it-katex';
+
+export default withMermaid(
+  defineConfig({
+    lang: 'ru-RU',
+    title: 'UrFU HeatBalance',
+    titleTemplate: ':title | UrFU HeatBalance',
+    description: 'Техническая документация микросервисной платформы теплотехнических расчётов и промышленного мониторинга',
+    cleanUrls: true,
+    lastUpdated: true,
+    head: [
+      ['link', { rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css' }],
+      ['meta', { name: 'theme-color', content: '#e8590c' }]
+    ],
+    markdown: {
+      config: (md) => {
+        md.use(markdownItKatex);
+      }
+    },
+    themeConfig: {
+      siteTitle: 'UrFU HeatBalance',
+      search: {
+        provider: 'local',
+        options: {
+          locales: {
+            root: {
+              translations: {
+                button: {
+                  buttonText: 'Поиск',
+                  buttonAriaLabel: 'Поиск по документации'
+                },
+                modal: {
+                  noResultsText: 'Ничего не найдено по запросу',
+                  resetButtonTitle: 'Сбросить поиск',
+                  footer: {
+                    selectText: 'Выбрать',
+                    navigateText: 'Навигация',
+                    closeText: 'Закрыть'
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      nav: [
+        { text: 'Главная', link: '/' },
+        { text: 'Введение', link: '/intro/' },
+        { text: 'Архитектура', link: '/architecture/' },
+        { text: 'Методики расчёта', link: '/models/' },
+        { text: 'Промышленный IoT', link: '/iot/' },
+        { text: 'Аналитика', link: '/analytics/' },
+        { text: 'REST API', link: '/api/' },
+        { text: 'DevOps', link: '/devops/' },
+        { text: 'Платформа', link: 'https://heatbalance.ru' }
+      ],
+      sidebar: [
+        {
+          text: 'Общие сведения',
+          collapsed: false,
+          items: [
+            { text: 'Введение и назначение', link: '/intro/' },
+            { text: 'Архитектура системы', link: '/architecture/' },
+            { text: 'Спецификация микросервисов', link: '/architecture/microservices' },
+            { text: 'Событийная шина и кэширование', link: '/architecture/event-bus' }
+          ]
+        },
+        {
+          text: 'Теплотехнические расчёты',
+          collapsed: false,
+          items: [
+            { text: 'Теоретические основы', link: '/models/' },
+            { text: 'Камерная сушильная печь', link: '/models/chamber' },
+            { text: 'Конвейерная сушильная печь', link: '/models/conveyor' },
+            { text: 'Электрическая сушильная печь', link: '/models/electric' },
+            { text: 'Сушильный барабан', link: '/models/drum' }
+          ]
+        },
+        {
+          text: 'Промышленный IoT',
+          collapsed: false,
+          items: [
+            { text: 'Концепция и архитектура шлюза', link: '/iot/' },
+            { text: 'Номенклатура 15 типов датчиков', link: '/iot/sensors' },
+            { text: 'Группировка и слияние телеметрии', link: '/iot/groups' },
+            { text: 'Протоколы интеграции оборудования', link: '/iot/integration' }
+          ]
+        },
+        {
+          text: 'Предиктивная аналитика',
+          collapsed: false,
+          items: [
+            { text: 'Математический аппарат анализа', link: '/analytics/' },
+            { text: 'Детекция аномалий (Z-Score)', link: '/analytics/anomalies' },
+            { text: 'Прогнозирование деградации (МНК)', link: '/analytics/degradation' },
+            { text: 'Оптимизация технологических карт', link: '/analytics/optimization' }
+          ]
+        },
+        {
+          text: 'Интерфейсы API и данные',
+          collapsed: false,
+          items: [
+            { text: 'Обзор и аутентификация', link: '/api/' },
+            { text: 'Эндпоинты расчётных движков', link: '/api/calculations' },
+            { text: 'Эндпоинты датасетов и истории', link: '/api/datasets' },
+            { text: 'Эндпоинты телеметрии и аналитики', link: '/api/iot-analytics' },
+            { text: 'Схемы реляционных баз данных', link: '/database/' }
+          ]
+        },
+        {
+          text: 'Эксплуатация и развёртывание',
+          collapsed: false,
+          items: [
+            { text: 'Обзор контура эксплуатации', link: '/devops/' },
+            { text: 'Руководство пользователя', link: '/guides/user' },
+            { text: 'Руководство администратора', link: '/guides/admin' },
+            { text: 'Развёртывание в Docker Compose', link: '/devops/deployment' },
+            { text: 'Конфигурация Nginx и SSL', link: '/devops/nginx' },
+            { text: 'CI/CD автоматизация (Jenkins)', link: '/devops/cicd' }
+          ]
+        },
+        {
+          text: 'Разработка и сопровождение',
+          collapsed: false,
+          items: [
+            { text: 'Локальное окружение и сборка', link: '/development/' },
+            { text: 'Модульное тестирование', link: '/development/testing' },
+            { text: 'Регламент добавления модулей', link: '/development/extending' }
+          ]
+        }
+      ],
+      docFooter: {
+        prev: 'Предыдущая страница',
+        next: 'Следующая страница'
+      },
+      outline: {
+        level: [2, 3],
+        label: 'Содержание страницы'
+      },
+      returnToTopLabel: 'Наверх',
+      sidebarMenuLabel: 'Меню',
+      darkModeSwitchLabel: 'Тема оформления',
+      lightModeSwitchTitle: 'Переключить на светлую тему',
+      darkModeSwitchTitle: 'Переключить на тёмную тему'
+    }
+  })
+);

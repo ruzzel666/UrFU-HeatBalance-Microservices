@@ -1,0 +1,19 @@
+{
+  "name": "heatbalance-docs",
+  "version": "1.0.0",
+  "description": "Официальная техническая документация программного комплекса UrFU HeatBalance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "katex": "^0.16.21",
+    "markdown-it-katex": "^2.0.3",
+    "mermaid": "^11.4.1",
+    "vitepress": "^1.6.3",
+    "vitepress-plugin-mermaid": "^2.0.17"
+  }
+}
