@@ -1,0 +1,5 @@
+node_modules
+.vitepress/dist
+.vitepress/cache
+npm-debug.log*
+.DS_Store

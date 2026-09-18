@@ -57,6 +57,9 @@ pipeline {
                 // Сборка фронтенда
                 sh "docker build -t heatbalance-frontend:${DOCKER_TAG} -t heatbalance-frontend:latest ./frontend"
                 
+                // Сборка портала документации
+                sh "docker build -t heatbalance-docs:${DOCKER_TAG} -t heatbalance-docs:latest ./docs"
+                
                 // Сборка бэкенд-микросервисов (контекст - корень бэкенда)
                 dir('backend/HeatBalanceSystem2') {
                     sh "docker build -t heatbalance-auth:${DOCKER_TAG} -t heatbalance-auth:latest -f src/Auth/HeatBalance.Auth/Dockerfile ."

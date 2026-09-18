@@ -113,6 +113,7 @@ export default withMermaid(
           text: 'Эксплуатация и развёртывание',
           collapsed: false,
           items: [
+            { text: 'Обзор контура эксплуатации', link: '/devops/' },
             { text: 'Руководство пользователя', link: '/guides/user' },
             { text: 'Руководство администратора', link: '/guides/admin' },
             { text: 'Развёртывание в Docker Compose', link: '/devops/deployment' },
