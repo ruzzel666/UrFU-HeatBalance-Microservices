@@ -23,6 +23,17 @@
   --vp-c-bg-elv: #1e293b;
 }
 
+/* Плавный скролл страницы и навигационных якорей */
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 /* Форматирование формул KaTeX */
 .katex-display-wrapper {
   padding: 16px 20px;
