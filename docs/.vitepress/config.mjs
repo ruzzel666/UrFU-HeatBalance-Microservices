@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
 import markdownItKatex from 'markdown-it-katex';
+import katex from 'katex';
 
 export default withMermaid(
   defineConfig({
@@ -17,6 +18,31 @@ export default withMermaid(
     markdown: {
       config: (md) => {
         md.use(markdownItKatex);
+
+        // Используем актуальную версию KaTeX с поддержкой кириллицы и отключением строгого режима
+        md.renderer.rules.math_inline = (tokens, idx) => {
+          try {
+            return katex.renderToString(tokens[idx].content, {
+              displayMode: false,
+              throwOnError: false,
+              strict: false,
+            });
+          } catch {
+            return tokens[idx].content;
+          }
+        };
+
+        md.renderer.rules.math_block = (tokens, idx) => {
+          try {
+            return `<div class="katex-display-wrapper">${katex.renderToString(tokens[idx].content, {
+              displayMode: true,
+              throwOnError: false,
+              strict: false,
+            })}</div>\n`;
+          } catch {
+            return tokens[idx].content;
+          }
+        };
       }
     },
     themeConfig: {

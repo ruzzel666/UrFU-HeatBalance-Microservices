@@ -24,14 +24,58 @@
 }
 
 /* Форматирование формул KaTeX */
-.katex-display {
-  padding: 12px 16px;
+.katex-display-wrapper {
+  padding: 16px 20px;
+  margin: 20px 0;
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: visible;
   background: var(--vp-c-bg-alt);
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--vp-c-divider);
-  margin: 16px 0;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+
+.dark .katex-display-wrapper {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.katex-display {
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.katex {
+  font-size: 1.15em;
+  text-rendering: auto;
+}
+
+.katex-display > .katex {
+  white-space: normal;
+  text-align: center;
+}
+
+.katex .base {
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+/* Scrollbar для широких формул на мобильных экранах */
+.katex-display-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+
+.katex-display-wrapper::-webkit-scrollbar-thumb {
+  background: rgba(232, 89, 12, 0.35);
+  border-radius: 3px;
+}
+
+.katex-display-wrapper::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* Таблицы */
