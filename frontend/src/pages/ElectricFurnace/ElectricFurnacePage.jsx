@@ -314,6 +314,7 @@ export default function ElectricFurnacePage() {
           try {
             const inputDataForApi = mapFormToApi(valuesToSet);
             const data = await calculateElectric(inputDataForApi);
+            setLastInput(inputDataForApi);
             setResults(data);
           } catch (err) {
             console.error('Failed auto-calculate:', err);
@@ -383,6 +384,7 @@ export default function ElectricFurnacePage() {
   const tabItems = [
     {
       key: 'material',
+      forceRender: true,
       label: (
         <span>
           <ExperimentOutlined /> Материал
@@ -399,6 +401,7 @@ export default function ElectricFurnacePage() {
     },
     {
       key: 'electric',
+      forceRender: true,
       label: (
         <span>
           <ThunderboltOutlined /> Электроэнергия
@@ -415,6 +418,7 @@ export default function ElectricFurnacePage() {
     },
     {
       key: 'ventilation',
+      forceRender: true,
       label: (
         <span>
           <SendOutlined /> Вентиляция
@@ -431,6 +435,7 @@ export default function ElectricFurnacePage() {
     },
     {
       key: 'geometry',
+      forceRender: true,
       label: (
         <span>
           <SlidersOutlined /> Геометрия и теплопотери
@@ -462,8 +467,8 @@ export default function ElectricFurnacePage() {
 
         {/* Page Header */}
         <div className="page-header animate-fade-in-up">
-          <div className="page-header-icon">
-            <SlidersOutlined />
+          <div className="page-header-icon electric-icon">
+            <ThunderboltOutlined />
           </div>
           <div>
             <Title level={3} style={{ margin: 0 }}>
@@ -503,6 +508,7 @@ export default function ElectricFurnacePage() {
           form={form}
           layout="vertical"
           initialValues={defaultValues}
+          preserve={true}
           onFinish={handleSubmit}
           scrollToFirstError
           requiredMark="optional"

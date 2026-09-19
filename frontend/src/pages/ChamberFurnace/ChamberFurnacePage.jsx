@@ -266,7 +266,15 @@ export default function ChamberFurnacePage() {
         const autoCalc = async () => {
           setLoading(true);
           try {
-            const data = await calculateChamberFurnace(location.state.initialValues);
+            const mergedInput = {
+              ...defaultValues,
+              ...location.state.initialValues,
+            };
+            delete mergedInput.variantName;
+            delete mergedInput.variantComment;
+
+            const data = await calculateChamberFurnace(mergedInput);
+            setLastInput(mergedInput);
             setResults(data);
           } catch (err) {
             console.error('Failed auto-calculate:', err);
@@ -283,10 +291,15 @@ export default function ChamberFurnacePage() {
   const handleSubmit = async (values) => {
     setLoading(true);
     try {
-      console.log('Submitted values:', values);
-      messageApi.success('Данные отправлены на расчёт!');
+      const allFormValues = {
+        ...defaultValues,
+        ...form.getFieldsValue(true),
+        ...values,
+      };
 
-      const { variantName, variantComment, ...calculationInput } = values;
+      const { variantName, variantComment, ...calculationInput } = allFormValues;
+      console.log('Submitted values:', calculationInput);
+      messageApi.success('Данные отправлены на расчёт!');
 
       // Сохраняем/обновляем вариант в бд
       try {
@@ -329,6 +342,7 @@ export default function ChamberFurnacePage() {
   const tabItems = [
     {
       key: 'material',
+      forceRender: true,
       label: (
         <span>
           <ExperimentOutlined /> Материал
@@ -345,6 +359,7 @@ export default function ChamberFurnacePage() {
     },
     {
       key: 'fuel',
+      forceRender: true,
       label: (
         <span>
           <FireOutlined /> Топливо и воздух
@@ -361,6 +376,7 @@ export default function ChamberFurnacePage() {
     },
     {
       key: 'geometry',
+      forceRender: true,
       label: (
         <span>
           <ColumnWidthOutlined /> Геометрия печи
@@ -377,6 +393,7 @@ export default function ChamberFurnacePage() {
     },
     {
       key: 'time',
+      forceRender: true,
       label: (
         <span>
           <ClockCircleOutlined /> Время
@@ -393,6 +410,7 @@ export default function ChamberFurnacePage() {
     },
     {
       key: 'tempSchedule',
+      forceRender: true,
       label: (
         <span>
           <DashboardOutlined /> Температурный режим
@@ -455,6 +473,7 @@ export default function ChamberFurnacePage() {
           form={form}
           layout="vertical"
           initialValues={defaultValues}
+          preserve={true}
           onFinish={handleSubmit}
           scrollToFirstError
           requiredMark="optional"

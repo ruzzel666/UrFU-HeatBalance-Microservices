@@ -918,8 +918,19 @@ export default function IoTPanel() {
     }
   };
 
+  const getParsedInputData = (log) => {
+    if (!log || !log.inputJson) return null;
+    try {
+      return typeof log.inputJson === 'string' ? JSON.parse(log.inputJson) : log.inputJson;
+    } catch (e) {
+      console.error('Failed to parse inputJson:', e);
+      return null;
+    }
+  };
+
   if (resultLog) {
     const data = getParsedResultData(resultLog);
+    const inputData = getParsedInputData(resultLog);
     const calcType = Number(resultLog.calculationType ?? 1);
 
     return (
@@ -954,15 +965,15 @@ export default function IoTPanel() {
 
         {data ? (
           calcType === 1 ? (
-            <ConveyorResultsView data={data} onBack={() => setResultLog(null)} />
+            <ConveyorResultsView data={data} inputData={inputData} onBack={() => setResultLog(null)} />
           ) : calcType === 2 ? (
-            <ResultsView data={data} onBack={() => setResultLog(null)} />
+            <ResultsView data={data} inputData={inputData} onBack={() => setResultLog(null)} />
           ) : calcType === 3 ? (
-            <ElectricResultsView data={data} onBack={() => setResultLog(null)} />
+            <ElectricResultsView data={data} inputData={inputData} onBack={() => setResultLog(null)} />
           ) : calcType === 4 ? (
-            <DrumDryerResultsView data={data} onBack={() => setResultLog(null)} />
+            <DrumDryerResultsView data={data} inputData={inputData} onBack={() => setResultLog(null)} />
           ) : (
-            <ResultsView data={data} onBack={() => setResultLog(null)} />
+            <ResultsView data={data} inputData={inputData} onBack={() => setResultLog(null)} />
           )
         ) : (
           <Alert 

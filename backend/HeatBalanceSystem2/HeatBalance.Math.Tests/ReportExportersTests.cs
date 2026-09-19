@@ -331,4 +331,48 @@ public class ReportExportersTests
 
         Assert.Throws<ArgumentException>(() => factory.GetExporter("unknown_format"));
     }
+
+    [Theory]
+    [InlineData(CalculationType.ChamberKiln, 24)]
+    [InlineData(CalculationType.ConveyorKiln, 17)]
+    [InlineData(CalculationType.ElectricKiln, 15)]
+    [InlineData(CalculationType.DrumDryer, 20)]
+    public void ReportInputParser_ShouldExtractDefaults_WhenInputIsNull(CalculationType type, int minExpectedParams)
+    {
+        var parameters = ReportInputParser.ExtractParameters(type, null, null);
+        Assert.NotNull(parameters);
+        Assert.True(parameters.Count >= minExpectedParams, $"Expected at least {minExpectedParams} parameters for {type}, but got {parameters.Count}");
+    }
+
+    [Fact]
+    public void ReportInputParser_ShouldMergePartialValuesWithDefaults_ForChamberKiln()
+    {
+        const string partialJson = """
+        {
+            "dryMaterialMass": 15000,
+            "initialMoisture": 9.5
+        }
+        """;
+
+        var parameters = ReportInputParser.ExtractParameters(CalculationType.ChamberKiln, null, partialJson);
+        Assert.NotNull(parameters);
+
+        var dryMass = parameters.FirstOrDefault(p => p.Key == "dryMaterialMass");
+        Assert.NotNull(dryMass);
+        Assert.Equal("15000", dryMass.Value);
+
+        var initialMoist = parameters.FirstOrDefault(p => p.Key == "initialMoisture");
+        Assert.NotNull(initialMoist);
+        Assert.Contains("9", initialMoist.Value);
+
+        // Untouched fields must have default values rather than being missing
+        var airCoef = parameters.FirstOrDefault(p => p.Key == "airFlowCoefficient");
+        Assert.NotNull(airCoef);
+        Assert.Contains("1", airCoef.Value);
+
+        var vaultArea = parameters.FirstOrDefault(p => p.Key == "vaultArea");
+        Assert.NotNull(vaultArea);
+        Assert.Contains("28", vaultArea.Value);
+    }
 }
+

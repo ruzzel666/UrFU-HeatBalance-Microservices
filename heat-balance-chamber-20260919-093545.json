@@ -1,0 +1,596 @@
+{
+  "generator": "UrFU HeatBalance ReportService",
+  "generatedAt": "2026-09-19T09:35:45.4164156Z",
+  "metadata": {
+    "datasetName": "Камерная сушильная печь",
+    "calculationType": "ChamberKiln",
+    "calculationTypeNameRu": "Камерная сушильная печь",
+    "executedAtUtc": "2026-09-19T09:35:45.4163943+00:00",
+    "comment": "",
+    "ownerId": null
+  },
+  "inputParameters": [
+    {
+      "category": "Материал",
+      "key": "dryMaterialMass",
+      "name": "Масса сухого материала",
+      "value": "10000",
+      "unit": "кг",
+      "description": "Расчётная масса садки высушиваемого материала"
+    },
+    {
+      "category": "Материал",
+      "key": "initialMoisture",
+      "name": "Начальная влажность",
+      "value": "8",
+      "unit": "%",
+      "description": "Влажность сырого материала на загрузке"
+    },
+    {
+      "category": "Материал",
+      "key": "finalMoisture",
+      "name": "Конечная влажность",
+      "value": "2",
+      "unit": "%",
+      "description": "Остаточная влажность высушенного продукта"
+    },
+    {
+      "category": "Материал",
+      "key": "initialMaterialTemp",
+      "name": "Начальная температура материала",
+      "value": "0",
+      "unit": "°C",
+      "description": "Температура сырья перед началом сушки"
+    },
+    {
+      "category": "Топливо и дутьё",
+      "key": "airFlowCoefficient",
+      "name": "Коэффициент расхода воздуха (α)",
+      "value": "1,15",
+      "unit": "б/р",
+      "description": "Коэффициент избытка воздуха в топочной камере"
+    },
+    {
+      "category": "Топливо и дутьё",
+      "key": "airTemperature",
+      "name": "Температура наружного воздуха",
+      "value": "20",
+      "unit": "°C",
+      "description": "Температура холодного воздуха на горение"
+    },
+    {
+      "category": "Топливо и дутьё",
+      "key": "recirculateTemp",
+      "name": "Температура рециркуляционных газов",
+      "value": "230",
+      "unit": "°C",
+      "description": "Температура смеси газов, возвращаемой в топку"
+    },
+    {
+      "category": "Топливо и дутьё",
+      "key": "deltaAlpha",
+      "name": "Приращение коэффициента воздуха (Δα)",
+      "value": "0,3",
+      "unit": "б/р",
+      "description": "Подсос воздуха по тракту печи"
+    },
+    {
+      "category": "Топливо и дутьё",
+      "key": "cartAndFurnaceMass",
+      "name": "Масса вагонеток и элементов печи",
+      "value": "2000",
+      "unit": "кг",
+      "description": "Металлические и футеровочные конструкции тележек"
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "innerWallArea",
+      "name": "Площадь внутренних стен",
+      "value": "39,5",
+      "unit": "м²",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "outerWallArea",
+      "name": "Площадь наружных стен",
+      "value": "46",
+      "unit": "м²",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "midWallArea",
+      "name": "Средняя площадь стен",
+      "value": "42,8",
+      "unit": "м²",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "vaultArea",
+      "name": "Площадь свода печи",
+      "value": "28,9",
+      "unit": "м²",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "innerDoorArea",
+      "name": "Площадь дверного проема",
+      "value": "9,25",
+      "unit": "м²",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "brickThickness",
+      "name": "Толщина огнеупорного кирпича",
+      "value": "0,12",
+      "unit": "м",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "doorThickness",
+      "name": "Толщина теплоизоляции двери",
+      "value": "0,04",
+      "unit": "м",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "backfillThickness",
+      "name": "Толщина термоизоляционной засыпки",
+      "value": "0,08",
+      "unit": "м",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "outletDiameter",
+      "name": "Диаметр выходного патрубка",
+      "value": "0,095",
+      "unit": "м",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "furnaceCrossSectionArea",
+      "name": "Площадь сечения рабочего пространства",
+      "value": "0,432",
+      "unit": "м²",
+      "description": null
+    },
+    {
+      "category": "Геометрия и ограждения",
+      "key": "stackingHeight",
+      "name": "Высота садки изделий",
+      "value": "2",
+      "unit": "м",
+      "description": null
+    },
+    {
+      "category": "Регламент времени",
+      "key": "dryingTime",
+      "name": "Общее время сушки",
+      "value": "28800",
+      "unit": "с",
+      "description": null
+    },
+    {
+      "category": "Регламент времени",
+      "key": "tempRiseTime",
+      "name": "Время подъёма температуры",
+      "value": "14400",
+      "unit": "с",
+      "description": null
+    },
+    {
+      "category": "Регламент времени",
+      "key": "holdingTime",
+      "name": "Время изотермической выдержки",
+      "value": "14400",
+      "unit": "с",
+      "description": null
+    },
+    {
+      "category": "Регламент времени",
+      "key": "coolingTime",
+      "name": "Время охлаждения садки",
+      "value": "25200",
+      "unit": "с",
+      "description": null
+    }
+  ],
+  "rawInputParameters": {
+    "dryMaterialMass": 10000,
+    "initialMoisture": 8,
+    "finalMoisture": 2,
+    "initialMaterialTemp": 0,
+    "airFlowCoefficient": 1.15,
+    "cartAndFurnaceMass": 2000,
+    "airTemperature": 20,
+    "recirculateTemp": 230,
+    "deltaAlpha": 0.3,
+    "brickThickness": 0.12,
+    "doorThickness": 0.04,
+    "backfillThickness": 0.08,
+    "innerDoorArea": 9.25,
+    "outletDiameter": 0.095,
+    "furnaceCrossSectionArea": 0.432,
+    "innerWallArea": 39.5,
+    "outerWallArea": 46,
+    "midWallArea": 42.8,
+    "vaultArea": 28.9,
+    "stackingHeight": 2,
+    "dryingTime": 28800,
+    "tempRiseTime": 14400,
+    "holdingTime": 14400,
+    "coolingTime": 25200,
+    "tempSchedule": [
+      {
+        "tStart": 550,
+        "tMid": 800,
+        "tEnd": 650
+      },
+      {
+        "tStart": 200,
+        "tMid": 400,
+        "tEnd": 400
+      },
+      {
+        "tStart": 100,
+        "tMid": 330,
+        "tEnd": 350
+      }
+    ]
+  },
+  "summary": {
+    "totalInputKJPerHour": 32877040.31162893,
+    "usefulHeatKJPerHour": 4530545.0441045975,
+    "lossesKJPerHour": 26439323.51274894,
+    "unaccountedKJPerHour": 1907171.75477539,
+    "efficiency": 0.13780270368504247,
+    "efficiencyPercent": 13.780270368504247
+  },
+  "kpis": {
+    "efficiency": {
+      "value": 13.780270368504247,
+      "unit": "%",
+      "symbol": "η",
+      "label": "КПД печи"
+    },
+    "fuelConsumption": {
+      "value": 0.030668727849652185,
+      "unit": "м³/с",
+      "symbol": "В",
+      "label": "Расход топлива"
+    },
+    "totalFuelHeat": {
+      "value": 32877040.31162893,
+      "unit": "кДж",
+      "symbol": "Qxh",
+      "label": "Теплота топлива"
+    },
+    "heatPerKgMoisture": {
+      "value": 49403.23257494108,
+      "unit": "кДж/кг",
+      "symbol": "qисп",
+      "label": "Расход теплоты на 1 кг влаги"
+    },
+    "removedMoisture": {
+      "value": 665.483584738243,
+      "unit": "кг",
+      "symbol": "Gвод",
+      "label": "Количество удалённой влаги"
+    },
+    "drumVolume": null,
+    "productivity": null
+  },
+  "components": [
+    {
+      "name": "Нагрев сухого материала",
+      "valueKJPerHour": 4530545.0441045975
+    },
+    {
+      "name": "Потери с газами",
+      "valueKJPerHour": 8268404.201397394
+    },
+    {
+      "name": "Химический недожог",
+      "valueKJPerHour": 657540.6655742747
+    },
+    {
+      "name": "Потери стенками",
+      "valueKJPerHour": 10937971.990034526
+    },
+    {
+      "name": "Аккумулированное тепло",
+      "valueKJPerHour": 1907171.7547753882
+    }
+  ],
+  "notes": "",
+  "fuelCombustion": {
+    "aerodynamics": {
+      "relativeConsumption": {
+        "value": 3.763157894736842,
+        "unit": "",
+        "symbol": "Z",
+        "label": "Относительный расход"
+      },
+      "exitEnthalpy": {
+        "value": 711.4540470990809,
+        "unit": "кДж/м³",
+        "symbol": "i₀",
+        "label": "Энтальпия газов на выходе из топки"
+      },
+      "exitTemperature": {
+        "value": 508.18146221362923,
+        "unit": "°С",
+        "symbol": "t₀",
+        "label": "Температура газов на выходе из топки"
+      },
+      "flueGasEnthalpy": {
+        "value": 2969.478,
+        "unit": "кДж/м³",
+        "symbol": "Iф",
+        "label": "Теплосодержание топочных газов"
+      },
+      "airAmountToReduce": {
+        "value": 3.2894029286347877,
+        "unit": "м³/м³",
+        "symbol": "Хв",
+        "label": "Кол-во воздуха для снижения энтальпии"
+      }
+    },
+    "oxygenAndAir": {
+      "oxygenVolume": {
+        "value": 2.073879,
+        "unit": "м³/м³",
+        "symbol": "Vo₂",
+        "label": "Объём кислорода"
+      },
+      "airVolumeTheoretical": {
+        "value": 9.871665,
+        "unit": "м³/м³",
+        "symbol": "Lo",
+        "label": "Теоретический объём воздуха"
+      },
+      "airVolumeActual": {
+        "value": 11.35241475,
+        "unit": "м³/м³",
+        "symbol": "Lα",
+        "label": "Действительный объём воздуха"
+      }
+    },
+    "combustionProductsAlpha1": {
+      "co2": {
+        "value": 1.067409,
+        "unit": "м³/м³",
+        "symbol": "V°CO₂",
+        "label": "CO₂"
+      },
+      "h2o": {
+        "value": 2.033991,
+        "unit": "м³/м³",
+        "symbol": "V°H₂O",
+        "label": "H₂O"
+      },
+      "n2": {
+        "value": 7.827785039999999,
+        "unit": "м³/м³",
+        "symbol": "V°N₂",
+        "label": "N₂"
+      },
+      "total": {
+        "value": 10.92918504,
+        "unit": "м³/м³",
+        "symbol": "V°",
+        "label": "Общий объём"
+      }
+    },
+    "combustionProductsAlpha115": {
+      "co2": {
+        "value": 1.067409,
+        "unit": "м³/м³",
+        "symbol": "VαCO₂",
+        "label": "CO₂"
+      },
+      "h2o": {
+        "value": 2.0596968156599997,
+        "unit": "м³/м³",
+        "symbol": "VαH₂O",
+        "label": "H₂O"
+      },
+      "n2": {
+        "value": 8.997452795999997,
+        "unit": "м³/м³",
+        "symbol": "VαN₂",
+        "label": "N₂"
+      },
+      "o2excess": {
+        "value": 0.31108184999999977,
+        "unit": "м³/м³",
+        "symbol": "VО₂изб",
+        "label": "O₂ избыточный"
+      },
+      "total": {
+        "value": 12.435640461659997,
+        "unit": "м³/м³",
+        "symbol": "Vα",
+        "label": "Общий объём"
+      }
+    },
+    "compositionAlpha1": {
+      "co2": {
+        "value": 9.766592807179702,
+        "unit": "%",
+        "symbol": "V°CO₂",
+        "label": "CO₂"
+      },
+      "h2o": {
+        "value": 18.610637413089307,
+        "unit": "%",
+        "symbol": "V°H₂O",
+        "label": "H₂O"
+      },
+      "n2": {
+        "value": 71.62276977973097,
+        "unit": "%",
+        "symbol": "V°N₂",
+        "label": "N₂"
+      }
+    },
+    "compositionAlpha115": {
+      "co2": {
+        "value": 8.58346623393384,
+        "unit": "%",
+        "symbol": "VαCO₂",
+        "label": "CO₂"
+      },
+      "h2o": {
+        "value": 16.562852729702165,
+        "unit": "%",
+        "symbol": "VαH₂O",
+        "label": "H₂O"
+      },
+      "n2": {
+        "value": 72.35214642735782,
+        "unit": "%",
+        "symbol": "VαN₂",
+        "label": "N₂"
+      },
+      "o2excess": {
+        "value": 2.5015346090061725,
+        "unit": "%",
+        "symbol": "VО₂изб",
+        "label": "O₂ избыточный"
+      }
+    },
+    "combustionHeat": {
+      "lowerHeatValue": {
+        "value": 37222.4,
+        "unit": "кДж/м³",
+        "symbol": "Qₙ",
+        "label": "Низшая теплота сгорания"
+      },
+      "theoreticalCombustionTemp": {
+        "value": 1848.34,
+        "unit": "°С",
+        "symbol": "tтα",
+        "label": "Теоретическая температура горения"
+      },
+      "balanceCombustionTemp": {
+        "value": 1825.53,
+        "unit": "°С",
+        "symbol": "tбα",
+        "label": "Балансовая температура горения"
+      }
+    }
+  },
+  "heatBalanceNoRecirculation": {
+    "items": [
+      {
+        "key": "Q1",
+        "label": "Расход теплоты на нагрев (Q₁)",
+        "value": 4530545.0441045975,
+        "percent": 13.780270368504247,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q2",
+        "label": "Потери теплоты с отходящими газами (Q₂)",
+        "value": 8268404.201397394,
+        "percent": 25.149478551062813,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q3",
+        "label": "Потери вследствие хим. недожога (Q₃)",
+        "value": 657540.6655742747,
+        "percent": 1.999999572168594,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q5_furnace",
+        "label": "Потери теплоты топкой (Q₅ топ)",
+        "value": 6575406.655742746,
+        "percent": 19.999995721685934,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q5_walls",
+        "label": "Потери на нагрев стенок (Q₅ р.п)",
+        "value": 10937971.990034526,
+        "percent": 33.26933290331995,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q6",
+        "label": "Аккумулированное тепло (Q₆)",
+        "value": 1907171.7547753882,
+        "percent": 5.800922883258451,
+        "unit": "кДж"
+      }
+    ],
+    "totalHeat": {
+      "value": 32877040.31162893,
+      "unit": "кДж",
+      "symbol": "",
+      "label": "Сумма Q"
+    }
+  },
+  "heatBalanceWithRecirculation": {
+    "items": [
+      {
+        "key": "Q1p",
+        "label": "Расход теплоты на нагрев (Q₁')",
+        "value": 4530545.0441045975,
+        "percent": 12.191521261629292,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q2p",
+        "label": "Потери теплоты с отходящими газами (Q₂')",
+        "value": 11610237.802205585,
+        "percent": 31.2427003021082,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q3p",
+        "label": "Потери вследствие хим. недожога (Q₃')",
+        "value": 743228.6299472847,
+        "percent": 1.9999994605604314,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q5_furnace_p",
+        "label": "Потери теплоты топкой (Q₅' топ)",
+        "value": 7432286.299472845,
+        "percent": 19.999994605604307,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q5_walls_p",
+        "label": "Потери на нагрев стенок (Q₅' р.п)",
+        "value": 10937971.990034526,
+        "percent": 29.43365903604354,
+        "unit": "кДж"
+      },
+      {
+        "key": "Q6p",
+        "label": "Аккумулированное тепло (Q₆')",
+        "value": 1907171.7547753882,
+        "percent": 5.132125334054218,
+        "unit": "кДж"
+      }
+    ],
+    "totalHeat": {
+      "value": 37161441.52054023,
+      "unit": "кДж",
+      "symbol": "",
+      "label": "Сумма Q'"
+    }
+  }
+}

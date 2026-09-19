@@ -302,6 +302,7 @@ export default function ConveyorFurnacePage() {
               }
             };
             const data = await calculateConveyor(calculationInput);
+            setLastInput(calculationInput);
             setResults(data);
           } catch (err) {
             console.error('Failed auto-calculate:', err);
@@ -398,6 +399,7 @@ export default function ConveyorFurnacePage() {
   const tabItems = [
     {
       key: 'material',
+      forceRender: true,
       label: (
         <span>
           <ExperimentOutlined /> Материал
@@ -414,6 +416,7 @@ export default function ConveyorFurnacePage() {
     },
     {
       key: 'transport',
+      forceRender: true,
       label: (
         <span>
           <DashboardOutlined /> Транспорт конвейера
@@ -430,6 +433,7 @@ export default function ConveyorFurnacePage() {
     },
     {
       key: 'combustion',
+      forceRender: true,
       label: (
         <span>
           <FireOutlined /> Топливо и горение
@@ -446,6 +450,7 @@ export default function ConveyorFurnacePage() {
     },
     {
       key: 'geometry',
+      forceRender: true,
       label: (
         <span>
           <ColumnWidthOutlined /> Геометрия и теплопотери
@@ -518,6 +523,7 @@ export default function ConveyorFurnacePage() {
           form={form}
           layout="vertical"
           initialValues={defaultValues}
+          preserve={true}
           onFinish={handleSubmit}
           scrollToFirstError
           requiredMark="optional"

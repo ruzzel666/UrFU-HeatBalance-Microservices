@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<HeatBalanceReport generatedAt="2026-09-19T09:35:41.0102645Z" generator="UrFU HeatBalance ReportService">
+  <Metadata>
+    <DatasetName>Камерная сушильная печь</DatasetName>
+    <CalculationType id="2" code="ChamberKiln">Камерная сушильная печь</CalculationType>
+    <ExecutedAtUtc>2026-09-19T09:35:41.0101971+00:00</ExecutedAtUtc>
+    <Comment></Comment>
+    <OwnerId></OwnerId>
+  </Metadata>
+  <InputParameters>
+    <Parameter category="Материал" key="dryMaterialMass" name="Масса сухого материала" unit="кг" description="Расчётная масса садки высушиваемого материала">10000</Parameter>
+    <Parameter category="Материал" key="initialMoisture" name="Начальная влажность" unit="%" description="Влажность сырого материала на загрузке">8</Parameter>
+    <Parameter category="Материал" key="finalMoisture" name="Конечная влажность" unit="%" description="Остаточная влажность высушенного продукта">2</Parameter>
+    <Parameter category="Материал" key="initialMaterialTemp" name="Начальная температура материала" unit="°C" description="Температура сырья перед началом сушки">0</Parameter>
+    <Parameter category="Топливо и дутьё" key="airFlowCoefficient" name="Коэффициент расхода воздуха (α)" unit="б/р" description="Коэффициент избытка воздуха в топочной камере">1,15</Parameter>
+    <Parameter category="Топливо и дутьё" key="airTemperature" name="Температура наружного воздуха" unit="°C" description="Температура холодного воздуха на горение">20</Parameter>
+    <Parameter category="Топливо и дутьё" key="recirculateTemp" name="Температура рециркуляционных газов" unit="°C" description="Температура смеси газов, возвращаемой в топку">230</Parameter>
+    <Parameter category="Топливо и дутьё" key="deltaAlpha" name="Приращение коэффициента воздуха (Δα)" unit="б/р" description="Подсос воздуха по тракту печи">0,3</Parameter>
+    <Parameter category="Топливо и дутьё" key="cartAndFurnaceMass" name="Масса вагонеток и элементов печи" unit="кг" description="Металлические и футеровочные конструкции тележек">2000</Parameter>
+    <Parameter category="Геометрия и ограждения" key="innerWallArea" name="Площадь внутренних стен" unit="м²">39,5</Parameter>
+    <Parameter category="Геометрия и ограждения" key="outerWallArea" name="Площадь наружных стен" unit="м²">46</Parameter>
+    <Parameter category="Геометрия и ограждения" key="midWallArea" name="Средняя площадь стен" unit="м²">42,8</Parameter>
+    <Parameter category="Геометрия и ограждения" key="vaultArea" name="Площадь свода печи" unit="м²">28,9</Parameter>
+    <Parameter category="Геометрия и ограждения" key="innerDoorArea" name="Площадь дверного проема" unit="м²">9,25</Parameter>
+    <Parameter category="Геометрия и ограждения" key="brickThickness" name="Толщина огнеупорного кирпича" unit="м">0,12</Parameter>
+    <Parameter category="Геометрия и ограждения" key="doorThickness" name="Толщина теплоизоляции двери" unit="м">0,04</Parameter>
+    <Parameter category="Геометрия и ограждения" key="backfillThickness" name="Толщина термоизоляционной засыпки" unit="м">0,08</Parameter>
+    <Parameter category="Геометрия и ограждения" key="outletDiameter" name="Диаметр выходного патрубка" unit="м">0,095</Parameter>
+    <Parameter category="Геометрия и ограждения" key="furnaceCrossSectionArea" name="Площадь сечения рабочего пространства" unit="м²">0,432</Parameter>
+    <Parameter category="Геометрия и ограждения" key="stackingHeight" name="Высота садки изделий" unit="м">2</Parameter>
+    <Parameter category="Регламент времени" key="dryingTime" name="Общее время сушки" unit="с">28800</Parameter>
+    <Parameter category="Регламент времени" key="tempRiseTime" name="Время подъёма температуры" unit="с">14400</Parameter>
+    <Parameter category="Регламент времени" key="holdingTime" name="Время изотермической выдержки" unit="с">14400</Parameter>
+    <Parameter category="Регламент времени" key="coolingTime" name="Время охлаждения садки" unit="с">25200</Parameter>
+  </InputParameters>
+  <Summary>
+    <TotalInputKJPerHour>32877040.3116</TotalInputKJPerHour>
+    <UsefulHeatKJPerHour>4530545.0441</UsefulHeatKJPerHour>
+    <LossesKJPerHour>26439323.5127</LossesKJPerHour>
+    <UnaccountedKJPerHour>1907171.7548</UnaccountedKJPerHour>
+    <Efficiency>0.137803</Efficiency>
+    <EfficiencyPercent>13.78</EfficiencyPercent>
+    <KPIs>
+      <RemovedMoisture unit="кг">665.48</RemovedMoisture>
+      <FuelConsumption unit="м³/с">0.0307</FuelConsumption>
+      <TotalFuelHeat unit="кДж">32877040.31</TotalFuelHeat>
+      <HeatPerKgMoisture unit="кДж/кг">49403.2326</HeatPerKgMoisture>
+    </KPIs>
+  </Summary>
+  <Components>
+    <Component index="1">
+      <Name>Нагрев сухого материала</Name>
+      <ValueKJPerHour>4530545.0441</ValueKJPerHour>
+      <Percent>13.7803</Percent>
+    </Component>
+    <Component index="2">
+      <Name>Потери с газами</Name>
+      <ValueKJPerHour>8268404.2014</ValueKJPerHour>
+      <Percent>25.1495</Percent>
+    </Component>
+    <Component index="3">
+      <Name>Химический недожог</Name>
+      <ValueKJPerHour>657540.6656</ValueKJPerHour>
+      <Percent>2.0000</Percent>
+    </Component>
+    <Component index="4">
+      <Name>Потери стенками</Name>
+      <ValueKJPerHour>10937971.9900</ValueKJPerHour>
+      <Percent>33.2693</Percent>
+    </Component>
+    <Component index="5">
+      <Name>Аккумулированное тепло</Name>
+      <ValueKJPerHour>1907171.7548</ValueKJPerHour>
+      <Percent>5.8009</Percent>
+    </Component>
+  </Components>
+  <FuelCombustion>
+    <OxygenAndAir>
+      <OxygenVolume label="Объём кислорода" symbol="Vo₂" unit="м³/м³">2.0739</OxygenVolume>
+      <AirVolumeTheoretical label="Теоретический объём воздуха" symbol="Lo" unit="м³/м³">9.8717</AirVolumeTheoretical>
+      <AirVolumeActual label="Действительный объём воздуха" symbol="Lα" unit="м³/м³">11.3524</AirVolumeActual>
+    </OxygenAndAir>
+    <CombustionHeat>
+      <LowerHeatValue label="Низшая теплота сгорания" symbol="Qₙ" unit="кДж/м³">37222.4000</LowerHeatValue>
+      <TheoreticalCombustionTemp label="Теоретическая температура горения" symbol="tтα" unit="°С">1848.3400</TheoreticalCombustionTemp>
+      <BalanceCombustionTemp label="Балансовая температура горения" symbol="tбα" unit="°С">1825.5300</BalanceCombustionTemp>
+    </CombustionHeat>
+    <Aerodynamics>
+      <ExitTemperature label="Температура газов на выходе из топки" symbol="t₀" unit="°С">508.1815</ExitTemperature>
+      <FlueGasEnthalpy label="Теплосодержание топочных газов" symbol="Iф" unit="кДж/м³">2969.4780</FlueGasEnthalpy>
+      <RelativeConsumption label="Относительный расход" symbol="Z" unit="">3.7632</RelativeConsumption>
+    </Aerodynamics>
+    <CombustionProductsAlpha1>
+      <CO2 label="CO₂" symbol="V°CO₂" unit="м³/м³">1.0674</CO2>
+      <H2O label="H₂O" symbol="V°H₂O" unit="м³/м³">2.0340</H2O>
+      <N2 label="N₂" symbol="V°N₂" unit="м³/м³">7.8278</N2>
+      <Total label="Общий объём" symbol="V°" unit="м³/м³">10.9292</Total>
+    </CombustionProductsAlpha1>
+    <CombustionProductsAlpha115>
+      <CO2 label="CO₂" symbol="VαCO₂" unit="м³/м³">1.0674</CO2>
+      <H2O label="H₂O" symbol="VαH₂O" unit="м³/м³">2.0597</H2O>
+      <N2 label="N₂" symbol="VαN₂" unit="м³/м³">8.9975</N2>
+      <O2excess label="O₂ избыточный" symbol="VО₂изб" unit="м³/м³">0.3111</O2excess>
+      <Total label="Общий объём" symbol="Vα" unit="м³/м³">12.4356</Total>
+    </CombustionProductsAlpha115>
+  </FuelCombustion>
+  <Notes></Notes>
+</HeatBalanceReport>

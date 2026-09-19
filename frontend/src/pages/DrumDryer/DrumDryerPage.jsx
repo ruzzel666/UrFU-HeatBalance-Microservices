@@ -168,7 +168,15 @@ export default function DrumDryerPage() {
         const autoCalc = async () => {
           setLoading(true);
           try {
-            const data = await calculateDrumDryer(location.state.initialValues);
+            const mergedInput = {
+              ...defaultValues,
+              ...location.state.initialValues,
+            };
+            delete mergedInput.variantName;
+            delete mergedInput.variantComment;
+
+            const data = await calculateDrumDryer(mergedInput);
+            setLastInput(mergedInput);
             setResults(data);
           } catch (err) {
             console.error('Failed auto-calculate:', err);
@@ -185,10 +193,15 @@ export default function DrumDryerPage() {
   const handleSubmit = async (values) => {
     setLoading(true);
     try {
-      console.log('Submitted drum dryer values:', values);
-      messageApi.success('Данные отправлены на расчёт!');
+      const allFormValues = {
+        ...defaultValues,
+        ...form.getFieldsValue(true),
+        ...values,
+      };
 
-      const { variantName, variantComment, ...calculationInput } = values;
+      const { variantName, variantComment, ...calculationInput } = allFormValues;
+      console.log('Submitted drum dryer values:', calculationInput);
+      messageApi.success('Данные отправлены на расчёт!');
 
       // Сохраняем/обновляем вариант в бд
       try {
@@ -231,6 +244,7 @@ export default function DrumDryerPage() {
   const tabItems = [
     {
       key: 'material',
+      forceRender: true,
       label: (
         <span>
           <ExperimentOutlined /> Материал
@@ -247,6 +261,7 @@ export default function DrumDryerPage() {
     },
     {
       key: 'fuel',
+      forceRender: true,
       label: (
         <span>
           <FireOutlined /> Топливо и воздух
@@ -263,6 +278,7 @@ export default function DrumDryerPage() {
     },
     {
       key: 'geometry',
+      forceRender: true,
       label: (
         <span>
           <RadiusSettingOutlined /> Геометрия барабана
@@ -279,6 +295,7 @@ export default function DrumDryerPage() {
     },
     {
       key: 'time',
+      forceRender: true,
       label: (
         <span>
           <ClockCircleOutlined /> Режим работы
@@ -343,6 +360,7 @@ export default function DrumDryerPage() {
           form={form}
           layout="vertical"
           initialValues={defaultValues}
+          preserve={true}
           onFinish={handleSubmit}
           scrollToFirstError
           requiredMark="optional"
