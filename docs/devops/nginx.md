@@ -4,46 +4,44 @@
 
 В архитектуре распределённой микросервисной платформы **«UrFU HeatBalance»** веб-сервер **Nginx** выполняет роль пограничного обратного прокси-сервера (Perimeter Reverse Proxy) и демилитаризованной зоны (DMZ). Nginx является единственным публичным компонентом инфраструктуры, принимающим трафик из внешней сети Интернет по портам `80` (HTTP) и `443` (HTTPS).
 
-```
-+---------------------------------------------------------------------------------------------------+
-|                         СХЕМА ПЕРИМЕТРАЛЬНОЙ МАРШРУТИЗАЦИИ NGINX                                  |
-+---------------------------------------------------------------------------------------------------+
-|  ВНЕШНИЕ КЛИЕНТЫ (Интернет)                                                                       |
-|  - Браузеры инженеров и операторов                                                                |
-|  - Внешние IoT-шлюзы и полевые контроллеры                                                        |
-|  - GitHub Webhooks                                                                                |
-+---------------------------------------------------------------------------------------------------+
-                                         |
-                                         | TCP :80 (HTTP Редирект 301) / TCP :443 (TLS 1.2/1.3)
-                                         v
-+---------------------------------------------------------------------------------------------------+
-|  КОНТЕЙНЕР NGINX (heatbalance-nginx)                                                              |
-|  - SSL/TLS Termination (Let's Encrypt RSA/ECDSA)                                                  |
-|  - OWASP Security Headers (X-Frame, X-Content-Type, X-XSS)                                        |
-|  - Gzip Stream Compression                                                                        |
-|  - Host-based & Path-based Routing                                                                |
-+---------------------------------------------------------------------------------------------------+
-       |                                   |                                   |
-       | server_name heatbalance.ru        | server_name ci.heatbalance.online | server_name heatbalance.online
-       |                                   |                                   |
-       +-----------------+                 v                                   v
-       |                 |       [host.docker.internal:8080]               [docs:80]
-       v                 v       (Jenkins CI/CD Server)               (Портал документации VitePress)
-location /          location /api/, /connect/, /Identity/
-       |                 |
-       v                 v
-[frontend:80]       [gateway:8080] (YARP Gateway)
-(React 19 SPA)           |
-                         +---> [heatbalance-auth:5001]
-                         +---> [heatbalance-dataset:5100]
-                         +---> [heatbalance-conveyor:5101]
-                         +---> [heatbalance-chamber:5102]
-                         +---> [heatbalance-electric:5103]
-                         +---> [heatbalance-drum:5104]
-                         +---> [heatbalance-run:5200]
-                         +---> [heatbalance-report:5300]
-                         +---> [heatbalance-iot:5400]
-                         +---> [heatbalance-analytics:5010]
+```mermaid
+flowchart TD
+    subgraph Clients ["Внешние клиенты (Internet)"]
+        External["• Браузеры инженеров и операторов<br/>• Внешние IIoT-шлюзы и контроллеры<br/>• GitHub Webhooks"]
+    end
+
+    subgraph NginxTier ["Контейнер Nginx (heatbalance-nginx :80, :443)"]
+        NginxCore["Nginx Perimeter Reverse Proxy<br/>• TLS 1.3 / HTTP/2 (Let's Encrypt)<br/>• OWASP Security Headers & Gzip Compression<br/>• Host-based & Path-based Routing"]
+    end
+
+    subgraph VHosts ["Виртуальные хосты"]
+        VH1["<b>heatbalance.ru</b><br/>Основной сервис платформы"]
+        VH2["<b>ci.heatbalance.online</b><br/>Контур автоматизации CI/CD"]
+        VH3["<b>heatbalance.online</b><br/>Портал документации"]
+    end
+
+    subgraph Targets ["Целевые сервисы"]
+        SPA["<b>frontend:80</b><br/>React 19 SPA"]
+        Gateway["<b>gateway:8080</b><br/>YARP API Gateway"]
+        Jenkins["<b>host.docker.internal:8080</b><br/>Jenkins CI/CD Server"]
+        Docs["<b>docs:80</b><br/>VitePress Документация"]
+    end
+
+    subgraph Microservices ["Микросервисы за YARP Gateway"]
+        MS["• heatbalance-auth:5001<br/>• heatbalance-dataset:5100<br/>• heatbalance-chamber:5102<br/>• heatbalance-conveyor:5101<br/>• heatbalance-electric:5103<br/>• heatbalance-drum:5104<br/>• heatbalance-run:5200<br/>• heatbalance-report:5300<br/>• heatbalance-iot:5400<br/>• heatbalance-analytics:5010"]
+    end
+
+    External -->|TCP :80 / TCP :443| NginxCore
+    NginxCore --> VH1
+    NginxCore --> VH2
+    NginxCore --> VH3
+
+    VH1 -->|"location /"| SPA
+    VH1 -->|"location /api/, /connect/, /Identity/"| Gateway
+    VH2 --> Jenkins
+    VH3 --> Docs
+
+    Gateway --> Microservices
 ```
 
 ### Основные функции узла Nginx:

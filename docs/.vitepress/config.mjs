@@ -12,6 +12,7 @@ export default withMermaid(
     cleanUrls: true,
     lastUpdated: false,
     head: [
+      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
       ['link', { rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css' }],
       ['meta', { name: 'theme-color', content: '#e8590c' }]
     ],
@@ -46,6 +47,7 @@ export default withMermaid(
       }
     },
     themeConfig: {
+      logo: '/favicon.svg',
       siteTitle: 'UrFU HeatBalance',
       search: {
         provider: 'local',

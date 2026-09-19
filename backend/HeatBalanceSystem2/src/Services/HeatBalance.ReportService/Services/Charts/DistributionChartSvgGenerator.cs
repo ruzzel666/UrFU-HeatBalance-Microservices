@@ -38,10 +38,10 @@ public static class DistributionChartSvgGenerator
         int barTrackWidth = width - labelWidth - valueWidth - 40;
 
         var sb = new StringBuilder();
-        sb.Append($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" height="100%">""");
+        sb.Append(FormattableString.Invariant($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" height="100%">"""));
 
         // Background
-        sb.Append($"""<rect width="{width}" height="{height}" rx="8" fill="#f8f9fa" stroke="#e9ecef" stroke-width="1" />""");
+        sb.Append(FormattableString.Invariant($"""<rect width="{width}" height="{height}" rx="8" fill="#f8f9fa" stroke="#e9ecef" stroke-width="1" />"""));
 
         // Header Title
         sb.Append("""
@@ -59,21 +59,21 @@ public static class DistributionChartSvgGenerator
             string cleanName = item.Label.Split('(')[0].Trim();
 
             // Label
-            sb.Append($"""
+            sb.Append(FormattableString.Invariant($"""
                 <circle cx="26" cy="{y + 11}" r="4" fill="{color}" />
                 <text x="36" y="{y + 15}" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="10" font-weight="500" fill="#495057">{SecurityElement.Escape(cleanName)}</text>
-            """);
+            """));
 
             // Track & Fill
-            sb.Append($"""
+            sb.Append(FormattableString.Invariant($"""
                 <rect x="{labelWidth}" y="{barY}" width="{barTrackWidth}" height="14" rx="4" fill="#e9ecef" />
                 <rect x="{labelWidth}" y="{barY}" width="{barWidth:F1}" height="14" rx="4" fill="{color}" />
-            """);
+            """));
 
             // Value text
-            sb.Append($"""
+            sb.Append(FormattableString.Invariant($"""
                 <text x="{labelWidth + barTrackWidth + 12}" y="{y + 15}" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="10" font-weight="600" fill="#343a40">{item.Value:N0} кДж/ч ({pct:F1}%)</text>
-            """);
+            """));
         }
 
         sb.Append("</svg>");

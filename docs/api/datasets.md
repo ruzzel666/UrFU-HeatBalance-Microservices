@@ -2,22 +2,21 @@
 
 В данном разделе представлена Swagger-спецификация микросервисов управления конфигурациями агрегатов (**`HeatBalance.DatasetService`**) и протоколирования истории вычислений (**`HeatBalance.RunService`**).
 
-```
-+---------------------------------------------------------------------------------------------------+
-|                        АРХИТЕКТУРА УПРАВЛЕНИЯ ДАТАСЕТАМИ И ИСТОРИЕЙ                               |
-+---------------------------------------------------------------------------------------------------+
-|  [Клиент / UI]  ----->  POST /api/v1/datasets  ----->  [HeatBalance.DatasetService]              |
-|                                                              |                                    |
-|                                                              +---> Запись в PostgreSQL (Datasets) |
-|                                                              +---> Инвалидация кэша в Redis 7.0   |
-|                                                              +---> Publish(DatasetUpdatedEvent)   |
-|                                                                                                   |
-|  [Запуск расчёта]  --->  POST /api/v1/runs      ----->  [HeatBalance.RunService]                  |
-|                                                              |                                    |
-|                                                              +---> Запрос шаблона у DatasetService|
-|                                                              +---> Вызов расчётного движка        |
-|                                                              +---> Фиксация в CalculationRuns     |
-+---------------------------------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph DatasetFlow ["1. Создание и обновление датасетов"]
+        Client1["Клиентский интерфейс (Web UI)"] -->|POST /api/v1/datasets| DatasetMS["HeatBalance.DatasetService"]
+        DatasetMS -->|1. Персистентное хранение| DB1[("PostgreSQL: heat_balance_datasets")]
+        DatasetMS -->|2. Инвалидация ключей| Redis[("Redis 7.0 Cache")]
+        DatasetMS -->|3. Публикация DatasetUpdatedEvent| Bus["RabbitMQ Event Bus"]
+    end
+
+    subgraph RunFlow ["2. Запуск расчёта и протоколирование истории"]
+        Client2["Инициация расчёта (Клиент)"] -->|POST /api/v1/runs| RunMS["HeatBalance.RunService"]
+        RunMS -->|Запрос технологического шаблона| DatasetMS
+        RunMS -->|Вызов термодинамического движка| Engines["Расчётные сервисы (Chamber / Conveyor / etc.)"]
+        RunMS -->|Фиксация результатов расчёта| DB2[("PostgreSQL: CalculationRuns")]
+    end
 ```
 
 ---

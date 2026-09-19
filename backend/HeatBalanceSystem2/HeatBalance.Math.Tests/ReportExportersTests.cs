@@ -176,6 +176,31 @@ public class ReportExportersTests
     }
 
     [Fact]
+    public void PdfExporter_ShouldSupportEmbeddedSankeyChartImage()
+    {
+        var exporter = new PdfReportExporter();
+        var model = CreateSampleModel();
+        const string samplePng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+        var modelWithImage = new ReportDataModel
+        {
+            DatasetName = model.DatasetName,
+            CalculationType = model.CalculationType,
+            Comment = model.Comment,
+            ExecutedAt = model.ExecutedAt,
+            OwnerId = model.OwnerId,
+            RawInputJson = model.RawInputJson,
+            Result = model.Result,
+            ChartImages = new Dictionary<string, string> { ["sankey"] = $"data:image/png;base64,{samplePng}" }
+        };
+
+        var bytes = exporter.Generate(modelWithImage);
+        Assert.NotNull(bytes);
+        Assert.True(bytes.Length > 2000);
+        var header = Encoding.ASCII.GetString(bytes.Take(4).ToArray());
+        Assert.Equal("%PDF", header);
+    }
+
+    [Fact]
     public void ExcelExporter_ShouldGenerateValidXlsxWorkbook_With5Sheets()
     {
         var exporter = new ExcelReportExporter();

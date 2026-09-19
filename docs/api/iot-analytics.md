@@ -2,17 +2,23 @@
 
 Данный раздел содержит исчерпывающую Swagger-спецификацию программных интерфейсов микросервисов сбора телеметрии (**`HeatBalance.IoTService`**) и предиктивной аналитики (**`HeatBalance.AnalyticsService`**).
 
-```
-+---------------------------------------------------------------------------------------------------+
-|                        СПЕЦИФИКАЦИЯ IIOT И ПРЕДИКТИВНОЙ АНАЛИТИКИ                                 |
-+---------------------------------------------------------------------------------------------------+
-| 1. ПРОМЫШЛЕННЫЙ IOT (/api/v1/iot)                | 2. ПРЕДИКТИВНАЯ АНАЛИТИКА (/api/v1/analytics)  |
-| - POST /telemetry (X-Device-Token)               | - GET /summary (KPI, тренд, топ рекомендаций)  |
-| - CRUD устройств (/devices)                      | - GET /efficiency-trend (Ряды SMA и Slope)     |
-| - CRUD технологических групп (/groups)           | - GET /anomalies (Журнал Z-Score отклонений)   |
-| - POST /groups/{id}/calculate (Групповой баланс) | - GET /degradation (Прогноз RUL и риск ППР)    |
-| - GET /groups/{id}/history (Ретроспектива)       | - GET /recommendations (Бенчмаркинг уставок)   |
-+--------------------------------------------------+------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph IoTService ["1. Промышленный IIoT (/api/v1/iot)"]
+        IoT1["<code>POST /telemetry</code><br/><i>Приём телеметрии (X-Device-Token)</i>"]
+        IoT2["<code>CRUD /devices</code><br/><i>Реестр и токены оборудования</i>"]
+        IoT3["<code>CRUD /groups</code><br/><i>Технологические группы агрегатов</i>"]
+        IoT4["<code>POST /groups/{id}/calculate</code><br/><i>Групповой расчёт баланса</i>"]
+        IoT5["<code>GET /groups/{id}/history</code><br/><i>Ретроспектива телеметрии</i>"]
+    end
+
+    subgraph AnalyticsService ["2. Предиктивная аналитика (/api/v1/analytics)"]
+        An1["<code>GET /summary</code><br/><i>Сводка KPI, тренд, топ рекомендаций</i>"]
+        An2["<code>GET /efficiency-trend</code><br/><i>Временные ряды SMA и угол тренда Slope</i>"]
+        An3["<code>GET /anomalies</code><br/><i>Журнал Z-Score отклонений</i>"]
+        An4["<code>GET /degradation</code><br/><i>Прогноз RUL (МНК) и риск ППР</i>"]
+        An5["<code>GET /recommendations</code><br/><i>Бенчмаркинг эталонных уставок</i>"]
+    end
 ```
 
 ---

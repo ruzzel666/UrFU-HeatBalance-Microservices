@@ -4,26 +4,31 @@
 
 Микросервисная платформа «UrFU HeatBalance» строго следует паттерну **Database-per-Service** (изолированная база данных для каждого микросервиса). В качестве основной системы управления базами данных используется **PostgreSQL 16**.
 
-```
-+---------------------------------------------------------------------------------------------------+
-|                        ПАТТЕРН DATABASE-PER-SERVICE (POSTGRESQL 16)                               |
-+---------------------------------------------------------------------------------------------------+
-|  [HeatBalance.Auth]          |  [HeatBalance.DatasetService] |  [HeatBalance.RunService]          |
-|  База: heat_balance_auth     |  База: heat_balance_datasets  |  База: heat_balance_runs           |
-|  - Пользователи (Users)      |  - Датасеты (InputDataSets)   |  - История расчетов (Runs)         |
-|  - Роли (Roles)              |  - Версии параметров          |  - Протоколы балансов              |
-|  - Токены OpenIddict         |  - Кэш-инвалидация            |  - Аудит запусков                  |
-+------------------------------+-------------------------------+------------------------------------+
-                                               |
-                                               v
-                               +-------------------------------+
-                               |  [HeatBalance.IoTService]     |
-                               |  База: heat_balance_iot       |
-                               |  - Реестр датчиков (Devices)  |
-                               |  - Виртуальные группы (Groups)|
-                               |  - Логи сырой телеметрии      |
-                               |  - Групповые расчеты          |
-                               +-------------------------------+
+```mermaid
+flowchart TD
+    subgraph S1 ["1. Идентификация и доступ"]
+        MS1["HeatBalance.Auth"]
+        DB1[("PostgreSQL: heat_balance_auth<br/>• Пользователи (Users)<br/>• Роли (Roles)<br/>• Токены OpenIddict")]
+        MS1 --- DB1
+    end
+
+    subgraph S2 ["2. Технологические датасеты"]
+        MS2["HeatBalance.DatasetService"]
+        DB2[("PostgreSQL: heat_balance_datasets<br/>• Датасеты (InputDataSets)<br/>• Версии параметров<br/>• Кэш-инвалидация")]
+        MS2 --- DB2
+    end
+
+    subgraph S3 ["3. Протоколирование расчётов"]
+        MS3["HeatBalance.RunService"]
+        DB3[("PostgreSQL: heat_balance_runs<br/>• История расчётов (Runs)<br/>• Протоколы балансов<br/>• Аудит запусков")]
+        MS3 --- DB3
+    end
+
+    subgraph S4 ["4. Промышленный IIoT"]
+        MS4["HeatBalance.IoTService"]
+        DB4[("PostgreSQL: heat_balance_iot<br/>• Реестр датчиков (Devices)<br/>• Виртуальные группы (Groups)<br/>• Логи сырой телеметрии")]
+        MS4 --- DB4
+    end
 ```
 
 ### Ключевые преимущества архитектурного решения:

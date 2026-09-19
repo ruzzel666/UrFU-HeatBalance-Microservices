@@ -4,28 +4,31 @@
 
 Все внешние клиентские запросы (веб-интерфейс React, полевые Edge-шлюзы, корпоративные MES/SCADA-системы) взаимодействуют с микросервисной платформой «UrFU HeatBalance» через единую точку входа — **API Gateway (YARP)** по протоколу HTTPS.
 
-```
-+---------------------------------------------------------------------------------------------------+
-|                        ТОПОЛОГИЯ МАРШРУТИЗАЦИИ ЗАПРОСОВ (YARP GATEWAY)                           |
-+---------------------------------------------------------------------------------------------------+
-|  Клиент (Web UI / Mobile / Edge Gateway / MES)                                                    |
-+---------------------------------------------------------------------------------------------------+
-                                         |
-                                         | HTTPS (TLS 1.3 / Port 443)
-                                         v
-+---------------------------------------------------------------------------------------------------+
-|                       REVERSE PROXY & API GATEWAY (:443 -> :5000)                                 |
-|                       https://heatbalance.online/api/                                             |
-+---------------------------------------------------------------------------------------------------+
-        |                    |                    |                    |                    |
-        | /connect/*         | /v1/chamber/*      | /v1/datasets/*     | /v1/iot/*          | /v1/analytics/*
-        | /api/v1/profile/*  | /v1/conveyor/*     | /v1/runs/*         |                    |
-        v                    v                    v                    v                    v
-+---------------+    +---------------+    +---------------+    +---------------+    +---------------+
-|  AuthService  |    |  Расчетные    |    | DatasetService|    |  IoTService   |    |AnalyticsServ. |
-|  (:5001)      |    |  печи (:5003- |    | & RunService  |    |  (:5009)      |    |  (:5010)      |
-|  OpenIddict   |    |   5006)       |    | (:5002, 5007) |    |               |    |               |
-+---------------+    +---------------+    +---------------+    +---------------+    +---------------+
+```mermaid
+flowchart TD
+    subgraph Clients ["Клиентский уровень"]
+        ClientApp["Клиенты: Web UI / Mobile / Edge Gateway / MES"]
+    end
+
+    subgraph Gateway ["Периметр маршрутизации"]
+        YarpProxy["Reverse Proxy & API Gateway (YARP :443 -> :5000)<br/><code>https://heatbalance.online/api/</code>"]
+    end
+
+    subgraph Microservices ["Микросервисы бизнес-логики"]
+        AuthMS["AuthService (:5001)<br/><i>OpenIddict / OAuth 2.0</i>"]
+        CalcMS["Расчётные сервисы печей (:5003–5006)<br/><i>Chamber / Conveyor / Electric / Drum</i>"]
+        DataMS["DatasetService & RunService (:5002, 5007)<br/><i>Управление датасетами и историей</i>"]
+        IoTMS["IoTService (:5009)<br/><i>Приём и слияние телеметрии</i>"]
+        AnalyticsMS["AnalyticsService (:5010)<br/><i>Предиктивная аналитика и оптимизация</i>"]
+    end
+
+    ClientApp -->|HTTPS / TLS 1.3 / Port 443| YarpProxy
+
+    YarpProxy -->|"/connect/*<br/>/api/v1/profile/*"| AuthMS
+    YarpProxy -->|"/v1/chamber/*<br/>/v1/conveyor/*"| CalcMS
+    YarpProxy -->|"/v1/datasets/*<br/>/v1/runs/*"| DataMS
+    YarpProxy -->|"/v1/iot/*"| IoTMS
+    YarpProxy -->|"/v1/analytics/*"| AnalyticsMS
 ```
 
 ### Базовые сетевые адреса:

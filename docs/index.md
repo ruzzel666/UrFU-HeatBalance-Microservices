@@ -5,6 +5,9 @@ hero:
   name: "UrFU HeatBalance"
   text: "Техническая документация"
   tagline: "Распределённая микросервисная платформа теплотехнических расчётов, промышленного мониторинга (IIoT) и предиктивной аналитики"
+  image:
+    src: /hero-emblem.svg
+    alt: UrFU HeatBalance Эмблема платформы
   actions:
     - theme: brand
       text: Введение в систему

@@ -4,25 +4,15 @@
 
 Для локальной разработки, сборки, отладки и запуска распределённого программного комплекса **«UrFU HeatBalance»** рабочая станция инженера должна удовлетворять следующим требованиям:
 
-```
-+---------------------------------------------------------------------------------------------------+
-|                     МИНИМАЛЬНЫЙ СТЕК ИНСТРУМЕНТОВ РАЗРАБОТЧИКА                                    |
-+---------------------------------------------------------------------------------------------------+
-|  КОМПОНЕНТ               |  ВЕРСИЯ                  |  НАЗНАЧЕНИЕ                                 |
-+--------------------------+--------------------------+---------------------------------------------+
-|  Операционная система    |  Windows 10/11 x64,      |  Хостовая операционная среда разработки     |
-|                          |  Ubuntu 22.04+, macOS    |                                             |
-|  .NET SDK                |  .NET 10.0+              |  Компиляция и выполнение бэкенд-микросервисов|
-|  Node.js & npm           |  Node.js 20+ / 22 LTS    |  Сборка веб-интерфейса React и документации |
-|  Docker & Docker Compose |  Docker Engine 26+       |  Запуск локальных экземпляров СУБД, кэша,   |
-|                          |  (WSL 2 backend)         |  брокера сообщений и контейнеров            |
-|  Интегрированная среда   |  Visual Studio 2022+     |  Разработка C# (.NET) решений               |
-|  разработки (IDE)        |  (v17.12+) / VS Code /   |                                             |
-|                          |  JetBrains Rider         |                                             |
-|  Git Client              |  Git 2.40+               |  Контроль версий исходного кода             |
-|  PowerShell Core / Bash  |  PowerShell 7+ / Bash    |  Автоматизация локальных сценариев запуска  |
-+---------------------------------------------------------------------------------------------------+
-```
+| Компонент окружения | Рекомендуемая версия | Назначение в процессе разработки |
+|---|---|---|
+| **Операционная система** | Windows 10/11 x64, Ubuntu 22.04+, macOS | Хостовая операционная среда разработки |
+| **.NET SDK** | .NET 10.0+ | Компиляция и выполнение C# бэкенд-микросервисов |
+| **Node.js & npm** | Node.js 20+ / 22 LTS | Сборка клиентского интерфейса React 19 и документации |
+| **Docker Engine & Compose** | Docker Engine 26+ (WSL 2 backend) | Запуск локальных экземпляров СУБД, кэша Redis, брокера RabbitMQ |
+| **IDE / Редактор кода** | Visual Studio 2022+ / VS Code / JetBrains Rider | Разработка C# (.NET) и веб-приложения |
+| **Git Client** | Git 2.40+ | Контроль версий и синхронизация с репозиторием |
+| **Оболочка автоматизации** | PowerShell 7+ / Bash | Скрипты параллельного запуска микросервисов |
 
 ### 1.1. Верификация установленного ПО
 Перед началом работы проверьте корректность настройки переменных окружения (`PATH`):
@@ -95,25 +85,19 @@ dotnet build HeatBalanceSystem.sln
 ./run-microservices.ps1
 ```
 
-```
-+---------------------------------------------------------------------------------------------------+
-|                    КАРТА ЛОКАЛЬНЫХ ПОРТОВ И МИКРОСЕРВИСОВ (DEV-РЕЖИМ)                             |
-+---------------------------------------------------------------------------------------------------+
-|  СЕРВИС              |  ПРОЕКТ CSPOJ                                        |  ЛОКАЛЬНЫЙ ПОРТ     |
-+----------------------+------------------------------------------------------+---------------------+
-|  Gateway (YARP)      |  src/Gateway/HeatBalance.Gateway                     |  http://127.0.0.1:5000 |
-|  Auth (OpenIddict)   |  src/Auth/HeatBalance.Auth                           |  http://127.0.0.1:5001 |
-|  DatasetService      |  src/Services/HeatBalance.DatasetService             |  http://127.0.0.1:5100 |
-|  ConveyorKilnService |  src/Services/HeatBalance.ConveyorKilnService        |  http://127.0.0.1:5101 |
-|  ChamberKilnService  |  src/Services/HeatBalance.ChamberKilnService         |  http://127.0.0.1:5102 |
-|  ElectricKilnService |  src/Services/HeatBalance.ElectricKilnService        |  http://127.0.0.1:5103 |
-|  DrumDryerService    |  src/Services/HeatBalance.DrumDryerService           |  http://127.0.0.1:5104 |
-|  RunService          |  src/Services/HeatBalance.RunService                 |  http://127.0.0.1:5200 |
-|  ReportService       |  src/Services/HeatBalance.ReportService              |  http://127.0.0.1:5300 |
-|  IoTService          |  src/Services/HeatBalance.IoTService                 |  http://127.0.0.1:5400 |
-|  AnalyticsService    |  src/Services/HeatBalance.AnalyticsService           |  http://127.0.0.1:5007 |
-+---------------------------------------------------------------------------------------------------+
-```
+| Микросервис | Проект C# (.csproj) | Локальный сетевой адрес |
+|---|---|---|
+| **Gateway (YARP)** | `src/Gateway/HeatBalance.Gateway` | `http://127.0.0.1:5000` |
+| **Auth (OpenIddict)** | `src/Auth/HeatBalance.Auth` | `http://127.0.0.1:5001` |
+| **DatasetService** | `src/Services/HeatBalance.DatasetService` | `http://127.0.0.1:5100` |
+| **ConveyorKilnService** | `src/Services/HeatBalance.ConveyorKilnService` | `http://127.0.0.1:5101` |
+| **ChamberKilnService** | `src/Services/HeatBalance.ChamberKilnService` | `http://127.0.0.1:5102` |
+| **ElectricKilnService** | `src/Services/HeatBalance.ElectricKilnService` | `http://127.0.0.1:5103` |
+| **DrumDryerService** | `src/Services/HeatBalance.DrumDryerService` | `http://127.0.0.1:5104` |
+| **RunService** | `src/Services/HeatBalance.RunService` | `http://127.0.0.1:5200` |
+| **ReportService** | `src/Services/HeatBalance.ReportService` | `http://127.0.0.1:5300` |
+| **IoTService** | `src/Services/HeatBalance.IoTService` | `http://127.0.0.1:5400` |
+| **AnalyticsService** | `src/Services/HeatBalance.AnalyticsService` | `http://127.0.0.1:5007` |
 
 Для остановки всех параллельных сервисов нажмите комбинацию `Ctrl+C` в терминале выполнения скрипта.
 

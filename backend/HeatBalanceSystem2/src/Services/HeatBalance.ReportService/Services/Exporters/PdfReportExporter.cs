@@ -214,19 +214,15 @@ public sealed class PdfReportExporter : IReportExporter
                     {
                         col.Item().Text("3. Графическое распределение теплового баланса").Bold().FontSize(11).FontColor(Colors.BlueGrey.Darken3);
 
-                        // 3.1. Столбчатая диаграмма распределения статей
-                        var distSvg = DistributionChartSvgGenerator.Generate(chartItems, totalInput);
-                        if (!string.IsNullOrEmpty(distSvg))
-                        {
-                            col.Item().Svg(distSvg);
-                        }
+                        // 3.1. Горизонтальная диаграмма распределения статей баланса (QuestPDF typography + vector bars)
+                        RenderDistributionChart(col, chartItems, totalInput);
 
-                        // 3.2. Диаграмма потоков Санкея
-                        var sankeySvg = SankeySvgGenerator.Generate(chartItems, result.HeatBalanceNoRecirculation?.TotalHeat, totalInput);
-                        if (!string.IsNullOrEmpty(sankeySvg))
-                        {
-                            col.Item().PaddingTop(4).Svg(sankeySvg);
-                        }
+                        // 3.2. Диаграмма потоков Санкея (браузерный захват или векторная гибридная генерация)
+                        var sankeyTotalVal = result.HeatBalanceNoRecirculation?.TotalHeat?.Value > 0
+                            ? result.HeatBalanceNoRecirculation.TotalHeat.Value
+                            : totalInput;
+
+                        RenderSankeyDiagram(col, model, chartItems, sankeyTotalVal);
                     }
 
                     // 4. Детализированные статьи прихода и расхода тепла
@@ -456,5 +452,150 @@ public sealed class PdfReportExporter : IReportExporter
             cell4.Text(v115 > 0 ? $"{v115:F3}" : "—").FontSize(8.5f);
             cell5.Text(c115 > 0 ? $"{c115:F2}%" : "—").FontSize(8.5f);
         }
+    }
+
+    private static void RenderDistributionChart(ColumnDescriptor col, List<HeatBalanceItem> items, double totalInput)
+    {
+        var validItems = items.Where(i => i.Value > 0).ToList();
+        if (validItems.Count == 0) return;
+
+        double maxVal = validItems.Max(i => i.Value);
+        if (maxVal <= 0) return;
+
+        col.Item().Border(1).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten5).Padding(8).Column(card =>
+        {
+            card.Spacing(5);
+            card.Item().Text("3.1. Структура расхода и потерь тепла (горизонтальная диаграмма)")
+                .SemiBold().FontSize(9.5f).FontColor(Colors.BlueGrey.Darken3);
+
+            for (int i = 0; i < validItems.Count; i++)
+            {
+                var item = validItems[i];
+                var colorHex = SankeySvgGenerator.Palette[i % SankeySvgGenerator.Palette.Length];
+                double pct = totalInput > 0 ? (item.Value / totalInput) * 100.0 : item.Percent;
+                string cleanName = item.Label.Split('(')[0].Trim();
+                double pctOfMax = System.Math.Clamp((item.Value / maxVal) * 100.0, 2.0, 100.0);
+
+                var bulletSvg = FormattableString.Invariant(
+                    $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4.5\" fill=\"{colorHex}\" /></svg>");
+
+                var barSvg = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\"><rect width=\"100\" height=\"10\" rx=\"2.5\" fill=\"#dee2e6\" /><rect width=\"{pctOfMax:F1}\" height=\"10\" rx=\"2.5\" fill=\"{colorHex}\" /></svg>");
+
+                card.Item().Row(r =>
+                {
+                    r.Spacing(6);
+                    // Цветной маркер
+                    r.ConstantItem(8).PaddingTop(2.5f).Height(8).Svg(bulletSvg);
+
+                    // Наименование статьи баланса
+                    r.ConstantItem(170).Text(cleanName).FontSize(8.5f).FontColor(Colors.Grey.Darken3);
+
+                    // Векторная шкала-индикатор
+                    r.RelativeItem().PaddingTop(2).Height(9).Svg(barSvg);
+
+                    // Значение и доля
+                    r.ConstantItem(135).AlignRight().Text($"{item.Value:N0} кДж/ч ({pct:F1}%)")
+                        .SemiBold().FontSize(8.5f).FontColor(Colors.Grey.Darken4);
+                });
+            }
+        });
+    }
+
+    private static void RenderSankeyDiagram(
+        ColumnDescriptor col,
+        ReportDataModel model,
+        List<HeatBalanceItem> chartItems,
+        double totalVal)
+    {
+        var validItems = chartItems.Where(i => i.Value > 0).ToList();
+        if (validItems.Count == 0 || totalVal <= 0) return;
+
+        // 1. Проверяем наличие захваченного браузером изображения Санкея из фронтенда
+        if (model.ChartImages != null &&
+            model.ChartImages.TryGetValue("sankey", out var sankeyBase64) &&
+            !string.IsNullOrWhiteSpace(sankeyBase64))
+        {
+            try
+            {
+                var cleanBase64 = sankeyBase64.Contains(',') ? sankeyBase64.Split(',')[1] : sankeyBase64;
+                var imgBytes = Convert.FromBase64String(cleanBase64);
+                if (imgBytes.Length > 0)
+                {
+                    col.Item().PaddingTop(4).Border(1).BorderColor(Colors.Grey.Lighten2).Background(Colors.White).Padding(8).Column(card =>
+                    {
+                        card.Item().Text("3.2. Диаграмма потоков Санкея (Sankey Flow Diagram)")
+                            .SemiBold().FontSize(9.5f).FontColor(Colors.BlueGrey.Darken3);
+                        card.Item().PaddingTop(4).Image(imgBytes).FitWidth();
+                    });
+                    return;
+                }
+            }
+            catch
+            {
+                // При ошибке декодирования переходим к гибридной векторной генерации
+            }
+        }
+
+        // 2. Векторный гибридный рендеринг диаграммы Санкея (QuestPDF typography + Invariant Bezier flows)
+        col.Item().PaddingTop(4).Border(1).BorderColor(Colors.Grey.Lighten2).Background(Colors.White).Padding(8).Column(card =>
+        {
+            card.Spacing(6);
+            card.Item().Text("3.2. Диаграмма потоков Санкея (Sankey Flow Diagram)")
+                .SemiBold().FontSize(9.5f).FontColor(Colors.BlueGrey.Darken3);
+
+            card.Item().Row(r =>
+            {
+                r.Spacing(6);
+
+                // Левая колонка: Узел источника (Подвод энергии)
+                r.ConstantItem(110).Column(srcCol =>
+                {
+                    srcCol.Spacing(2);
+                    srcCol.Item().Background(Colors.Blue.Lighten5).Border(1).BorderColor(Colors.Blue.Lighten3).Padding(6).Column(box =>
+                    {
+                        box.Item().Text("Подвод энергии").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken3);
+                        box.Item().Text($"{totalVal:N0} кДж/ч").SemiBold().FontSize(8).FontColor(Colors.Blue.Darken2);
+                        box.Item().Text("100.0%").Bold().FontSize(8).FontColor(Colors.Blue.Darken4);
+                    });
+                });
+
+                // Центральная колонка: векторные ленты Безье
+                var flowsSvg = SankeySvgGenerator.GenerateFlowsOnlySvg(validItems, totalVal, width: 200, height: 160);
+                if (!string.IsNullOrEmpty(flowsSvg))
+                {
+                    r.ConstantItem(200).Height(160).Svg(flowsSvg);
+                }
+                else
+                {
+                    r.RelativeItem();
+                }
+
+                // Правая колонка: Статьи расхода и потерь
+                r.RelativeItem().Column(destCol =>
+                {
+                    destCol.Spacing(3);
+                    for (int i = 0; i < validItems.Count; i++)
+                    {
+                        var item = validItems[i];
+                        var colorHex = SankeySvgGenerator.Palette[i % SankeySvgGenerator.Palette.Length];
+                        double pct = totalVal > 0 ? (item.Value / totalVal) * 100.0 : item.Percent;
+                        string cleanName = item.Label.Split('(')[0].Trim();
+
+                        var dotSvg = FormattableString.Invariant(
+                            $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\" rx=\"2\" fill=\"{colorHex}\" /></svg>");
+
+                        destCol.Item().Row(destRow =>
+                        {
+                            destRow.Spacing(4);
+                            destRow.ConstantItem(6).PaddingTop(2).Height(6).Svg(dotSvg);
+                            destRow.RelativeItem().Text(cleanName).FontSize(7.5f).FontColor(Colors.Grey.Darken3);
+                            destRow.ConstantItem(45).AlignRight().Text($"{pct:F1}%").Bold().FontSize(7.5f).FontColor(colorHex);
+                        });
+                    }
+                });
+            });
+        });
     }
 }
