@@ -1,17 +1,17 @@
-import { Card, Statistic, Row, Col, Segmented, Typography, Collapse, Table, Tag, Button } from 'antd';
+import { Card, Statistic, Row, Col, Segmented, Typography, Collapse, Table, Tag } from 'antd';
 import {
   FireOutlined,
   ThunderboltOutlined,
   ExperimentOutlined,
   ArrowLeftOutlined,
   DashboardOutlined,
-  FilePdfOutlined,
 } from '@ant-design/icons';
 import { useState } from 'react';
 import ResultsTable from '../../components/ResultsTable/ResultsTable';
 import HeatBalanceChart from '../../components/HeatBalanceChart/HeatBalanceChart';
 import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
 import SankeyChart from '../../components/SankeyChart/SankeyChart';
+import ExportReportButton from '../../components/ExportReportButton';
 
 const { Title, Text } = Typography;
 
@@ -58,9 +58,12 @@ export default function ConveyorResultsView({ data, onBack }) {
           <a className="back-link" onClick={onBack} id="btn-back-to-form">
             <ArrowLeftOutlined /> Назад к форме
           </a>
-          <Button type="primary" icon={<FilePdfOutlined />} onClick={() => window.print()} className="export-btn">
-            Экспорт в PDF
-          </Button>
+          <ExportReportButton
+            data={data}
+            calculationType={1}
+            datasetName="Конвейерная сушильная печь"
+            id="btn-export-pdf"
+          />
         </div>
 
         <Row gutter={[16, 16]} className="summary-cards animate-fade-in-up" style={{ marginBottom: 24 }}>
@@ -229,15 +232,12 @@ export default function ConveyorResultsView({ data, onBack }) {
         <a className="back-link" onClick={onBack} id="btn-back-to-form" style={{ marginBottom: 0 }}>
           <ArrowLeftOutlined /> Назад к форме
         </a>
-        <Button
-          type="primary"
-          icon={<FilePdfOutlined />}
-          onClick={() => window.print()}
+        <ExportReportButton
+          data={data}
+          calculationType={1}
+          datasetName="Конвейерная сушильная печь"
           id="btn-export-pdf"
-          className="export-btn"
-        >
-          Экспорт в PDF
-        </Button>
+        />
       </div>
 
       {/* Summary Cards Row 1 */}

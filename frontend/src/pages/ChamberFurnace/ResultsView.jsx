@@ -4,13 +4,13 @@ import {
   ThunderboltOutlined,
   ExperimentOutlined,
   ArrowLeftOutlined,
-  FilePdfOutlined,
 } from '@ant-design/icons';
 import { useState } from 'react';
 import ResultsTable from '../../components/ResultsTable/ResultsTable';
 import HeatBalanceChart from '../../components/HeatBalanceChart/HeatBalanceChart';
 import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
 import SankeyChart from '../../components/SankeyChart/SankeyChart';
+import ExportReportButton from '../../components/ExportReportButton';
 import './ResultsView.css';
 
 const { Title, Text } = Typography;
@@ -192,15 +192,12 @@ export default function ResultsView({ data, onBack }) {
         <a className="back-link" onClick={onBack} id="btn-back-to-form" style={{ marginBottom: 0 }}>
           <ArrowLeftOutlined /> Назад к форме
         </a>
-        <Button
-          type="primary"
-          icon={<FilePdfOutlined />}
-          onClick={() => window.print()}
+        <ExportReportButton
+          data={data}
+          calculationType={2}
+          datasetName="Камерная сушильная печь"
           id="btn-export-pdf"
-          className="export-btn"
-        >
-          Экспорт в PDF
-        </Button>
+        />
       </div>
 
       {/* Summary Cards */}

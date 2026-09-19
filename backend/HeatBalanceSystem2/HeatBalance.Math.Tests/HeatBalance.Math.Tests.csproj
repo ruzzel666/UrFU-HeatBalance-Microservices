@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HeatBalance.Math\HeatBalance.Math.csproj" />
+    <ProjectReference Include="..\src\Shared\HeatBalance.Contracts\HeatBalance.Contracts.csproj" />
+    <ProjectReference Include="..\src\Services\HeatBalance.ReportService\HeatBalance.ReportService.csproj" />
   </ItemGroup>
 
 </Project>

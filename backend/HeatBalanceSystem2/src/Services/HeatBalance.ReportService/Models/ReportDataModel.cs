@@ -1,0 +1,51 @@
+using HeatBalance.Contracts;
+using HeatBalance.Math;
+
+namespace HeatBalance.ReportService.Models;
+
+public enum ReportFormat
+{
+    Pdf,
+    Excel,
+    Csv,
+    Xml,
+    Json
+}
+
+public static class ReportFormatParser
+{
+    public static ReportFormat Parse(string? format)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            return ReportFormat.Pdf;
+
+        return format.Trim().ToLowerInvariant() switch
+        {
+            "pdf" => ReportFormat.Pdf,
+            "excel" or "xlsx" or "xls" => ReportFormat.Excel,
+            "csv" => ReportFormat.Csv,
+            "xml" => ReportFormat.Xml,
+            "json" => ReportFormat.Json,
+            _ => throw new ArgumentException($"Неподдерживаемый формат отчёта: '{format}'. Поддерживаются: pdf, excel, csv, xml, json.", nameof(format))
+        };
+    }
+}
+
+public sealed class ReportDataModel
+{
+    public string DatasetName { get; init; } = "Теплотехнический расчёт";
+    public CalculationType CalculationType { get; init; }
+    public string? Comment { get; init; }
+    public DateTimeOffset ExecutedAt { get; init; } = DateTimeOffset.UtcNow;
+    public string? OwnerId { get; init; }
+    public HeatBalanceResult Result { get; init; } = default!;
+}
+
+public sealed class DirectReportRequest
+{
+    public string Format { get; init; } = "pdf";
+    public string? DatasetName { get; init; }
+    public CalculationType CalculationType { get; init; }
+    public HeatBalanceResult Result { get; init; } = default!;
+    public string? Comment { get; init; }
+}
