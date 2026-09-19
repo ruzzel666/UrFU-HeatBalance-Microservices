@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HeatBalance.Contracts;
 using HeatBalance.Math;
 
@@ -31,6 +32,14 @@ public static class ReportFormatParser
     }
 }
 
+public sealed record ReportInputParameterItem(
+    string Category,
+    string Key,
+    string Name,
+    string Value,
+    string Unit,
+    string? Description = null);
+
 public sealed class ReportDataModel
 {
     public string DatasetName { get; init; } = "Теплотехнический расчёт";
@@ -39,6 +48,15 @@ public sealed class ReportDataModel
     public DateTimeOffset ExecutedAt { get; init; } = DateTimeOffset.UtcNow;
     public string? OwnerId { get; init; }
     public HeatBalanceResult Result { get; init; } = default!;
+    public JsonElement? InputParameters { get; init; }
+    public string? RawInputJson { get; init; }
+    public Dictionary<string, string>? ChartImages { get; init; }
+
+    /// <summary>
+    /// Разобранный структурированный список исходных технологических параметров.
+    /// </summary>
+    public List<ReportInputParameterItem> ParsedInputParameters =>
+        ReportInputParser.ExtractParameters(CalculationType, InputParameters, RawInputJson);
 }
 
 public sealed class DirectReportRequest
@@ -47,5 +65,8 @@ public sealed class DirectReportRequest
     public string? DatasetName { get; init; }
     public CalculationType CalculationType { get; init; }
     public HeatBalanceResult Result { get; init; } = default!;
+    public JsonElement? InputParameters { get; init; }
+    public string? RawInputJson { get; init; }
+    public Dictionary<string, string>? ChartImages { get; init; }
     public string? Comment { get; init; }
 }

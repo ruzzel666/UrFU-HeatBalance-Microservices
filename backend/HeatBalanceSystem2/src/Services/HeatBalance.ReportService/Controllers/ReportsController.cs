@@ -118,7 +118,10 @@ public sealed class ReportsController : ControllerBase
                 Comment = request.Comment,
                 ExecutedAt = DateTimeOffset.UtcNow,
                 OwnerId = User.Identity?.Name,
-                Result = request.Result
+                Result = request.Result,
+                InputParameters = request.InputParameters,
+                RawInputJson = request.RawInputJson,
+                ChartImages = request.ChartImages
             };
 
             var bytes = exporter.Generate(model);
@@ -151,6 +154,7 @@ public sealed class ReportsController : ControllerBase
             CalculationType = dataset.CalculationType,
             Comment = dataset.Comment,
             ExecutedAt = run.ExecutedAt,
+            RawInputJson = dataset.InputJson,
             Result = result
         };
     }

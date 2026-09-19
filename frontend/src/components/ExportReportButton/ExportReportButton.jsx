@@ -67,8 +67,50 @@ const FORMAT_ITEMS = [
   },
 ];
 
+/**
+ * Захват SVG-элемента из DOM в формате Base64 PNG для вставки в Excel.
+ */
+async function captureSvgElement(selector) {
+  try {
+    const svg = document.querySelector(selector);
+    if (!svg) return null;
+
+    const xml = new XMLSerializer().serializeToString(svg);
+    const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+
+    return await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = svg.clientWidth || 960;
+          canvas.height = svg.clientHeight || 440;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/png'));
+        } catch {
+          URL.revokeObjectURL(url);
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  } catch {
+    return null;
+  }
+}
+
 export default function ExportReportButton({
   data,
+  inputData,
   runId,
   datasetName = 'Расчёт теплового баланса',
   calculationType = 2,
@@ -89,12 +131,22 @@ export default function ExportReportButton({
       if (runId) {
         await exportReportByRun(runId, format);
       } else {
+        const chartImages = {};
+        if (format === 'excel' || format === 'pdf') {
+          const sankeyPng = await captureSvgElement('.sankey-wrapper svg, .sankey-container svg');
+          if (sankeyPng) {
+            chartImages.sankey = sankeyPng;
+          }
+        }
+
         await exportReportDirect({
           format,
           datasetName,
           calculationType,
           result: data,
           comment,
+          inputParameters: inputData,
+          chartImages: Object.keys(chartImages).length > 0 ? chartImages : undefined,
         });
       }
       message.success(`Отчёт (${format.toUpperCase()}) успешно сформирован и загружен!`);

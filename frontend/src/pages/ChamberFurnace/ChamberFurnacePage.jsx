@@ -240,6 +240,7 @@ export default function ChamberFurnacePage() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
+  const [lastInput, setLastInput] = useState(null);
   const [messageApi, contextHolder] = message.useMessage();
   const location = useLocation();
   const navigate = useNavigate();
@@ -311,6 +312,7 @@ export default function ChamberFurnacePage() {
       }
 
       const data = await calculateChamberFurnace(calculationInput);
+      setLastInput(calculationInput);
       setResults(data);
     } catch {
       messageApi.error('Ошибка при отправке данных');
@@ -424,7 +426,7 @@ export default function ChamberFurnacePage() {
           <Tag color="volcano" className="page-header-tag">Расчёт выполнен</Tag>
         </div>
 
-        <ResultsView data={results} onBack={() => setResults(null)} />
+        <ResultsView data={results} inputData={lastInput} onBack={() => setResults(null)} />
       </div>
     );
   }

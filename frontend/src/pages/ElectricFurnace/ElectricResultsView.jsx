@@ -18,9 +18,9 @@ const { Title, Text } = Typography;
 
 /**
  * Компонент отображения результатов расчёта электрической сушильной печи.
- * @param {{ data: object, onBack: () => void }} props
+ * @param {{ data: object, inputData?: object, onBack: () => void }} props
  */
-export default function ElectricResultsView({ data, onBack }) {
+export default function ElectricResultsView({ data, inputData, onBack }) {
   const [viewMode, setViewMode] = useState('grid');
   const {
     totalInputKJPerHour,
@@ -59,6 +59,7 @@ export default function ElectricResultsView({ data, onBack }) {
           </a>
           <ExportReportButton
             data={data}
+            inputData={inputData}
             calculationType={3}
             datasetName="Электрическая сушильная печь"
             id="btn-export-pdf"
@@ -163,6 +164,7 @@ export default function ElectricResultsView({ data, onBack }) {
         </a>
         <ExportReportButton
           data={data}
+          inputData={inputData}
           calculationType={3}
           datasetName="Электрическая сушильная печь"
           id="btn-export-pdf"

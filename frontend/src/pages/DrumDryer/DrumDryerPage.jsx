@@ -142,6 +142,7 @@ export default function DrumDryerPage() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
+  const [lastInput, setLastInput] = useState(null);
   const [messageApi, contextHolder] = message.useMessage();
   const location = useLocation();
   const navigate = useNavigate();
@@ -213,6 +214,7 @@ export default function DrumDryerPage() {
       }
 
       const data = await calculateDrumDryer(calculationInput);
+      setLastInput(calculationInput);
       setResults(data);
     } catch {
       messageApi.error('Ошибка при отправке данных');
@@ -312,7 +314,7 @@ export default function DrumDryerPage() {
           <Tag color="volcano" className="page-header-tag">Расчёт выполнен</Tag>
         </div>
 
-        <DrumDryerResultsView data={results} onBack={() => setResults(null)} />
+        <DrumDryerResultsView data={results} inputData={lastInput} onBack={() => setResults(null)} />
       </div>
     );
   }

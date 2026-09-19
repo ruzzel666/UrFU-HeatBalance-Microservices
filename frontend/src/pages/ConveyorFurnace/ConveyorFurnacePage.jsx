@@ -182,6 +182,7 @@ export default function ConveyorFurnacePage() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
+  const [lastInput, setLastInput] = useState(null);
   const [messageApi, contextHolder] = message.useMessage();
   const location = useLocation();
   const navigate = useNavigate();
@@ -379,6 +380,7 @@ export default function ConveyorFurnacePage() {
       }
 
       const data = await calculateConveyor(calculationInput);
+      setLastInput(calculationInput);
       setResults(data);
     } catch (err) {
       console.error('Error sending conveyor calculation:', err);
@@ -487,7 +489,7 @@ export default function ConveyorFurnacePage() {
           <Tag color="volcano" className="page-header-tag">Расчёт выполнен</Tag>
         </div>
 
-        <ConveyorResultsView data={results} onBack={() => setResults(null)} />
+        <ConveyorResultsView data={results} inputData={lastInput} onBack={() => setResults(null)} />
       </div>
     );
   }

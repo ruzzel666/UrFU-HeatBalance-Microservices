@@ -28,9 +28,9 @@ function fmt(num) {
 
 /**
  * Компонент отображения результатов расчёта камерной печи.
- * @param {{ data: object, onBack: () => void }} props
+ * @param {{ data: object, inputData?: object, onBack: () => void }} props
  */
-export default function ResultsView({ data, onBack }) {
+export default function ResultsView({ data, inputData, onBack }) {
   const [balanceMode, setBalanceMode] = useState('no-recirc');
   const [viewMode, setViewMode] = useState('grid');
 
@@ -194,6 +194,7 @@ export default function ResultsView({ data, onBack }) {
         </a>
         <ExportReportButton
           data={data}
+          inputData={inputData}
           calculationType={2}
           datasetName="Камерная сушильная печь"
           id="btn-export-pdf"

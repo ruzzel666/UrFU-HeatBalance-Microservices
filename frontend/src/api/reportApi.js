@@ -176,6 +176,8 @@ export async function exportReportDirect(payload) {
       calculationType,
       result,
       comment,
+      inputParameters: payload.inputParameters,
+      chartImages: payload.chartImages,
     },
     {
       responseType: 'blob',

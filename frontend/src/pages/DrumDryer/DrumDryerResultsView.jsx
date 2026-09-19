@@ -25,7 +25,11 @@ function fmt(num) {
   });
 }
 
-export default function DrumDryerResultsView({ data, onBack }) {
+/**
+ * Компонент отображения результатов расчёта сушильного барабана.
+ * @param {{ data: object, inputData?: object, onBack: () => void }} props
+ */
+export default function DrumDryerResultsView({ data, inputData, onBack }) {
   const [balanceMode, setBalanceMode] = useState('no-recirc');
   const [viewMode, setViewMode] = useState('grid');
 
@@ -161,6 +165,7 @@ export default function DrumDryerResultsView({ data, onBack }) {
         </a>
         <ExportReportButton
           data={data}
+          inputData={inputData}
           calculationType={4}
           datasetName="Сушильный барабан"
           id="btn-export-drum-pdf"

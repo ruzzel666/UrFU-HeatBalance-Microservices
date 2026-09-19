@@ -35,6 +35,8 @@ public sealed class JsonReportExporter : IReportExporter
                 comment = model.Comment,
                 ownerId = model.OwnerId
             },
+            inputParameters = model.ParsedInputParameters,
+            rawInputParameters = model.InputParameters,
             summary = new
             {
                 totalInputKJPerHour = model.Result.TotalInputKJPerHour,
@@ -44,12 +46,12 @@ public sealed class JsonReportExporter : IReportExporter
                 efficiency = model.Result.Efficiency,
                 efficiencyPercent = model.Result.Efficiency * 100
             },
+            kpis = model.Result.Summary,
             components = model.Result.Components,
             notes = model.Result.Notes,
             fuelCombustion = model.Result.FuelCombustion,
             heatBalanceNoRecirculation = model.Result.HeatBalanceNoRecirculation,
-            heatBalanceWithRecirculation = model.Result.HeatBalanceWithRecirculation,
-            chamberSummary = model.Result.Summary
+            heatBalanceWithRecirculation = model.Result.HeatBalanceWithRecirculation
         };
 
         return JsonSerializer.SerializeToUtf8Bytes(exportDto, JsonOptions);
