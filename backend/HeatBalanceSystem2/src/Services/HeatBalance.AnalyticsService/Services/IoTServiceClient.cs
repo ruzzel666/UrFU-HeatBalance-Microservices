@@ -10,7 +10,8 @@ public record IoTGroupDto(
     int CalculationType,
     Guid DatasetId,
     List<Guid> DeviceIds,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    string? OwnerId = null
 );
 
 public record IoTGroupLogDto(
@@ -36,7 +37,8 @@ public record IoTDeviceDto(
     Guid DatasetId,
     int SensorType,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? LastSeenAt
+    DateTimeOffset? LastSeenAt,
+    string? OwnerId = null
 );
 
 public record IoTTelemetryLogDto(

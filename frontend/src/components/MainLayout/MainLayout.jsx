@@ -13,6 +13,8 @@ import {
   ThunderboltOutlined,
   ApiOutlined,
   FundOutlined,
+  BookOutlined,
+  ExportOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
@@ -89,10 +91,7 @@ export default function MainLayout() {
         </span>
       ),
     },
-  ];
-
-  if (isAdmin) {
-    activeMenuItems.push({
+    {
       key: '/analytics',
       icon: <FundOutlined />,
       label: (
@@ -103,7 +102,10 @@ export default function MainLayout() {
           </Tag>
         </span>
       ),
-    });
+    },
+  ];
+
+  if (isAdmin) {
     activeMenuItems.push({
       key: '/admin',
       icon: <SettingOutlined />,
@@ -158,7 +160,36 @@ export default function MainLayout() {
 
   const currentKey = '/' + location.pathname.split('/').filter(Boolean).slice(0, 1).join('/');
 
+  const getDocsUrl = () => {
+    return import.meta.env.VITE_DOCS_URL || 'https://heatbalance.online';
+  };
+
+  const getBottomMenuItems = (isDesktopExpanded) => [
+    {
+      key: '/settings',
+      icon: <SettingOutlined />,
+      label: 'Настройки',
+    },
+    {
+      key: 'docs',
+      icon: isDesktopExpanded ? null : <BookOutlined />,
+      title: 'Документация',
+      className: `docs-menu-item ${isDesktopExpanded ? 'docs-no-icon' : ''}`,
+      label: (
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', paddingRight: 4 }}>
+          <span>Документация</span>
+          <ExportOutlined className="docs-external-icon" style={{ fontSize: 12, opacity: 0.7, marginLeft: 6 }} />
+        </span>
+      ),
+    },
+  ];
+
   const handleMenuClick = ({ key }) => {
+    if (key === 'docs') {
+      window.open(getDocsUrl(), '_blank', 'noopener,noreferrer');
+      if (isMobile) setDrawerOpen(false);
+      return;
+    }
     navigate(key);
     if (isMobile) setDrawerOpen(false);
   };
@@ -197,18 +228,12 @@ export default function MainLayout() {
         className="sider-menu"
       />
 
-      {/* Settings Menu Item */}
+      {/* Bottom Menu Items: Settings & Documentation */}
       <div className="sider-settings-divider" style={{ height: '1px', margin: '4px 20px 8px', background: 'rgba(255, 255, 255, 0.08)' }} />
       <Menu
         mode="inline"
         selectedKeys={[currentKey]}
-        items={[
-          {
-            key: '/settings',
-            icon: <SettingOutlined />,
-            label: 'Настройки',
-          }
-        ]}
+        items={getBottomMenuItems(false)}
         onClick={handleMenuClick}
         className="sider-settings-menu"
         style={{ background: 'transparent', borderInlineEnd: 'none', padding: '0 8px', marginBottom: '8px' }}
@@ -260,13 +285,7 @@ export default function MainLayout() {
           <Menu
             mode="inline"
             selectedKeys={[currentKey]}
-            items={[
-              {
-                key: '/settings',
-                icon: <SettingOutlined />,
-                label: 'Настройки',
-              }
-            ]}
+            items={getBottomMenuItems(!collapsed)}
             onClick={handleMenuClick}
             className="sider-settings-menu"
             style={{ background: 'transparent', borderInlineEnd: 'none', padding: '0 8px', marginBottom: '8px' }}

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using HeatBalance.AnalyticsService.Models;
 using HeatBalance.AnalyticsService.Services;
 using HeatBalance.Contracts;
@@ -9,7 +10,7 @@ namespace HeatBalance.AnalyticsService.Controllers;
 
 [ApiController]
 [Route("api/v1/analytics")]
-[Authorize(Policy = AuthPolicies.Admin)]
+[Authorize]
 public sealed class AnalyticsController : ControllerBase
 {
     private readonly AnalyticsEngine _engine;
@@ -28,8 +29,12 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] int? days,
         CancellationToken ct)
     {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, days);
 
         return Ok(_engine.GetSummary(filtered));
@@ -43,8 +48,12 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] int windowSize = 5,
         CancellationToken ct = default)
     {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, days);
 
         return Ok(_engine.GetEfficiencyTrend(filtered, windowSize));
@@ -57,8 +66,12 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] int? days,
         CancellationToken ct)
     {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, days);
 
         return Ok(_engine.DetectAnomalies(filtered));
@@ -71,8 +84,12 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] double threshold = 15.0,
         CancellationToken ct = default)
     {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, null);
 
         return Ok(_engine.GetDegradationForecast(filtered, threshold));
@@ -84,8 +101,12 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] int? calculationType,
         CancellationToken ct)
     {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, null);
 
         return Ok(_engine.GenerateRecommendations(filtered));
@@ -136,6 +157,11 @@ public sealed class AnalyticsController : ControllerBase
         }
 
         return filtered.ToList();
+    }
+
+    private string? GetUserId()
+    {
+        return User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
     }
 
     private string GetUserToken()

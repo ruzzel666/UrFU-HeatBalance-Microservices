@@ -29,12 +29,13 @@ public sealed class RunsController : ControllerBase
 
     [HttpGet]
     [Authorize(Policy = AuthPolicies.RunsRead)]
-    public async Task<ActionResult<List<CalculationRunDto>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<List<CalculationRunDto>>> GetAll([FromQuery] bool all = false, CancellationToken ct = default)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var query = _db.CalculationRuns.AsQueryable();
 
-        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
+        if (!canViewAll)
             query = query.Where(x => x.OwnerId == userId);
 
         var items = (await query.ToListAsync(ct)).OrderByDescending(x => x.ExecutedAt).ToList();
@@ -43,6 +44,7 @@ public sealed class RunsController : ControllerBase
             {
                 Id = x.Id,
                 InputDataSetId = x.InputDataSetId,
+                OwnerId = x.OwnerId,
                 ExecutedAt = x.ExecutedAt,
                 ResultJson = x.ResultJson,
                 Notes = x.Notes
@@ -106,6 +108,7 @@ public sealed class RunsController : ControllerBase
         {
             Id = run.Id,
             InputDataSetId = run.InputDataSetId,
+            OwnerId = run.OwnerId,
             ExecutedAt = run.ExecutedAt,
             ResultJson = run.ResultJson,
             Notes = run.Notes
@@ -114,12 +117,13 @@ public sealed class RunsController : ControllerBase
 
     [HttpGet("by-dataset/{datasetId:guid}")]
     [Authorize(Policy = AuthPolicies.RunsRead)]
-    public async Task<ActionResult<List<CalculationRunDto>>> GetByDataset(Guid datasetId, CancellationToken ct)
+    public async Task<ActionResult<List<CalculationRunDto>>> GetByDataset(Guid datasetId, [FromQuery] bool all = false, CancellationToken ct = default)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var query = _db.CalculationRuns.Where(x => x.InputDataSetId == datasetId);
 
-        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
+        if (!canViewAll)
             query = query.Where(x => x.OwnerId == userId);
 
         var items = await query.ToListAsync(ct);
@@ -129,6 +133,7 @@ public sealed class RunsController : ControllerBase
             {
                 Id = x.Id,
                 InputDataSetId = x.InputDataSetId,
+                OwnerId = x.OwnerId,
                 ExecutedAt = x.ExecutedAt,
                 ResultJson = x.ResultJson,
                 Notes = x.Notes
@@ -183,6 +188,7 @@ public sealed class RunsController : ControllerBase
         {
             Id = run.Id,
             InputDataSetId = run.InputDataSetId,
+            OwnerId = run.OwnerId,
             ExecutedAt = run.ExecutedAt,
             ResultJson = run.ResultJson,
             Notes = run.Notes

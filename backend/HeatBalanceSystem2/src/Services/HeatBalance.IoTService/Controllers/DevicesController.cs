@@ -23,12 +23,13 @@ public sealed class DevicesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<IoTDevice>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<List<IoTDevice>>> GetAll([FromQuery] bool all = false, CancellationToken ct = default)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var query = _dbContext.Devices.AsQueryable();
 
-        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
+        if (!canViewAll)
         {
             query = query.Where(x => x.OwnerId == userId);
         }

@@ -49,12 +49,13 @@ public sealed class DeviceGroupsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<DeviceGroup>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<List<DeviceGroup>>> GetAll([FromQuery] bool all = false, CancellationToken ct = default)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         var query = _dbContext.DeviceGroups.AsQueryable();
 
-        if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
+        if (!canViewAll)
         {
             query = query.Where(x => x.OwnerId == userId);
         }

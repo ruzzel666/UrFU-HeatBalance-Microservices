@@ -4,6 +4,7 @@ public sealed class CalculationRunDto
 {
     public Guid Id { get; set; }
     public Guid InputDataSetId { get; set; }
+    public string OwnerId { get; set; } = string.Empty;
     public DateTimeOffset ExecutedAt { get; set; }
     public string ResultJson { get; set; } = "{}";
     public string? Notes { get; set; }

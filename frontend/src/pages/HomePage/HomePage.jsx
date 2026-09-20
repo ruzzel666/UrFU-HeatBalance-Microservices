@@ -11,6 +11,8 @@ import {
   FolderOpenOutlined,
   DeleteOutlined,
   EditOutlined,
+  BookOutlined,
+  ExportOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { getDatasets, deleteDataset } from '../../api/datasetApi';
@@ -286,6 +288,19 @@ export default function HomePage() {
             промышленных сушильных печей. Вводите исходные данные —
             получайте полный расчёт с визуализацией результатов.
           </Paragraph>
+          <div style={{ marginTop: 20 }}>
+            <Button
+              type="default"
+              href={import.meta.env.VITE_DOCS_URL || 'https://heatbalance.online'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hero-docs-btn"
+            >
+              <BookOutlined className="hero-docs-icon-mobile" />
+              <span>Документация платформы</span>
+              <ExportOutlined className="hero-docs-external-icon" />
+            </Button>
+          </div>
         </div>
       </section>
 

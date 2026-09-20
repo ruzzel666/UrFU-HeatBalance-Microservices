@@ -1,7 +1,25 @@
 import axiosInstance, { getUseMocks } from './axiosInstance';
 
-// Mock data for IoT panel when VITE_USE_MOCKS is enabled or offline
-const MOCK_DEVICES = [
+function getUserKey() {
+  try {
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      const payload = JSON.parse(jsonPayload);
+      return payload.sub || payload.nameid || payload.unique_name || localStorage.getItem('username') || 'default_user';
+    }
+  } catch {
+    // fallback
+  }
+  return localStorage.getItem('username') || 'default_user';
+}
+
+// Default mock devices for initial demo accounts only
+const DEFAULT_MOCK_DEVICES = [
   {
     id: 'd1e2f3a4-b5c6-7d8e-9f0a-1b2c3d4e5f6a',
     name: 'Электропечь №1 (Главный цех)',
@@ -22,6 +40,48 @@ const MOCK_DEVICES = [
   }
 ];
 
+function getStoredDevices() {
+  const key = `mock_iot_devices_${getUserKey()}`;
+  const stored = localStorage.getItem(key);
+  if (stored !== null) {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return [];
+    }
+  }
+  // Initialize default mock devices only for demo admin/default user
+  const user = getUserKey();
+  if (user === 'admin' || user === 'default_user') {
+    localStorage.setItem(key, JSON.stringify(DEFAULT_MOCK_DEVICES));
+    return [...DEFAULT_MOCK_DEVICES];
+  }
+  return [];
+}
+
+function saveStoredDevices(devices) {
+  const key = `mock_iot_devices_${getUserKey()}`;
+  localStorage.setItem(key, JSON.stringify(devices));
+}
+
+function getStoredGroups() {
+  const key = `mock_iot_groups_${getUserKey()}`;
+  const stored = localStorage.getItem(key);
+  if (stored !== null) {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function saveStoredGroups(groups) {
+  const key = `mock_iot_groups_${getUserKey()}`;
+  localStorage.setItem(key, JSON.stringify(groups));
+}
+
 const MOCK_TELEMETRY = [
   {
     id: 't1a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c',
@@ -41,16 +101,19 @@ const MOCK_TELEMETRY = [
   }
 ];
 
-export async function getDevices() {
+export async function getDevices(all = false) {
   if (getUseMocks()) {
-    return Promise.resolve(MOCK_DEVICES);
+    return Promise.resolve(getStoredDevices());
   }
-  const response = await axiosInstance.get('/iot/devices');
+  const response = await axiosInstance.get('/iot/devices', {
+    params: all ? { all: true } : {}
+  });
   return response.data;
 }
 
 export async function createDevice(deviceData) {
   if (getUseMocks()) {
+    const devices = getStoredDevices();
     const newDevice = {
       id: Math.random().toString(36).substr(2, 9),
       name: deviceData.name,
@@ -60,7 +123,8 @@ export async function createDevice(deviceData) {
       createdAt: new Date().toISOString(),
       lastSeenAt: null
     };
-    MOCK_DEVICES.push(newDevice);
+    devices.push(newDevice);
+    saveStoredDevices(devices);
     return Promise.resolve(newDevice);
   }
   const response = await axiosInstance.post('/iot/devices', deviceData);
@@ -94,8 +158,10 @@ export async function sendTelemetry(accessToken, payloadJson) {
 
 export async function updateDevice(deviceId, data) {
   if (getUseMocks()) {
-    const device = MOCK_DEVICES.find(d => d.id === deviceId);
+    const devices = getStoredDevices();
+    const device = devices.find(d => d.id === deviceId);
     if (device) Object.assign(device, data);
+    saveStoredDevices(devices);
     return Promise.resolve(device);
   }
   const response = await axiosInstance.put(`/iot/devices/${deviceId}`, data);
@@ -104,33 +170,38 @@ export async function updateDevice(deviceId, data) {
 
 export async function deleteDevice(deviceId) {
   if (getUseMocks()) {
-    const idx = MOCK_DEVICES.findIndex(d => d.id === deviceId);
-    if (idx !== -1) MOCK_DEVICES.splice(idx, 1);
+    const devices = getStoredDevices();
+    const idx = devices.findIndex(d => d.id === deviceId);
+    if (idx !== -1) {
+      devices.splice(idx, 1);
+      saveStoredDevices(devices);
+    }
     return Promise.resolve(true);
   }
   const response = await axiosInstance.delete(`/iot/devices/${deviceId}`);
   return response.data;
 }
 
-// Device Group APIs
-const MOCK_GROUPS = [];
-
-export async function getDeviceGroups() {
+export async function getDeviceGroups(all = false) {
   if (getUseMocks()) {
-    return Promise.resolve(MOCK_GROUPS);
+    return Promise.resolve(getStoredGroups());
   }
-  const response = await axiosInstance.get('/iot/groups');
+  const response = await axiosInstance.get('/iot/groups', {
+    params: all ? { all: true } : {}
+  });
   return response.data;
 }
 
 export async function createDeviceGroup(groupData) {
   if (getUseMocks()) {
+    const groups = getStoredGroups();
     const newGroup = {
       id: Math.random().toString(36).substr(2, 9),
       ...groupData,
       createdAt: new Date().toISOString()
     };
-    MOCK_GROUPS.push(newGroup);
+    groups.push(newGroup);
+    saveStoredGroups(groups);
     return Promise.resolve(newGroup);
   }
   const response = await axiosInstance.post('/iot/groups', groupData);
@@ -139,8 +210,12 @@ export async function createDeviceGroup(groupData) {
 
 export async function deleteDeviceGroup(groupId) {
   if (getUseMocks()) {
-    const idx = MOCK_GROUPS.findIndex(g => g.id === groupId);
-    if (idx !== -1) MOCK_GROUPS.splice(idx, 1);
+    const groups = getStoredGroups();
+    const idx = groups.findIndex(g => g.id === groupId);
+    if (idx !== -1) {
+      groups.splice(idx, 1);
+      saveStoredGroups(groups);
+    }
     return Promise.resolve(true);
   }
   const response = await axiosInstance.delete(`/iot/groups/${groupId}`);
@@ -149,8 +224,10 @@ export async function deleteDeviceGroup(groupId) {
 
 export async function updateDeviceGroup(groupId, data) {
   if (getUseMocks()) {
-    const group = MOCK_GROUPS.find(g => g.id === groupId);
+    const groups = getStoredGroups();
+    const group = groups.find(g => g.id === groupId);
     if (group) Object.assign(group, data);
+    saveStoredGroups(groups);
     return Promise.resolve(group);
   }
   const response = await axiosInstance.put(`/iot/groups/${groupId}`, data);
@@ -178,4 +255,3 @@ export async function getGroupHistory(groupId) {
   const response = await axiosInstance.get(`/iot/groups/${groupId}/history`);
   return response.data;
 }
-

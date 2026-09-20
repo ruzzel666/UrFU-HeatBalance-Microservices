@@ -120,7 +120,8 @@
   flex: 1;
 }
 
-.sider-menu .ant-menu-item {
+.sider-menu .ant-menu-item,
+.sider-settings-menu .ant-menu-item {
   margin: 2px 0 !important;
   border-radius: 8px !important;
   color: rgba(255, 255, 255, 0.65) !important;
@@ -130,19 +131,33 @@
   font-weight: 500;
 }
 
-.sider-menu .ant-menu-item:hover {
+.sider-menu .ant-menu-item:hover,
+.sider-settings-menu .ant-menu-item:hover {
   color: #fff !important;
   background: rgba(255, 255, 255, 0.08) !important;
 }
 
-.sider-menu .ant-menu-item-selected {
+.sider-menu .ant-menu-item-selected,
+.sider-settings-menu .ant-menu-item-selected {
   background: linear-gradient(135deg, rgba(232, 89, 12, 0.85) 0%, rgba(250, 140, 22, 0.75) 100%) !important;
   color: #fff !important;
   box-shadow: 0 2px 8px rgba(232, 89, 12, 0.3);
 }
 
-.sider-menu .ant-menu-item .anticon {
+.sider-menu .ant-menu-item .anticon,
+.sider-settings-menu .ant-menu-item .anticon {
   font-size: 17px !important;
+}
+
+/* Documentation External Link Icon */
+.docs-external-icon {
+  transition: transform 0.2s ease, opacity 0.2s ease, color 0.2s ease;
+}
+
+.sider-settings-menu .ant-menu-item:hover .docs-external-icon {
+  opacity: 1 !important;
+  color: #ff7a45;
+  transform: translate(2px, -2px);
 }
 
 /* ===== Sider Footer ===== */
@@ -364,6 +379,15 @@
 
 .sider-settings-menu .ant-menu-item:hover .anticon {
   color: #ffffff !important;
+}
+
+.sider-settings-menu .ant-menu-item.docs-no-icon {
+  padding-left: 16px !important;
+  padding-right: 14px !important;
+}
+
+.sider-settings-menu .ant-menu-item.docs-no-icon .ant-menu-title-content {
+  width: 100%;
 }
 
 @media (max-width: 480px) {

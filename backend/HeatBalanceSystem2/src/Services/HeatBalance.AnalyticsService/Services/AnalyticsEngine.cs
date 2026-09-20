@@ -77,13 +77,23 @@ public sealed class AnalyticsEngine
         _logger = logger;
     }
 
-    public async Task<List<CalculationDataRecord>> FetchAllRecordsAsync(string userToken, CancellationToken ct = default)
+    public async Task<List<CalculationDataRecord>> FetchAllRecordsAsync(string userToken, string? userId = null, CancellationToken ct = default)
     {
         var records = new List<CalculationDataRecord>();
 
         // 1. Fetch standard runs from RunService and join with DatasetService metadata
         var runs = await _runServiceClient.GetAllRunsAsync(userToken, ct);
+        if (!string.IsNullOrEmpty(userId))
+        {
+            runs = runs.Where(r => string.Equals(r.OwnerId, userId, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
         var datasets = await _datasetServiceClient.GetAllDatasetsAsync(userToken, ct);
+        if (!string.IsNullOrEmpty(userId))
+        {
+            datasets = datasets.Where(d => string.Equals(d.OwnerId, userId, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
         var datasetMap = datasets.ToDictionary(d => d.Id);
         var handledDatasetIds = new HashSet<Guid>();
 
@@ -137,6 +147,11 @@ public sealed class AnalyticsEngine
 
         // 3. Fetch IoT groups and group history
         var groups = await _ioTServiceClient.GetGroupsAsync(userToken, ct);
+        if (!string.IsNullOrEmpty(userId))
+        {
+            groups = groups.Where(g => string.IsNullOrEmpty(g.OwnerId) || string.Equals(g.OwnerId, userId, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
         foreach (var group in groups)
         {
             var history = await _ioTServiceClient.GetGroupHistoryAsync(group.Id, userToken, ct);
@@ -156,8 +171,13 @@ public sealed class AnalyticsEngine
             }
         }
 
-        // 3. Fetch IoT devices and telemetry logs
+        // 4. Fetch IoT devices and telemetry logs
         var devices = await _ioTServiceClient.GetDevicesAsync(userToken, ct);
+        if (!string.IsNullOrEmpty(userId))
+        {
+            devices = devices.Where(d => string.IsNullOrEmpty(d.OwnerId) || string.Equals(d.OwnerId, userId, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
         foreach (var dev in devices)
         {
             var telemetry = await _ioTServiceClient.GetDeviceTelemetryAsync(dev.Id, userToken, ct);
