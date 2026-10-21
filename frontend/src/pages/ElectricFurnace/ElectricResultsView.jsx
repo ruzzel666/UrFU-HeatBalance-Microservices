@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, Statistic, Row, Col, Typography, Button, Alert, Segmented } from 'antd';
+import { Card, Statistic, Row, Col, Typography, Alert, Segmented } from 'antd';
 import {
   FireOutlined,
   ThunderboltOutlined,

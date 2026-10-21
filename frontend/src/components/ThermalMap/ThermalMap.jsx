@@ -1,14 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Typography, Space, Segmented, Checkbox, Tag, Tooltip, Badge } from 'antd';
-import {
-  FireOutlined,
-  CompassOutlined,
-  EyeOutlined,
-  DashboardOutlined,
-  CheckCircleOutlined,
-  WarningOutlined,
-  InfoCircleOutlined,
-} from '@ant-design/icons';
+import { Typography, Space, Segmented, Checkbox, Tag, Badge } from 'antd';
+import { CompassOutlined } from '@ant-design/icons';
 import './ThermalMap.css';
 
 const { Text } = Typography;
@@ -631,7 +623,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           <span className="thermal-metric-value" style={{ color: '#f59e0b' }}>
             {Math.round(p.tExhaust)} °C
           </span>
-          <span className="thermal-metric-note">Энтальпия дымоотвода ($Q_2$)</span>
+          <span className="thermal-metric-note">Энтальпия дымоотвода (Q₂)</span>
         </div>
 
         <div className="thermal-metric-card">
@@ -643,7 +635,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         </div>
 
         <div className={`thermal-metric-card ${isCasingSafe ? '' : 'warning-card'}`}>
-          <span className="thermal-metric-label">Температура кожуха ($T_{\text{кож}}$)</span>
+          <span className="thermal-metric-label">Температура кожуха (Tкож)</span>
           <span className="thermal-metric-value" style={{ color: isCasingSafe ? '#10b981' : '#ef4444' }}>
             {p.tCasing} °C
           </span>

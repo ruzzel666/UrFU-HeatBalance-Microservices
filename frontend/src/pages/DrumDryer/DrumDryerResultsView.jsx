@@ -1,4 +1,4 @@
-import { Card, Statistic, Row, Col, Segmented, Typography, Collapse, Table, Tag, Button } from 'antd';
+import { Card, Statistic, Row, Col, Segmented, Typography, Collapse, Table, Tag } from 'antd';
 import {
   FireOutlined,
   ThunderboltOutlined,
