@@ -12,6 +12,7 @@ import ResultsTable from '../../components/ResultsTable/ResultsTable';
 import HeatBalanceChart from '../../components/HeatBalanceChart/HeatBalanceChart';
 import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
 import SankeyChart from '../../components/SankeyChart/SankeyChart';
+import ThermalMap from '../../components/ThermalMap/ThermalMap';
 import ExportReportButton from '../../components/ExportReportButton';
 
 const { Title, Text } = Typography;
@@ -245,7 +246,8 @@ export default function ElectricResultsView({ data, inputData, onBack }) {
             <Segmented
               options={[
                 { label: 'Таблица и график', value: 'grid' },
-                { label: 'Диаграмма Санкея', value: 'sankey' },
+                { label: 'Диаграмма Санки', value: 'sankey' },
+                { label: '🌡️ Тепловая карта', value: 'thermal-map' },
               ]}
               value={viewMode}
               onChange={setViewMode}
@@ -254,7 +256,7 @@ export default function ElectricResultsView({ data, inputData, onBack }) {
           </div>
         }
       >
-        {viewMode === 'grid' ? (
+        {viewMode === 'grid' && (
           <Row gutter={[24, 24]}>
             <Col xs={24} xl={14}>
               <ResultsTable
@@ -269,13 +271,21 @@ export default function ElectricResultsView({ data, inputData, onBack }) {
               />
             </Col>
           </Row>
-        ) : (
+        )}
+        {viewMode === 'sankey' && (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0', width: '100%' }}>
             <SankeyChart
               items={heatBalanceNoRecirculation.items}
               totalHeat={heatBalanceNoRecirculation.totalHeat}
             />
           </div>
+        )}
+        {viewMode === 'thermal-map' && (
+          <ThermalMap
+            furnaceType="electric"
+            data={data}
+            inputData={inputData}
+          />
         )}
       </Card>
     </div>
