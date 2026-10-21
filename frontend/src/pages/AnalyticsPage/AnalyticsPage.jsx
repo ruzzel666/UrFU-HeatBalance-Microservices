@@ -268,7 +268,7 @@ export default function AnalyticsPage() {
             <Col xs={24} sm={12} lg={6}>
               <Card className="analytics-kpi-card">
                 <Statistic
-                  title="Риск деградации оборудования"
+                  title="Деградация теплоизоляции (тренд КПД)"
                   value={degradation?.riskLevel === 'high' ? 'Высокий' : degradation?.riskLevel === 'medium' ? 'Средний' : 'Низкий'}
                   valueStyle={{ 
                     color: degradation?.riskLevel === 'high' ? '#ff4d4f' : degradation?.riskLevel === 'medium' ? '#fa8c16' : '#52c41a' 
@@ -278,8 +278,8 @@ export default function AnalyticsPage() {
                 <div style={{ marginTop: 8 }}>
                   <Text type="secondary" style={{ fontSize: 13 }}>
                     {degradation?.estimatedThresholdDate 
-                      ? `Снижение до 15%: ${new Date(degradation.estimatedThresholdDate).toLocaleDateString('ru-RU')}` 
-                      : 'Деградация не прогнозируется'}
+                      ? `Снижение КПД до 15%: ${new Date(degradation.estimatedThresholdDate).toLocaleDateString('ru-RU')}` 
+                      : 'Тренд стабилен, деградации нет'}
                   </Text>
                 </div>
               </Card>
@@ -299,18 +299,18 @@ export default function AnalyticsPage() {
 
             <Col xs={24} lg={8}>
               <Card 
-                title={<Space><AimOutlined /> Прогноз стабильности и ресурса</Space>} 
+                title={<Space><AimOutlined /> Оценка деградации теплоизоляции по тренду КПД (МНК)</Space>} 
                 className="analytics-card"
               >
                 <div style={{ marginBottom: 16 }}>
-                  <Text type="secondary">Скорость изменения КПД:</Text>
+                  <Text type="secondary">Скорость изменения КПД (наклон МНК):</Text>
                   <div style={{ fontSize: 20, fontWeight: 'bold', marginTop: 4 }}>
                     {(degradation?.currentSlope || 0) > 0 ? '+' : ''}{(degradation?.currentSlope || 0).toFixed(4)} % / расчёт
                   </div>
                 </div>
 
                 <div style={{ marginBottom: 20 }}>
-                  <Text type="secondary">Порог предупреждения:</Text>
+                  <Text type="secondary">Критический порог энергоэффективности:</Text>
                   <div style={{ marginTop: 4 }}>
                     <Tag color="volcano" style={{ fontSize: 13, padding: '4px 10px' }}>
                       η ≤ {degradation?.thresholdEfficiency || 15}%
@@ -320,15 +320,15 @@ export default function AnalyticsPage() {
 
                 {degradation?.estimatedThresholdDate ? (
                   <Alert
-                    message="Внимание: Прогнозируется снижения КПД!"
-                    description={`Экстраполяция тренда показывает возможное достижение порогового уровня к ${new Date(degradation.estimatedThresholdDate).toLocaleDateString('ru-RU')}. Рекомендуется провести техническое обслуживание.`}
+                    message="Внимание: Отрицательный тренд энергоэффективности!"
+                    description={`Экстраполяция линейного тренда МНК указывает на возможное снижение КПД до критического уровня к ${new Date(degradation.estimatedThresholdDate).toLocaleDateString('ru-RU')}. Рекомендуется инструментальный аудит тепловых потерь и состояния футеровки.`}
                     type="warning"
                     showIcon
                   />
                 ) : (
                   <Alert
-                    message="Оборудование работает штатно"
-                    description="Тренд эффективности стабилен. Деградация в ближайший период не прогнозируется."
+                    message="Теплоизоляция в норме"
+                    description="Тренд эффективности стабилен. Косвенных признаков термической деградации кладки не зафиксировано."
                     type="success"
                     showIcon
                   />
