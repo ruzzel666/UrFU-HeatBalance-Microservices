@@ -1,2 +1,10 @@
+# SSH Keys & Private Certificates
+*.pem
+heatbalance.pem
+*.key
+*.csr
+*.der
+certificate*
+
 # SSL Certificates (Secrets)
 nginx/ssl/
