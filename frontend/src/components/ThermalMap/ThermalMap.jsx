@@ -69,7 +69,14 @@ function isPointInPolygon(px, py, poly) {
   return inside;
 }
 
-export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputData = {} }) {
+export default function ThermalMap({
+  furnaceType = 'chamber',
+  data = {},
+  inputData = {},
+  sensors = [],
+  activeSensorId = null,
+  onSelectSensor = null,
+}) {
   const canvasRef = useRef(null);
   const [viewMode, setViewMode] = useState('longitudinal'); // 'longitudinal' | 'wall' | '3d'
   const [showIsotherms, setShowIsotherms] = useState(true);
@@ -91,7 +98,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
   const lastMousePosRef = useRef({ x: 0, y: 0 });
   const animFrameIdRef = useRef(null);
 
-  // Извлекаем характерные температуры и параметры в зависимости от типа печи
+  // Извлекаем характерные температуры и параметры в зависимости от типа печи с учётом показаний датчиков
   const thermalParams = useMemo(() => {
     const raw = inputData || {};
     const comb = data?.fuelCombustion || {};
@@ -103,12 +110,37 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
       maxCombustionTemp = comb.combustionHeat.theoreticalTemp.value * 0.75;
     }
 
+    // Извлечение живых показаний датчиков телеметрии
+    let liveMax = null;
+    let liveExhaust = null;
+    let liveInitial = null;
+    let liveFinal = null;
+    let liveCasing = null;
+
+    if (sensors && sensors.length > 0) {
+      sensors.forEach((s) => {
+        if (typeof s.value !== 'number') return;
+        const sid = (s.id || '').toLowerCase();
+        if (sid.includes('vault') || sid.includes('firing') || sid.includes('gas_inlet') || sid.includes('heater')) {
+          liveMax = s.value;
+        } else if (sid.includes('exhaust') || sid.includes('flue') || sid.includes('outlet_air')) {
+          liveExhaust = s.value;
+        } else if (sid.includes('inlet_material') || sid.includes('feed') || sid.includes('material_feed')) {
+          liveInitial = s.value;
+        } else if (sid.includes('workpiece') || sid.includes('outlet_material') || sid.includes('discharge') || sid.includes('basket')) {
+          liveFinal = s.value;
+        } else if (sid.includes('casing') || sid.includes('shell')) {
+          liveCasing = s.value;
+        }
+      });
+    }
+
     switch (furnaceType) {
       case 'conveyor': {
-        const tInitial = raw.initialTemp ?? 15;
-        const tFinal = raw.finalTemp ?? 85;
-        const tExhaust = raw.exhaustGasTemp ?? 130;
-        const tMax = Math.max(maxCombustionTemp, 900);
+        const tInitial = liveInitial ?? (raw.initialTemp ?? 15);
+        const tFinal = liveFinal ?? (raw.finalTemp ?? 85);
+        const tExhaust = liveExhaust ?? (raw.exhaustGasTemp ?? 130);
+        const tMax = liveMax ?? Math.max(maxCombustionTemp, 900);
         return {
           tMin: Math.min(tInitial, 20),
           tMax: tMax,
@@ -116,7 +148,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           tInitial,
           tFinal,
           tFurnace: tMax * 0.85,
-          tCasing: 52,
+          tCasing: liveCasing ?? 52,
           length: 16.0,
           height: 2.2,
           depth: 2.4,
@@ -124,9 +156,9 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         };
       }
       case 'drum': {
-        const tIn = raw.dryingAgentTempIn ?? 600;
-        const tOut = raw.dryingAgentTempOut ?? 120;
-        const tMatInit = raw.initialMaterialTemp ?? 15;
+        const tIn = liveMax ?? (raw.dryingAgentTempIn ?? 600);
+        const tOut = liveExhaust ?? (raw.dryingAgentTempOut ?? 120);
+        const tMatInit = liveInitial ?? (raw.initialMaterialTemp ?? 15);
         const length = raw.drumLength ?? 12.0;
         const diameter = raw.drumDiameter ?? 2.0;
         return {
@@ -134,9 +166,9 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           tMax: Math.max(tIn, 700),
           tExhaust: tOut,
           tInitial: tMatInit,
-          tFinal: 75,
+          tFinal: liveFinal ?? 75,
           tFurnace: tIn,
-          tCasing: 62,
+          tCasing: liveCasing ?? 62,
           length,
           height: diameter,
           depth: diameter,
@@ -144,11 +176,11 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         };
       }
       case 'electric': {
-        const tInitial = raw.initialTemp ?? 15;
-        const tFinal = raw.finalTemp ?? 90;
+        const tInitial = liveInitial ?? (raw.initialTemp ?? 15);
+        const tFinal = liveFinal ?? (raw.finalTemp ?? 90);
         const tInAir = raw.inletAirTemp ?? 20;
-        const tOutAir = raw.outletAirTemp ?? 130;
-        const tHeater = 380;
+        const tOutAir = liveExhaust ?? (raw.outletAirTemp ?? 130);
+        const tHeater = liveMax ?? 380;
         return {
           tMin: Math.min(tInitial, tInAir, 20),
           tMax: tHeater,
@@ -156,7 +188,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           tInitial,
           tFinal,
           tFurnace: tFinal + 60,
-          tCasing: 42,
+          tCasing: liveCasing ?? 42,
           length: 4.0,
           height: 2.5,
           depth: 2.2,
@@ -165,18 +197,18 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
       }
       case 'chamber':
       default: {
-        const tMatInit = raw.initialMaterialTemp ?? 10;
+        const tMatInit = liveInitial ?? (raw.initialMaterialTemp ?? 10);
         const tSched = raw.tempSchedule?.[0] || {};
-        const tMid = tSched.tMid ?? 800;
-        const tMax = Math.max(maxCombustionTemp, tMid, 800);
+        const tMid = liveFinal ?? (tSched.tMid ?? 800);
+        const tMax = liveMax ?? Math.max(maxCombustionTemp, tMid, 800);
         return {
           tMin: Math.min(tMatInit, 20),
           tMax: tMax,
-          tExhaust: 230,
+          tExhaust: liveExhaust ?? 230,
           tInitial: tMatInit,
-          tFinal: 180,
+          tFinal: liveFinal ?? 180,
           tFurnace: tMid,
-          tCasing: 58,
+          tCasing: liveCasing ?? 58,
           length: 5.5,
           height: 3.0,
           depth: 3.2,
@@ -184,7 +216,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         };
       }
     }
-  }, [furnaceType, data, inputData]);
+  }, [furnaceType, data, inputData, sensors]);
 
   /**
    * Математическая модель расчета 2D-температуры в точке (u, v) ∈ [0, 1]x[0, 1]
@@ -849,6 +881,89 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
       });
       ctx.restore();
 
+      // 3D Маркеры датчиков телеметрии (Pins & Billboards)
+      if (sensors && sensors.length > 0) {
+        sensors.forEach((s) => {
+          if (!s.pos3D) return;
+          const [sx3, sy3, sz3] = s.pos3D;
+          const x1 = sx3 * cosY + sz3 * sinY;
+          const z1 = -sx3 * sinY + sz3 * cosY;
+          const y2 = sy3 * cosX - z1 * sinX;
+          const z2 = sy3 * sinX + z1 * cosX;
+          const zCam = z2 + cameraDistance;
+
+          if (zCam > 0.1) {
+            const sx = cx + (x1 * focal) / zCam;
+            const sy = cy - (y2 * focal) / zCam;
+
+            const isSelected = activeSensorId === s.id;
+            const statusColor = s.status === 'alert' ? '#ef4444' : s.status === 'warning' ? '#f59e0b' : '#10b981';
+
+            ctx.save();
+            const tagY = sy - 30;
+
+            // Выносная линия (Leader Line)
+            ctx.strokeStyle = statusColor;
+            ctx.lineWidth = isSelected ? 2 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx, tagY + 10);
+            ctx.stroke();
+
+            // Точка крепления на объекте
+            ctx.beginPath();
+            ctx.arc(sx, sy, isSelected ? 6 : 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = statusColor;
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Пульсирующий ореол активности
+            if (isSelected) {
+              ctx.beginPath();
+              ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+              ctx.strokeStyle = statusColor;
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            }
+
+            // 3D Информационная плашка (Billboard Badge)
+            const tagText = `${s.icon || '🌡️'} ${s.shortName || s.name}: ${s.value} ${s.unit || '°C'}`;
+            ctx.font = 'bold 11px Inter, sans-serif';
+            const textW = ctx.measureText(tagText).width;
+            const boxW = textW + 24;
+            const boxH = 22;
+            const boxX = sx - boxW / 2;
+            const boxY = tagY - boxH / 2;
+
+            // Подложка бейджа
+            ctx.fillStyle = isSelected ? 'rgba(30, 41, 59, 0.96)' : 'rgba(15, 23, 42, 0.88)';
+            ctx.beginPath();
+            if (ctx.roundRect) {
+              ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+            } else {
+              ctx.rect(boxX, boxY, boxW, boxH);
+            }
+            ctx.fill();
+            ctx.strokeStyle = isSelected ? '#38bdf8' : statusColor;
+            ctx.lineWidth = isSelected ? 1.8 : 1;
+            ctx.stroke();
+
+            // Цветной индикатор статуса
+            ctx.beginPath();
+            ctx.arc(boxX + 10, boxY + boxH / 2, 3.5, 0, Math.PI * 2);
+            ctx.fillStyle = statusColor;
+            ctx.fill();
+
+            // Текст показаний
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(tagText, boxX + 18, boxY + 15);
+            ctx.restore();
+          }
+        });
+      }
+
     } else {
       // ==========================================
       // 2D РЕЖИМ (ПРОДОЛЬНЫЙ СРЕЗ / СРЕЗ ФУТЕРОВКИ)
@@ -991,8 +1106,82 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         });
         ctx.restore();
       }
+
+      // 2D Маркеры датчиков на продольном срезе
+      if (sensors && sensors.length > 0 && viewMode !== 'wall') {
+        ctx.save();
+        sensors.forEach((s) => {
+          if (!s.pos2D) return;
+          const [u, v] = s.pos2D;
+          const sx = u * width;
+          const sy = v * height;
+
+          const isSelected = activeSensorId === s.id;
+          const statusColor = s.status === 'alert' ? '#ef4444' : s.status === 'warning' ? '#f59e0b' : '#10b981';
+
+          // Пульсирующий ореол
+          ctx.beginPath();
+          ctx.arc(sx, sy, isSelected ? 16 : 10, 0, Math.PI * 2);
+          ctx.fillStyle = statusColor;
+          ctx.globalAlpha = isSelected ? 0.4 : 0.22;
+          ctx.fill();
+          ctx.globalAlpha = 1.0;
+
+          // Рамка активного выбора
+          if (isSelected) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, 14, 0, Math.PI * 2);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+          }
+
+          // Точка центра датчика
+          ctx.beginPath();
+          ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+          ctx.fillStyle = statusColor;
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // 2D Плашка-бейдж с показанием
+          const tagText = `${s.icon || '🌡️'} ${s.shortName || s.name}: ${s.value} ${s.unit || '°C'}`;
+          ctx.font = 'bold 11px Inter, sans-serif';
+          const textW = ctx.measureText(tagText).width;
+          const boxW = textW + 24;
+          const boxH = 22;
+
+          const tagY = sy > height * 0.45 ? sy - 24 : sy + 18;
+          const boxX = Math.max(10, Math.min(width - boxW - 10, sx - boxW / 2));
+          const boxY = tagY - boxH / 2;
+
+          ctx.fillStyle = isSelected ? 'rgba(30, 41, 59, 0.96)' : 'rgba(15, 23, 42, 0.88)';
+          ctx.beginPath();
+          if (ctx.roundRect) {
+            ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+          } else {
+            ctx.rect(boxX, boxY, boxW, boxH);
+          }
+          ctx.fill();
+          ctx.strokeStyle = isSelected ? '#38bdf8' : statusColor;
+          ctx.lineWidth = isSelected ? 1.8 : 1;
+          ctx.stroke();
+
+          // Индикатор статуса
+          ctx.beginPath();
+          ctx.arc(boxX + 10, boxY + boxH / 2, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = statusColor;
+          ctx.fill();
+
+          // Текст
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(tagText, boxX + 18, boxY + 15);
+        });
+        ctx.restore();
+      }
     }
-  }, [furnaceType, thermalParams, viewMode, showIsotherms, rotX, rotY, zoom, panX, panY, clipping, showThermalGrid, wireframe, calculateTemperature2D, generate3DModel]);
+  }, [furnaceType, thermalParams, viewMode, showIsotherms, rotX, rotY, zoom, panX, panY, clipping, showThermalGrid, wireframe, sensors, activeSensorId, calculateTemperature2D, generate3DModel]);
 
   // Анимационный цикл для авто-вращения
   useEffect(() => {
@@ -1043,8 +1232,6 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           setRotX((prev) => Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, prev + dy * 0.008)));
         }
       } else {
-        // 3D Raycasting Hit-testing для тултипа
-        const faces = generate3DModel();
         const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
         const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
         const focal = canvas.width * 0.95 * zoom;
@@ -1053,6 +1240,41 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         const cy = canvas.height / 2 + panY;
         const zCutThreshold = 2.5 * (1 - (clipping / 100) * 1.5);
 
+        // Приоритетная проверка наведения на 3D датчики
+        let hitSensor = null;
+        if (sensors && sensors.length > 0) {
+          for (const s of sensors) {
+            if (!s.pos3D) continue;
+            const x1 = s.pos3D[0] * cosY + s.pos3D[2] * sinY;
+            const z1 = -s.pos3D[0] * sinY + s.pos3D[2] * cosY;
+            const y2 = s.pos3D[1] * cosX - z1 * sinX;
+            const z2 = s.pos3D[1] * sinX + z1 * cosX;
+            const zCam = z2 + cameraDistance;
+            if (zCam <= 0.1) continue;
+            const sx = cx + (x1 * focal) / zCam;
+            const sy = cy - (y2 * focal) / zCam;
+            if (Math.hypot(x - sx, y - (sy - 30)) < 26 || Math.hypot(x - sx, y - sy) < 18) {
+              hitSensor = s;
+              break;
+            }
+          }
+        }
+
+        if (hitSensor) {
+          setHoverInfo({
+            x,
+            y,
+            isSensor: true,
+            sensor: hitSensor,
+            temp: hitSensor.value,
+            zone: hitSensor.zone,
+            is3D: true,
+          });
+          return;
+        }
+
+        // 3D Raycasting Hit-testing для полигонов печи
+        const faces = generate3DModel();
         let frontmostHit = null;
         let minZ = 99999;
 
@@ -1107,6 +1329,35 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
       // 2D режим
       const u = Math.max(0, Math.min(1, x / rect.width));
       const v = Math.max(0, Math.min(1, y / rect.height));
+
+      // Приоритетная проверка наведения на 2D датчики
+      let hitSensor = null;
+      if (sensors && sensors.length > 0 && viewMode !== 'wall') {
+        for (const s of sensors) {
+          if (!s.pos2D) continue;
+          const sx = s.pos2D[0] * rect.width;
+          const sy = s.pos2D[1] * rect.height;
+          const tagY = sy > rect.height * 0.45 ? sy - 24 : sy + 18;
+          if (Math.hypot(x - sx, y - sy) < 22 || Math.hypot(x - sx, y - tagY) < 24) {
+            hitSensor = s;
+            break;
+          }
+        }
+      }
+
+      if (hitSensor) {
+        setHoverInfo({
+          x,
+          y,
+          isSensor: true,
+          sensor: hitSensor,
+          temp: hitSensor.value,
+          zone: hitSensor.zone,
+          is3D: false,
+        });
+        return;
+      }
+
       const pt = calculateTemperature2D(u, v);
       setHoverInfo({
         x,
@@ -1117,6 +1368,52 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         zone: pt.zone,
         is3D: false,
       });
+    }
+  };
+
+  const handleCanvasClick = (e) => {
+    if (!onSelectSensor || !sensors || sensors.length === 0) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (viewMode === '3d') {
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const focal = canvas.width * 0.95 * zoom;
+      const cameraDistance = 7.5;
+      const cx = canvas.width / 2 + panX;
+      const cy = canvas.height / 2 + panY;
+
+      for (const s of sensors) {
+        if (!s.pos3D) continue;
+        const x1 = s.pos3D[0] * cosY + s.pos3D[2] * sinY;
+        const z1 = -s.pos3D[0] * sinY + s.pos3D[2] * cosY;
+        const y2 = s.pos3D[1] * cosX - z1 * sinX;
+        const z2 = s.pos3D[1] * sinX + z1 * cosX;
+        const zCam = z2 + cameraDistance;
+        if (zCam <= 0.1) continue;
+        const sx = cx + (x1 * focal) / zCam;
+        const sy = cy - (y2 * focal) / zCam;
+        if (Math.hypot(x - sx, y - (sy - 30)) < 28 || Math.hypot(x - sx, y - sy) < 20) {
+          onSelectSensor(s);
+          return;
+        }
+      }
+    } else if (viewMode !== 'wall') {
+      for (const s of sensors) {
+        if (!s.pos2D) continue;
+        const sx = s.pos2D[0] * rect.width;
+        const sy = s.pos2D[1] * rect.height;
+        const tagY = sy > rect.height * 0.45 ? sy - 24 : sy + 18;
+        if (Math.hypot(x - sx, y - sy) < 24 || Math.hypot(x - sx, y - tagY) < 24) {
+          onSelectSensor(s);
+          return;
+        }
+      }
     }
   };
 
@@ -1240,6 +1537,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseLeave}
         onWheel={handleWheel}
+        onClick={handleCanvasClick}
         onContextMenu={(e) => e.preventDefault()}
       >
         <canvas
@@ -1253,7 +1551,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         {viewMode === '3d' && (
           <div className="thermal-3d-hint-badge">
             <EyeOutlined style={{ color: '#38bdf8' }} />
-            <span>ЛКМ: Вращение в 3D | Колёсико: Масштаб | Shift + ЛКМ: Панорамирование</span>
+            <span>ЛКМ: Вращение в 3D | Колёсико: Масштаб | Shift + ЛКМ: Панорамирование | Клик по датчику: выбор</span>
           </div>
         )}
 
@@ -1262,28 +1560,94 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           <div
             className="thermal-map-tooltip"
             style={{
-              left: `${Math.min(hoverInfo.x, 740)}px`,
-              top: `${Math.min(hoverInfo.y, 420)}px`,
+              left: `${Math.min(hoverInfo.x, 720)}px`,
+              top: `${Math.min(hoverInfo.y, 400)}px`,
             }}
           >
-            <div className="tt-header">
-              {hoverInfo.is3D
-                ? 'Инспектор 3D-узла'
-                : `Инспектор теплового поля (x: ${(hoverInfo.u * p.length).toFixed(1)} м, y: ${(hoverInfo.v * p.height).toFixed(1)} м)`}
-            </div>
-            <div className="tt-temp">
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: 10,
-                  height: 10,
-                  borderRadius: '50%',
-                  background: getTemperatureColor(hoverInfo.temp, p.tMin, p.tMax),
-                }}
-              />
-              {hoverInfo.temp.toFixed(1)} °C
-            </div>
-            <div className="tt-zone">{hoverInfo.zone}</div>
+            {hoverInfo.isSensor && hoverInfo.sensor ? (
+              <div>
+                <div className="tt-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span>{hoverInfo.sensor.icon || '🌡️'}</span>
+                    <strong style={{ color: '#ffffff' }}>{hoverInfo.sensor.name}</strong>
+                  </span>
+                  <Tag
+                    color={
+                      hoverInfo.sensor.status === 'alert'
+                        ? 'error'
+                        : hoverInfo.sensor.status === 'warning'
+                        ? 'warning'
+                        : 'success'
+                    }
+                    style={{ fontSize: 10, lineHeight: '16px', padding: '0 4px', margin: 0 }}
+                  >
+                    {hoverInfo.sensor.status === 'alert'
+                      ? 'Авария'
+                      : hoverInfo.sensor.status === 'warning'
+                      ? 'Внимание'
+                      : 'Норма'}
+                  </Tag>
+                </div>
+                <div className="tt-temp">
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      background:
+                        hoverInfo.sensor.status === 'alert'
+                          ? '#ef4444'
+                          : hoverInfo.sensor.status === 'warning'
+                          ? '#f59e0b'
+                          : '#10b981',
+                    }}
+                  />
+                  {hoverInfo.sensor.value} {hoverInfo.sensor.unit}
+                </div>
+                <div className="tt-zone" style={{ color: '#38bdf8', fontSize: 11 }}>
+                  📍 {hoverInfo.sensor.zone}
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4, lineHeight: 1.3 }}>
+                  {hoverInfo.sensor.role}
+                </div>
+                {hoverInfo.sensor.device ? (
+                  <div style={{ fontSize: 11, color: '#52c41a', marginTop: 6, fontWeight: 500 }}>
+                    ● Подключен IoT-прибор: {hoverInfo.sensor.device.name}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 11, color: '#fa8c16', marginTop: 6 }}>
+                    ◌ Виртуальная точка (эмуляция SCADA)
+                  </div>
+                )}
+                {onSelectSensor && (
+                  <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 6, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 4 }}>
+                    👆 Нажмите для перехода к параметрам датчика
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <div className="tt-header">
+                  {hoverInfo.is3D
+                    ? 'Инспектор 3D-узла'
+                    : `Инспектор теплового поля (x: ${(hoverInfo.u * p.length).toFixed(1)} м, y: ${(hoverInfo.v * p.height).toFixed(1)} м)`}
+                </div>
+                <div className="tt-temp">
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      background: getTemperatureColor(hoverInfo.temp, p.tMin, p.tMax),
+                    }}
+                  />
+                  {hoverInfo.temp.toFixed(1)} °C
+                </div>
+                <div className="tt-zone">{hoverInfo.zone}</div>
+              </div>
+            )}
           </div>
         )}
       </div>
