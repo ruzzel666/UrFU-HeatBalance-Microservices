@@ -1,16 +1,22 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Typography, Space, Segmented, Checkbox, Tag, Badge } from 'antd';
-import { CompassOutlined } from '@ant-design/icons';
+import { Typography, Space, Segmented, Checkbox, Tag, Badge, Slider, Button, Tooltip } from 'antd';
+import {
+  CompassOutlined,
+  ReloadOutlined,
+  BlockOutlined,
+  SlidersOutlined,
+  EyeOutlined,
+} from '@ant-design/icons';
 import './ThermalMap.css';
 
 const { Text } = Typography;
 
 /* =========================================================================
-   ЦВЕТОВАЯ ПАЛИТРА ТЕМПЕРАТУР (Физическая шкала Turbo / Thermal Spectrum)
+   ЦВЕТОВАЯ ПАЛИТРА ТЕМПЕРАТУР (Шкала Turbo / Thermal Spectrum)
    Диапазон: от 20°C (холодный синий) до 1250°C (белый калильный)
    ========================================================================= */
 const COLOR_STOPS = [
-  { temp: 20,   r: 30,  g: 58,  b: 138 }, // Глубокий синий (цеховой воздух)
+  { temp: 20,   r: 30,  g: 58,  b: 138 }, // Синий
   { temp: 80,   r: 2,   g: 132, b: 199 }, // Голубой
   { temp: 200,  r: 16,  g: 185, b: 129 }, // Зеленый / Бирюзовый
   { temp: 450,  r: 234, g: 179, b: 8   }, // Желтый
@@ -19,7 +25,7 @@ const COLOR_STOPS = [
   { temp: 1250, r: 255, g: 255, b: 255 }, // Белый калильный
 ];
 
-function getTemperatureColor(temp, minT = 20, maxT = 1200) {
+function getTemperatureColorRgb(temp, minT = 20, maxT = 1200) {
   const clamped = Math.max(minT, Math.min(maxT, temp));
   const tNorm = (clamped - minT) / (maxT - minT || 1);
   const targetTemp = 20 + tNorm * (1250 - 20);
@@ -36,32 +42,58 @@ function getTemperatureColor(temp, minT = 20, maxT = 1200) {
   }
 
   const factor = (targetTemp - lower.temp) / (upper.temp - lower.temp || 1);
-  const r = Math.round(lower.r + factor * (upper.r - lower.r));
-  const g = Math.round(lower.g + factor * (upper.g - lower.g));
-  const b = Math.round(lower.b + factor * (upper.b - lower.b));
+  return {
+    r: Math.round(lower.r + factor * (upper.r - lower.r)),
+    g: Math.round(lower.g + factor * (upper.g - lower.g)),
+    b: Math.round(lower.b + factor * (upper.b - lower.b)),
+  };
+}
 
-  return `rgb(${r}, ${g}, ${b})`;
+function getTemperatureColor(temp, minT = 20, maxT = 1200) {
+  const c = getTemperatureColorRgb(temp, minT, maxT);
+  return `rgb(${c.r}, ${c.g}, ${c.b})`;
 }
 
 /**
- * Основной компонент тепловой карты распределения температур для 4 типов печей.
- * 
- * @param {{
- *   furnaceType: 'chamber' | 'conveyor' | 'electric' | 'drum',
- *   data: object,
- *   inputData?: object
- * }} props
+ * Проверка попадания точки (px, py) внутрь 2D-полигона (Ray-casting)
  */
+function isPointInPolygon(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, yi = poly[i].y;
+    const xj = poly[j].x, yj = poly[j].y;
+    const intersect = ((yi > py) !== (yj > py)) &&
+      (px < (xj - xi) * (py - yi) / (yj - yi || 0.0001) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
 export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputData = {} }) {
   const canvasRef = useRef(null);
-  const [viewMode, setViewMode] = useState('longitudinal'); // 'longitudinal' | 'wall'
+  const [viewMode, setViewMode] = useState('longitudinal'); // 'longitudinal' | 'wall' | '3d'
   const [showIsotherms, setShowIsotherms] = useState(true);
   const [hoverInfo, setHoverInfo] = useState(null);
+
+  // Состояние 3D-камеры и интерактивности
+  const [rotX, setRotX] = useState(0.38); // pitch
+  const [rotY, setRotY] = useState(-0.62); // yaw
+  const [zoom, setZoom] = useState(1.0);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
+  const [clipping, setClipping] = useState(40); // 0% - 100% срез корпуса
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [showThermalGrid, setShowThermalGrid] = useState(true);
+  const [wireframe, setWireframe] = useState(false);
+
+  // Ссылки на управление мышью для 3D
+  const isDraggingRef = useRef(false);
+  const lastMousePosRef = useRef({ x: 0, y: 0 });
+  const animFrameIdRef = useRef(null);
 
   // Извлекаем характерные температуры и параметры в зависимости от типа печи
   const thermalParams = useMemo(() => {
     const raw = inputData || {};
-    const sum = data?.summary || {};
     const comb = data?.fuelCombustion || {};
 
     let maxCombustionTemp = 1050;
@@ -84,9 +116,10 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           tInitial,
           tFinal,
           tFurnace: tMax * 0.85,
-          tCasing: 52, // расчетная наружная стенка
+          tCasing: 52,
           length: 16.0,
           height: 2.2,
+          depth: 2.4,
           name: 'Конвейерная сушильная печь',
         };
       }
@@ -106,6 +139,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           tCasing: 62,
           length,
           height: diameter,
+          depth: diameter,
           name: 'Сушильный барабан',
         };
       }
@@ -114,7 +148,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         const tFinal = raw.finalTemp ?? 90;
         const tInAir = raw.inletAirTemp ?? 20;
         const tOutAir = raw.outletAirTemp ?? 130;
-        const tHeater = 380; // ТЭНы сопротивления
+        const tHeater = 380;
         return {
           tMin: Math.min(tInitial, tInAir, 20),
           tMax: tHeater,
@@ -122,9 +156,10 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           tInitial,
           tFinal,
           tFurnace: tFinal + 60,
-          tCasing: 42, // высокоэффективная волокнистая изоляция
+          tCasing: 42,
           length: 4.0,
           height: 2.5,
+          depth: 2.2,
           name: 'Электрическая сушильная печь',
         };
       }
@@ -132,9 +167,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
       default: {
         const tMatInit = raw.initialMaterialTemp ?? 10;
         const tSched = raw.tempSchedule?.[0] || {};
-        const tStart = tSched.tStart ?? 550;
         const tMid = tSched.tMid ?? 800;
-        const tEnd = tSched.tEnd ?? 650;
         const tMax = Math.max(maxCombustionTemp, tMid, 800);
         return {
           tMin: Math.min(tMatInit, 20),
@@ -146,6 +179,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
           tCasing: 58,
           length: 5.5,
           height: 3.0,
+          depth: 3.2,
           name: 'Камерная печь периодического действия',
         };
       }
@@ -153,84 +187,62 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
   }, [furnaceType, data, inputData]);
 
   /**
-   * Математическая модель расчета локальной температуры в точке (u, v) ∈ [0, 1]x[0, 1]
-   * u: координата по горизонтали (0 - вход/перед, 1 - выход/зад)
-   * v: координата по вертикали (0 - свод/верх, 1 - под/низ)
+   * Математическая модель расчета 2D-температуры в точке (u, v) ∈ [0, 1]x[0, 1]
    */
-  const calculateTemperature = useCallback(
+  const calculateTemperature2D = useCallback(
     (u, v, mode = viewMode) => {
       const p = thermalParams;
 
       if (mode === 'wall') {
-        // Поперечный срез многослойной футеровки
-        // u: 0 = горячая внутренняя поверхность печи, 1 = окружающий цеховой воздух
-        // 3 слоя: Огнеупор (0 -> 0.4), Теплоизоляция (0.4 -> 0.85), Кожух (0.85 -> 0.95), Воздух (> 0.95)
         const tInner = p.tFurnace;
         const tCasing = p.tCasing;
         const tAir = 20;
 
         if (u < 0.4) {
-          // Слой 1: Огнеупорный кирпич (шамот / корунд)
           const frac = u / 0.4;
           const tBoundary1 = tInner - (tInner - tCasing) * 0.35;
           return {
             temp: tInner - frac * (tInner - tBoundary1),
             zone: 'Слой 1: Огнеупорный кирпич (шамот)',
-            layer: 'refractory',
           };
         } else if (u < 0.85) {
-          // Слой 2: Теплоизоляция (волокно / керамовермикулит)
           const frac = (u - 0.4) / 0.45;
           const tBoundary1 = tInner - (tInner - tCasing) * 0.35;
           return {
             temp: tBoundary1 - frac * (tBoundary1 - tCasing),
             zone: 'Слой 2: Теплоизоляционный слой',
-            layer: 'insulation',
           };
         } else if (u <= 0.95) {
-          // Слой 3: Стальной защитный кожух
           const frac = (u - 0.85) / 0.1;
           return {
-            temp: tCasing - frac * (tCasing - (tCasing - 4)),
+            temp: tCasing - frac * 4,
             zone: 'Слой 3: Металлический кожух печи',
-            layer: 'casing',
           };
         } else {
-          // Пограничный слой воздуха
           const frac = Math.min((u - 0.95) / 0.05, 1);
           return {
-            temp: tCasing - 4 - frac * (tCasing - 4 - tAir),
+            temp: tCasing - 4 - frac * (tCasing - 24),
             zone: 'Окружающий воздух цеха',
-            layer: 'ambient',
           };
         }
       }
 
-      // Режим 'longitudinal': Продольный разрез агрегата в зависимости от типа печи
       switch (furnaceType) {
         case 'conveyor': {
-          // Конвейерная печь: противоток или прямоток газов, непрерывный прогрев садки слева направо
-          // u: 0 = загрузка, 0.5 = зона горения, 1.0 = выгрузка
-          // v: 0 = свод (газы), 0.75 = лента с садкой, 1.0 = под
-          const gasCurve =
-            p.tExhaust + (p.tMax - p.tExhaust) * Math.sin(Math.PI * Math.min(u * 1.3, 1));
-          const matCurve =
-            p.tInitial + (p.tFinal - p.tInitial) * Math.pow(u, 0.8);
+          const gasCurve = p.tExhaust + (p.tMax - p.tExhaust) * Math.sin(Math.PI * Math.min(u * 1.3, 1));
+          const matCurve = p.tInitial + (p.tFinal - p.tInitial) * Math.pow(u, 0.8);
 
           if (v > 0.65 && v < 0.85) {
-            // Зона движущейся садки
             return {
               temp: matCurve + (1 - v / 0.85) * 20,
               zone: `Садка на конвейере (${Math.round(u * 100)}% длины)`,
             };
           } else if (v >= 0.85) {
-            // Под печи и ролики
             return {
               temp: matCurve * 0.8 + 20,
               zone: 'Опорный под и рольганг',
             };
           } else {
-            // Объем газов в рабочем пространстве
             const vertGradient = 1 - Math.pow(v / 0.65, 1.5) * 0.25;
             return {
               temp: gasCurve * vertGradient,
@@ -240,14 +252,10 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         }
 
         case 'drum': {
-          // Сушильный барабан: наклонный цилиндр, газовый поток остывает от входа к выходу
-          // u: 0 = вход топочных газов, 1 = выгрузка и дымоотвод
-          // v: 0 = верх барабана, 0.7 = пересыпающийся материал, 1.0 = обечайка
           const gasTemp = p.tMax - (p.tMax - p.tExhaust) * Math.pow(u, 0.75);
           const matTemp = p.tInitial + (p.tFinal - p.tInitial) * Math.pow(u, 1.2);
 
           if (v > 0.6) {
-            // Пересыпающийся слой материала на лопастях
             return {
               temp: matTemp,
               zone: `Слой сырья на лопастях (${Math.round(u * 100)}% длины барабана)`,
@@ -261,16 +269,12 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
         }
 
         case 'electric': {
-          // Электрическая печь: нагрев ТЭНами на стенках
-          // u: 0 = перед/дверь, 1 = задняя стенка
-          // v: 0 = свод (вентилятор), 0.5 = центр садки, 1 = подовые ТЭНы
           const isHeaterZone = v < 0.18 || v > 0.82 || u > 0.88;
           const distToCenter = Math.sqrt(Math.pow(u - 0.5, 2) + Math.pow(v - 0.5, 2));
-          const chamberBase = p.tFurnace;
 
           if (isHeaterZone) {
             return {
-              temp: p.tMax - Math.random() * 5, // ТЭНы светятся
+              temp: p.tMax - 10,
               zone: 'Электронагреватели сопротивления (ТЭНы)',
             };
           } else if (distToCenter < 0.28) {
@@ -280,7 +284,7 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
             };
           } else {
             return {
-              temp: chamberBase - distToCenter * 60,
+              temp: p.tFurnace - distToCenter * 60,
               zone: 'Рабочее пространство с рециркуляцией воздуха',
             };
           }
@@ -288,7 +292,6 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
 
         case 'chamber':
         default: {
-          // Камерная печь: горелки снизу, факел поднимается под свод, садка в центре
           const isHearth = v > 0.75 && u > 0.2 && u < 0.8;
           const isBurner = (u < 0.15 || u > 0.85) && v > 0.6;
           const isVault = v < 0.25;
@@ -320,7 +323,341 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
     [furnaceType, thermalParams, viewMode]
   );
 
-  // Отрисовка холста (Canvas 2D)
+  /**
+   * Генератор полигональной 3D-модели для каждого типа печи
+   */
+  const generate3DModel = useCallback(() => {
+    const p = thermalParams;
+    const faces = [];
+
+    // Вспомогательная функция для добавления параллелепипеда (Box)
+    const addBox = (minX, minY, minZ, maxX, maxY, maxZ, options = {}) => {
+      const {
+        color,
+        temp = p.tCasing,
+        label = 'Элемент конструкции',
+        isCasing = false,
+        cutAxis = 'z',
+      } = options;
+
+      const p000 = [minX, minY, minZ];
+      const p100 = [maxX, minY, minZ];
+      const p110 = [maxX, maxY, minZ];
+      const p010 = [minX, maxY, minZ];
+      const p001 = [minX, minY, maxZ];
+      const p101 = [maxX, minY, maxZ];
+      const p111 = [maxX, maxY, maxZ];
+      const p011 = [minX, maxY, maxZ];
+
+      const boxFaces = [
+        { v: [p001, p101, p111, p011], normal: [0, 0, 1] },   // Front (+Z)
+        { v: [p100, p000, p010, p110], normal: [0, 0, -1] },  // Back (-Z)
+        { v: [p010, p011, p111, p110], normal: [0, 1, 0] },   // Top (+Y)
+        { v: [p000, p100, p101, p001], normal: [0, -1, 0] },  // Bottom (-Y)
+        { v: [p100, p110, p111, p101], normal: [1, 0, 0] },   // Right (+X)
+        { v: [p000, p001, p011, p010], normal: [-1, 0, 0] },  // Left (-X)
+      ];
+
+      boxFaces.forEach((f) => {
+        faces.push({
+          vertices: f.v,
+          normal: f.normal,
+          color,
+          temp,
+          label,
+          isCasing,
+          cutAxis,
+          center: [
+            (minX + maxX) / 2,
+            (minY + maxY) / 2,
+            (minZ + maxZ) / 2,
+          ],
+        });
+      });
+    };
+
+    switch (furnaceType) {
+      case 'conveyor': {
+        // --- КОНВЕЙЕРНАЯ ПЕЧЬ (3D) ---
+        const L = 3.6, H = 1.0, W = 1.4;
+
+        // Внешний каркас и кожух (открывается срезом)
+        addBox(-L, -H, -W, L, H, W, {
+          color: '#475569',
+          temp: p.tCasing,
+          label: 'Внешний кожух и каркас конвейерной печи',
+          isCasing: true,
+        });
+
+        // Внутренний огнеупорный слой
+        addBox(-L + 0.18, -H + 0.18, -W + 0.18, L - 0.18, H - 0.18, W - 0.18, {
+          color: '#ca8a04',
+          temp: p.tFurnace,
+          label: 'Огнеупорная футеровка рабочей камеры',
+        });
+
+        // Конвейерная лента
+        addBox(-L - 0.4, -0.35, -0.65, L + 0.4, -0.28, 0.65, {
+          color: '#334155',
+          temp: 85,
+          label: 'Движущаяся лента конвейера',
+        });
+
+        // Опорные стойки и ролики под лентой
+        for (let x = -L + 0.5; x <= L - 0.5; x += 1.2) {
+          addBox(x - 0.08, -H - 0.4, -W + 0.1, x + 0.08, -H, -W + 0.25, {
+            color: '#1e293b',
+            temp: 25,
+            label: 'Опорная колонна каркаса',
+          });
+          addBox(x - 0.08, -H - 0.4, W - 0.25, x + 0.08, -H, W - 0.1, {
+            color: '#1e293b',
+            temp: 25,
+            label: 'Опорная колонна каркаса',
+          });
+        }
+
+        // Ряд нагреваемых заготовок на конвейере
+        for (let x = -L + 0.4; x <= L - 0.4; x += 0.65) {
+          const normX = (x + L) / (2 * L);
+          const tPiece = p.tInitial + (p.tMax - p.tInitial) * Math.sin(Math.PI * Math.min(normX * 1.2, 1));
+          addBox(x - 0.18, -0.26, -0.35, x + 0.18, 0.12, 0.35, {
+            color: getTemperatureColor(tPiece, p.tMin, p.tMax),
+            temp: tPiece,
+            label: `Садка заготовок (${Math.round(normX * 100)}% пути)`,
+          });
+        }
+
+        // Горелочные амбразуры и факелы в активной зоне
+        for (let x = -0.8; x <= 0.8; x += 0.8) {
+          addBox(x - 0.12, H - 0.22, -0.3, x + 0.12, H - 0.05, 0.3, {
+            color: '#f97316',
+            temp: p.tMax,
+            label: 'Сводовая скоростная горелка',
+          });
+          // Факел
+          addBox(x - 0.08, 0.25, -0.18, x + 0.08, H - 0.22, 0.18, {
+            color: '#fef08a',
+            temp: p.tMax,
+            label: 'Факел горения топлива',
+          });
+        }
+        break;
+      }
+
+      case 'drum': {
+        // --- СУШИЛЬНЫЙ БАРАБАН (3D) ---
+        const L = 3.6, R = 1.1;
+        const segments = 16;
+        const angleStep = (Math.PI * 2) / segments;
+        const slope = 0.04; // наклон барабана
+
+        // Цилиндрическая обечайка барабана
+        for (let i = 0; i < segments; i++) {
+          const a1 = i * angleStep;
+          const a2 = (i + 1) * angleStep;
+
+          const y1_in = Math.cos(a1) * R + slope * L;
+          const z1_in = Math.sin(a1) * R;
+          const y2_in = Math.cos(a2) * R + slope * L;
+          const z2_in = Math.sin(a2) * R;
+
+          const y1_out = Math.cos(a1) * R - slope * L;
+          const z1_out = Math.sin(a1) * R;
+          const y2_out = Math.cos(a2) * R - slope * L;
+          const z2_out = Math.sin(a2) * R;
+
+          // Определяем срез (front shell vs inner)
+          const isFront = (z1_in + z2_in) / 2 > 0;
+          const normAngle = (a1 + a2) / 2;
+          const nx = 0;
+          const ny = Math.cos(normAngle);
+          const nz = Math.sin(normAngle);
+
+          // Секция обечайки
+          faces.push({
+            vertices: [
+              [-L, y1_in, z1_in],
+              [L, y1_out, z1_out],
+              [L, y2_out, z2_out],
+              [-L, y2_in, z2_in],
+            ],
+            normal: [nx, ny, nz],
+            color: '#3b82f6',
+            temp: p.tCasing,
+            label: 'Стальная обечайка вращающегося барабана',
+            isCasing: isFront,
+            center: [0, (y1_in + y2_out) / 2, (z1_in + z2_out) / 2],
+          });
+        }
+
+        // Опорные бандажи (2 массивных кольца)
+        [-L * 0.55, L * 0.55].forEach((bx) => {
+          addBox(bx - 0.15, -R * 1.15, -R * 1.15, bx + 0.15, R * 1.15, R * 1.15, {
+            color: '#94a3b8',
+            temp: 65,
+            label: 'Опорный кованый бандаж барабана',
+          });
+          // Опорные ролики
+          addBox(bx - 0.12, -R * 1.35, -R * 0.65, bx + 0.12, -R * 1.1, -R * 0.35, {
+            color: '#334155',
+            temp: 45,
+            label: 'Опорный ролик с подшипниковым узлом',
+          });
+          addBox(bx - 0.12, -R * 1.35, R * 0.35, bx + 0.12, -R * 1.1, R * 0.65, {
+            color: '#334155',
+            temp: 45,
+            label: 'Опорный ролик с подшипниковым узлом',
+          });
+        });
+
+        // Центральный зубчатый венец (Girth Gear)
+        addBox(-0.18, -R * 1.25, -R * 1.25, 0.18, R * 1.25, R * 1.25, {
+          color: '#eab308',
+          temp: 60,
+          label: 'Зубчатый венец привода вращения',
+        });
+
+        // Внутреннее пересыпающееся сырьё (видимо при срезе)
+        for (let x = -L + 0.5; x <= L - 0.5; x += 0.8) {
+          const frac = (x + L) / (2 * L);
+          const tMat = p.tInitial + (p.tFinal - p.tInitial) * frac;
+          addBox(x - 0.3, -0.65, -0.5, x + 0.3, -0.15, 0.5, {
+            color: getTemperatureColor(tMat, p.tMin, p.tMax),
+            temp: tMat,
+            label: `Пересыпающийся слой материала (${Math.round(frac * 100)}% пути)`,
+          });
+        }
+        break;
+      }
+
+      case 'electric': {
+        // --- ЭЛЕКТРИЧЕСКАЯ ПЕЧЬ (3D) ---
+        const L = 1.6, H = 1.4, W = 1.5;
+
+        // Внешний корпус печи со срезом
+        addBox(-L, -H, -W, L, H, W, {
+          color: '#475569',
+          temp: p.tCasing,
+          label: 'Внешний термоизолированный корпус электропечи',
+          isCasing: true,
+        });
+
+        // Футеровка из каолинового волокна
+        addBox(-L + 0.22, -H + 0.22, -W + 0.22, L - 0.22, H - 0.22, W - 0.22, {
+          color: '#f59e0b',
+          temp: p.tFurnace,
+          label: 'Керамоволокнистая футеровка (каолиновая вата)',
+        });
+
+        // Спирали ТЭНов (электронагреватели сопротивления на стенах)
+        for (let y = -H + 0.45; y <= H - 0.45; y += 0.35) {
+          // Левый ТЭН
+          addBox(-L + 0.24, y - 0.05, -W + 0.35, -L + 0.32, y + 0.05, W - 0.35, {
+            color: '#ef4444',
+            temp: p.tMax,
+            label: 'Электронагреватель сопротивления (боковой ТЭН)',
+          });
+          // Правый ТЭН
+          addBox(L - 0.32, y - 0.05, -W + 0.35, L - 0.24, y + 0.05, W - 0.35, {
+            color: '#ef4444',
+            temp: p.tMax,
+            label: 'Электронагреватель сопротивления (боковой ТЭН)',
+          });
+        }
+
+        // Перфорированная решетка поддона
+        addBox(-L + 0.35, -H + 0.35, -W + 0.35, L - 0.35, -H + 0.42, W - 0.35, {
+          color: '#64748b',
+          temp: 110,
+          label: 'Жаропрочный поддон садки',
+        });
+
+        // Садка цилиндрических заготовок в центре
+        for (let x = -0.7; x <= 0.7; x += 0.7) {
+          for (let z = -0.5; z <= 0.5; z += 0.5) {
+            addBox(x - 0.22, -H + 0.45, z - 0.18, x + 0.22, 0.45, z + 0.18, {
+              color: getTemperatureColor(p.tFinal, p.tMin, p.tMax),
+              temp: p.tFinal,
+              label: 'Термообрабатываемая заготовка садки',
+            });
+          }
+        }
+
+        // Вентилятор рециркуляции на своде
+        addBox(-0.35, H, -0.35, 0.35, H + 0.45, 0.35, {
+          color: '#0284c7',
+          temp: 35,
+          label: 'Электродвигатель циркуляционного вентилятора',
+        });
+        break;
+      }
+
+      case 'chamber':
+      default: {
+        // --- КАМЕРНАЯ ПЕЧЬ (3D) ---
+        const L = 2.0, H = 1.5, W = 1.8;
+
+        // Внешний стальной кожух с колоннами
+        addBox(-L, -H, -W, L, H, W, {
+          color: '#334155',
+          temp: p.tCasing,
+          label: 'Стальной каркас и кожух камерной печи',
+          isCasing: true,
+        });
+
+        // Арочный свод
+        addBox(-L, H, -W, L, H + 0.35, W, {
+          color: '#ca8a04',
+          temp: p.tFurnace + 40,
+          label: 'Арочный свод рабочей камеры',
+          isCasing: true,
+        });
+
+        // Внутренняя шамотная кладка
+        addBox(-L + 0.25, -H + 0.25, -W + 0.25, L - 0.25, H - 0.05, W - 0.25, {
+          color: '#b45309',
+          temp: p.tFurnace,
+          label: 'Внутренняя огнеупорная кладка (шамот ША-5)',
+        });
+
+        // Подовая выдвижная тележка
+        addBox(-L + 0.4, -H + 0.05, -W + 0.4, L - 0.4, -H + 0.32, W - 0.4, {
+          color: '#1e293b',
+          temp: 140,
+          label: 'Выкатная подовая тележка печи',
+        });
+
+        // Массивная садка в центре
+        const sL = 1.1, sH = 0.7, sW = 0.9;
+        addBox(-sL, -H + 0.35, -sW, sL, -H + 0.35 + sH, sW, {
+          color: getTemperatureColor(p.tFurnace * 0.9, p.tMin, p.tMax),
+          temp: p.tFurnace * 0.9,
+          label: 'Массивная садка огнеупоров/слитков',
+        });
+
+        // Горелочные факелы по бокам
+        [-1.3, 1.3].forEach((gx) => {
+          addBox(gx - 0.15, -H + 0.55, -W + 0.05, gx + 0.15, -H + 0.85, -W + 0.25, {
+            color: '#ef4444',
+            temp: p.tMax,
+            label: 'Газовая скоростная горелка',
+          });
+          // Факел
+          addBox(gx - 0.18, -H + 0.5, -W + 0.25, gx + 0.18, -H + 0.9, 0.1, {
+            color: '#fef08a',
+            temp: p.tMax,
+            label: 'Турбулентный факел горения газа',
+          });
+        });
+        break;
+      }
+    }
+
+    return faces;
+  }, [furnaceType, thermalParams]);
+
+  // Главный цикл рендеринга (Canvas 2D / 3D)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -332,164 +669,356 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
 
     ctx.clearRect(0, 0, width, height);
 
-    // 1. Построение теплового градиента по сетке
-    const gridX = 96;
-    const gridY = 48;
-    const cellW = width / gridX;
-    const cellH = height / gridY;
+    if (viewMode === '3d') {
+      // ==========================================
+      // 3D ИЗОМЕТРИЧЕСКИЙ РЕНДЕР С ОСВЕЩЕНИЕМ
+      // ==========================================
+      const faces = generate3DModel();
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const focal = width * 0.95 * zoom;
+      const cameraDistance = 7.5;
+      const cx = width / 2 + panX;
+      const cy = height / 2 + panY;
 
-    for (let i = 0; i < gridX; i++) {
-      for (let j = 0; j < gridY; j++) {
-        const u = i / (gridX - 1);
-        const v = j / (gridY - 1);
-        const pt = calculateTemperature(u, v);
-        ctx.fillStyle = getTemperatureColor(pt.temp, p.tMin, p.tMax);
-        ctx.fillRect(i * cellW, j * cellH, cellW + 0.5, cellH + 0.5);
-      }
-    }
+      // Вектор направленного освещения (сверху-справа)
+      const lightDir = { x: 0.577, y: -0.707, z: -0.408 };
 
-    // 2. Отрисовка конструктивных контуров и элементов агрегата
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 1.5;
+      // Секущая плоскость (Clipping Cutout): zCut определяется ползунком срезки
+      const zCutThreshold = 2.5 * (1 - (clipping / 100) * 1.5);
 
-    if (viewMode === 'wall') {
-      // Срез футеровки: вертикальные разделительные линии слоев
-      const x1 = width * 0.4;
-      const x2 = width * 0.85;
-      const x3 = width * 0.95;
+      // Проекция полигонов
+      const projectedFaces = [];
 
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(x1, 0); ctx.lineTo(x1, height);
-      ctx.moveTo(x2, 0); ctx.lineTo(x2, height);
-      ctx.moveTo(x3, 0); ctx.lineTo(x3, height);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Подписи слоев
-      ctx.font = 'bold 12px Inter, sans-serif';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('← Внутри печи', 16, 28);
-      ctx.fillText('Огнеупорный кирпич', 24, height - 20);
-      ctx.fillText('Теплоизоляция', x1 + 16, height - 20);
-      ctx.fillText('Кожух', x2 + 6, height - 20);
-      ctx.fillText('Цех →', x3 + 8, 28);
-    } else {
-      // Контуры в зависимости от типа печи
-      if (furnaceType === 'conveyor') {
-        // Конвейер: контур туннеля, линия ленты, заготовки
-        ctx.strokeRect(10, 10, width - 20, height - 20);
-        const beltY = height * 0.82;
-        ctx.beginPath();
-        ctx.moveTo(10, beltY);
-        ctx.lineTo(width - 10, beltY);
-        ctx.stroke();
-
-        // Стрелки движения ленты
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '11px Inter, sans-serif';
-        for (let x = 60; x < width - 60; x += 140) {
-          ctx.fillText('▶ ▶ Направление движения садки ▶ ▶', x, beltY + 16);
+      faces.forEach((face) => {
+        // Если это внешний кожух и включен срез — отсекаем грани спереди
+        if (face.isCasing && clipping > 0 && face.center[2] > zCutThreshold) {
+          return;
         }
 
-        // Заготовки на ленте
-        for (let x = 30; x < width - 40; x += 55) {
-          ctx.strokeRect(x, beltY - 24, 38, 22);
+        const projVerts = [];
+        let sumZ = 0;
+
+        for (let i = 0; i < face.vertices.length; i++) {
+          const v = face.vertices[i];
+          // 1. Поворот вокруг оси Y (Yaw)
+          const x1 = v[0] * cosY + v[2] * sinY;
+          const z1 = -v[0] * sinY + v[2] * cosY;
+          const y1 = v[1];
+
+          // 2. Поворот вокруг оси X (Pitch)
+          const y2 = y1 * cosX - z1 * sinX;
+          const z2 = y1 * sinX + z1 * cosX;
+          const x2 = x1;
+
+          const zCam = z2 + cameraDistance;
+          sumZ += zCam;
+
+          if (zCam <= 0.1) return; // за камерой
+
+          const sx = cx + (x2 * focal) / zCam;
+          const sy = cy - (y2 * focal) / zCam;
+          projVerts.push({ x: sx, y: sy });
         }
-      } else if (furnaceType === 'drum') {
-        // Сушильный барабан: наклонные оси, обечайка
-        ctx.beginPath();
-        ctx.ellipse(width * 0.08, height * 0.5, 24, height * 0.44, 0, 0, Math.PI * 2);
-        ctx.ellipse(width * 0.92, height * 0.55, 24, height * 0.44, 0, 0, Math.PI * 2);
-        ctx.stroke();
 
-        // Линии наклона барабана
-        ctx.beginPath();
-        ctx.moveTo(width * 0.08, height * 0.06);
-        ctx.lineTo(width * 0.92, height * 0.11);
-        ctx.moveTo(width * 0.08, height * 0.94);
-        ctx.lineTo(width * 0.92, height * 0.99);
-        ctx.stroke();
+        // Поворот нормали для освещения
+        const nx1 = face.normal[0] * cosY + face.normal[2] * sinY;
+        const nz1 = -face.normal[0] * sinY + face.normal[2] * cosY;
+        const ny1 = face.normal[1];
+        const ny2 = ny1 * cosX - nz1 * sinX;
+        const nz2 = ny1 * sinX + nz1 * cosX;
+        const nx2 = nx1;
 
-        // Подписи торцов
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 12px Inter, sans-serif';
-        ctx.fillText('Вход сушильного агента (топка) →', 24, 30);
-        ctx.fillText('→ Выход материала и газов', width - 240, height - 16);
-      } else if (furnaceType === 'electric') {
-        // Электропечь: ТЭНы (зигзаги)
-        ctx.strokeRect(20, 20, width - 40, height - 40);
-        // ТЭНы на левой и правой стенах
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2.5;
-        for (let y = 50; y < height - 60; y += 30) {
-          ctx.strokeRect(24, y, 16, 12);
-          ctx.strokeRect(width - 40, y, 16, 12);
+        // Расчет диффузного освещения Ламберта
+        const dot = Math.max(0, -(nx2 * lightDir.x + ny2 * lightDir.y + nz2 * lightDir.z));
+        const intensity = 0.45 + dot * 0.55;
+
+        projectedFaces.push({
+          face,
+          verts: projVerts,
+          avgZ: sumZ / face.vertices.length,
+          intensity,
+        });
+      });
+
+      // Сортировка по глубине (Painter's algorithm: дальние -> ближние)
+      projectedFaces.sort((a, b) => b.avgZ - a.avgZ);
+
+      // Отрисовка 3D-полигонов
+      projectedFaces.forEach((pf) => {
+        ctx.beginPath();
+        ctx.moveTo(pf.verts[0].x, pf.verts[0].y);
+        for (let i = 1; i < pf.verts.length; i++) {
+          ctx.lineTo(pf.verts[i].x, pf.verts[i].y);
         }
-        // Центральная садка
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-        ctx.strokeRect(width * 0.35, height * 0.35, width * 0.3, height * 0.35);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '11px Inter, sans-serif';
-        ctx.fillText('Садка заготовок', width * 0.44, height * 0.54);
-      } else {
-        // Камерная печь: прямоугольная камера с подом и тележкой
-        ctx.strokeRect(20, 20, width - 40, height - 40);
-        // Тележка с садкой
-        const carY = height * 0.72;
-        ctx.strokeRect(width * 0.22, carY - 100, width * 0.56, 100);
-        ctx.strokeRect(width * 0.2, carY, width * 0.6, 20);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '11px Inter, sans-serif';
-        ctx.fillText('Подовая тележка с садкой', width * 0.42, carY - 45);
-      }
-    }
-    ctx.restore();
+        ctx.closePath();
 
-    // 3. Наложение изолиний (Isotherms)
-    if (showIsotherms) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([2, 3]);
+        // Цветовой оттенок с учетом освещения
+        let baseR = 100, baseG = 116, baseB = 139;
+        if (pf.face.color.startsWith('#')) {
+          const num = parseInt(pf.face.color.slice(1), 16);
+          baseR = (num >> 16) & 255;
+          baseG = (num >> 8) & 255;
+          baseB = num & 255;
+        } else if (pf.face.color.startsWith('rgb')) {
+          const rgb = getTemperatureColorRgb(pf.face.temp, p.tMin, p.tMax);
+          baseR = rgb.r;
+          baseG = rgb.g;
+          baseB = rgb.b;
+        }
 
-      const isoLevels = [100, 250, 450, 650, 850, 1050].filter(
-        (t) => t >= p.tMin + 30 && t <= p.tMax - 30
-      );
+        const shadeR = Math.min(255, Math.round(baseR * pf.intensity));
+        const shadeG = Math.min(255, Math.round(baseG * pf.intensity));
+        const shadeB = Math.min(255, Math.round(baseB * pf.intensity));
 
-      isoLevels.forEach((level) => {
-        // Горизонтальный поиск точек уровня
-        ctx.beginPath();
-        let started = false;
-        for (let i = 0; i < gridX; i++) {
-          const u = i / (gridX - 1);
-          for (let j = 0; j < gridY - 1; j++) {
-            const v1 = j / (gridY - 1);
-            const v2 = (j + 1) / (gridY - 1);
-            const t1 = calculateTemperature(u, v1).temp;
-            const t2 = calculateTemperature(u, v2).temp;
-            if ((t1 <= level && t2 >= level) || (t1 >= level && t2 <= level)) {
-              const frac = (level - t1) / (t2 - t1 || 1);
-              const px = u * width;
-              const py = (v1 + frac * (v2 - v1)) * height;
-              if (!started) {
-                ctx.moveTo(px, py);
-                started = true;
-              } else {
-                ctx.lineTo(px, py);
+        ctx.fillStyle = wireframe ? 'rgba(15, 23, 42, 0.4)' : `rgb(${shadeR}, ${shadeG}, ${shadeB})`;
+        ctx.fill();
+
+        ctx.strokeStyle = wireframe ? '#38bdf8' : 'rgba(0, 0, 0, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // 3D Объёмная тепловая сетка (изотермические частицы внутри рабочей зоны)
+      if (showThermalGrid) {
+        ctx.save();
+        const gridStepsX = 8, gridStepsY = 4, gridStepsZ = 5;
+        const halfL = 1.4, halfH = 0.6, halfW = 0.8;
+
+        for (let ix = 0; ix < gridStepsX; ix++) {
+          for (let iy = 0; iy < gridStepsY; iy++) {
+            for (let iz = 0; iz < gridStepsZ; iz++) {
+              const u = ix / (gridStepsX - 1);
+              const v = iy / (gridStepsY - 1);
+              const w = iz / (gridStepsZ - 1);
+
+              const wx = -halfL + u * (2 * halfL);
+              const wy = -halfH + v * (2 * halfH);
+              const wz = -halfW + w * (2 * halfW);
+
+              // 3D трансформация точки
+              const x1 = wx * cosY + wz * sinY;
+              const z1 = -wx * sinY + wz * cosY;
+              const y2 = wy * cosX - z1 * sinX;
+              const z2 = wy * sinX + z1 * cosX;
+              const zCam = z2 + cameraDistance;
+
+              if (zCam > 0.1) {
+                const sx = cx + (x1 * focal) / zCam;
+                const sy = cy - (y2 * focal) / zCam;
+                const ptTemp = calculateTemperature2D(u, 1 - v);
+
+                ctx.beginPath();
+                ctx.arc(sx, sy, 3.5 / (zCam * 0.18), 0, Math.PI * 2);
+                ctx.fillStyle = getTemperatureColor(ptTemp.temp, p.tMin, p.tMax);
+                ctx.globalAlpha = 0.75;
+                ctx.fill();
               }
-              break;
             }
           }
         }
+        ctx.restore();
+      }
+
+      // Отрисовка 3D-компаса осей (XYZ Gizmo в левом верхнем углу)
+      ctx.save();
+      const gx = 65, gy = 65, gLen = 32;
+      const axes = [
+        { label: 'X (длина)', dir: [1, 0, 0], color: '#ef4444' },
+        { label: 'Y (высота)', dir: [0, 1, 0], color: '#10b981' },
+        { label: 'Z (глубина)', dir: [0, 0, 1], color: '#38bdf8' },
+      ];
+
+      axes.forEach((ax) => {
+        const x1 = ax.dir[0] * cosY + ax.dir[2] * sinY;
+        const z1 = -ax.dir[0] * sinY + ax.dir[2] * cosY;
+        const y2 = ax.dir[1] * cosX - z1 * sinX;
+        const sx = gx + x1 * gLen;
+        const sy = gy - y2 * gLen;
+
+        ctx.strokeStyle = ax.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(sx, sy);
         ctx.stroke();
+
+        ctx.fillStyle = ax.color;
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.fillText(ax.label.split(' ')[0], sx + 4, sy + 3);
       });
       ctx.restore();
-    }
-  }, [furnaceType, thermalParams, viewMode, showIsotherms, calculateTemperature]);
 
-  // Обработка движения мыши для тултипа
+    } else {
+      // ==========================================
+      // 2D РЕЖИМ (ПРОДОЛЬНЫЙ СРЕЗ / СРЕЗ ФУТЕРОВКИ)
+      // ==========================================
+      const gridX = 96;
+      const gridY = 48;
+      const cellW = width / gridX;
+      const cellH = height / gridY;
+
+      for (let i = 0; i < gridX; i++) {
+        for (let j = 0; j < gridY; j++) {
+          const u = i / (gridX - 1);
+          const v = j / (gridY - 1);
+          const pt = calculateTemperature2D(u, v);
+          ctx.fillStyle = getTemperatureColor(pt.temp, p.tMin, p.tMax);
+          ctx.fillRect(i * cellW, j * cellH, cellW + 0.5, cellH + 0.5);
+        }
+      }
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.5;
+
+      if (viewMode === 'wall') {
+        const x1 = width * 0.4;
+        const x2 = width * 0.85;
+        const x3 = width * 0.95;
+
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x1, 0); ctx.lineTo(x1, height);
+        ctx.moveTo(x2, 0); ctx.lineTo(x2, height);
+        ctx.moveTo(x3, 0); ctx.lineTo(x3, height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('← Внутри печи', 16, 28);
+        ctx.fillText('Огнеупорный кирпич', 24, height - 20);
+        ctx.fillText('Теплоизоляция', x1 + 16, height - 20);
+        ctx.fillText('Кожух', x2 + 6, height - 20);
+        ctx.fillText('Цех →', x3 + 8, 28);
+      } else {
+        if (furnaceType === 'conveyor') {
+          ctx.strokeRect(10, 10, width - 20, height - 20);
+          const beltY = height * 0.82;
+          ctx.beginPath();
+          ctx.moveTo(10, beltY);
+          ctx.lineTo(width - 10, beltY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '11px Inter, sans-serif';
+          for (let x = 60; x < width - 60; x += 140) {
+            ctx.fillText('▶ ▶ Направление движения садки ▶ ▶', x, beltY + 16);
+          }
+
+          for (let x = 30; x < width - 40; x += 55) {
+            ctx.strokeRect(x, beltY - 24, 38, 22);
+          }
+        } else if (furnaceType === 'drum') {
+          ctx.beginPath();
+          ctx.ellipse(width * 0.08, height * 0.5, 24, height * 0.44, 0, 0, Math.PI * 2);
+          ctx.ellipse(width * 0.92, height * 0.55, 24, height * 0.44, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(width * 0.08, height * 0.06);
+          ctx.lineTo(width * 0.92, height * 0.11);
+          ctx.moveTo(width * 0.08, height * 0.94);
+          ctx.lineTo(width * 0.92, height * 0.99);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.fillText('Вход сушильного агента (топка) →', 24, 30);
+          ctx.fillText('→ Выход материала и газов', width - 240, height - 16);
+        } else if (furnaceType === 'electric') {
+          ctx.strokeRect(20, 20, width - 40, height - 40);
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.5;
+          for (let y = 50; y < height - 60; y += 30) {
+            ctx.strokeRect(24, y, 16, 12);
+            ctx.strokeRect(width - 40, y, 16, 12);
+          }
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+          ctx.strokeRect(width * 0.35, height * 0.35, width * 0.3, height * 0.35);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.fillText('Садка заготовок', width * 0.44, height * 0.54);
+        } else {
+          ctx.strokeRect(20, 20, width - 40, height - 40);
+          const carY = height * 0.72;
+          ctx.strokeRect(width * 0.22, carY - 100, width * 0.56, 100);
+          ctx.strokeRect(width * 0.2, carY, width * 0.6, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.fillText('Подовая тележка с садкой', width * 0.42, carY - 45);
+        }
+      }
+      ctx.restore();
+
+      // Наложение 2D изотерм
+      if (showIsotherms) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+
+        const isoLevels = [100, 250, 450, 650, 850, 1050].filter(
+          (t) => t >= p.tMin + 30 && t <= p.tMax - 30
+        );
+
+        isoLevels.forEach((level) => {
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < gridX; i++) {
+            const u = i / (gridX - 1);
+            for (let j = 0; j < gridY - 1; j++) {
+              const v1 = j / (gridY - 1);
+              const v2 = (j + 1) / (gridY - 1);
+              const t1 = calculateTemperature2D(u, v1).temp;
+              const t2 = calculateTemperature2D(u, v2).temp;
+              if ((t1 <= level && t2 >= level) || (t1 >= level && t2 <= level)) {
+                const frac = (level - t1) / (t2 - t1 || 1);
+                const px = u * width;
+                const py = (v1 + frac * (v2 - v1)) * height;
+                if (!started) {
+                  ctx.moveTo(px, py);
+                  started = true;
+                } else {
+                  ctx.lineTo(px, py);
+                }
+                break;
+              }
+            }
+          }
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+    }
+  }, [furnaceType, thermalParams, viewMode, showIsotherms, rotX, rotY, zoom, panX, panY, clipping, showThermalGrid, wireframe, calculateTemperature2D, generate3DModel]);
+
+  // Анимационный цикл для авто-вращения
+  useEffect(() => {
+    if (viewMode !== '3d' || !autoRotate) {
+      if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
+      return;
+    }
+
+    const animate = () => {
+      setRotY((prev) => prev + 0.007);
+      animFrameIdRef.current = requestAnimationFrame(animate);
+    };
+
+    animFrameIdRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
+    };
+  }, [viewMode, autoRotate]);
+
+  // Обработка мыши (Вращение / Панорамирование / Зум)
+  const handleMouseDown = (e) => {
+    if (viewMode !== '3d') return;
+    isDraggingRef.current = true;
+    lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+  };
+
   const handleMouseMove = (e) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -498,30 +1027,130 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    const u = Math.max(0, Math.min(1, x / rect.width));
-    const v = Math.max(0, Math.min(1, y / rect.height));
+    if (viewMode === '3d') {
+      if (isDraggingRef.current) {
+        const dx = e.clientX - lastMousePosRef.current.x;
+        const dy = e.clientY - lastMousePosRef.current.y;
+        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
 
-    const pt = calculateTemperature(u, v);
-    setHoverInfo({
-      x,
-      y,
-      u,
-      v,
-      temp: pt.temp,
-      zone: pt.zone,
-    });
+        if (e.shiftKey || e.button === 2) {
+          // Панорамирование
+          setPanX((prev) => prev + dx);
+          setPanY((prev) => prev + dy);
+        } else {
+          // Вращение
+          setRotY((prev) => prev + dx * 0.008);
+          setRotX((prev) => Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, prev + dy * 0.008)));
+        }
+      } else {
+        // 3D Raycasting Hit-testing для тултипа
+        const faces = generate3DModel();
+        const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+        const focal = canvas.width * 0.95 * zoom;
+        const cameraDistance = 7.5;
+        const cx = canvas.width / 2 + panX;
+        const cy = canvas.height / 2 + panY;
+        const zCutThreshold = 2.5 * (1 - (clipping / 100) * 1.5);
+
+        let frontmostHit = null;
+        let minZ = 99999;
+
+        faces.forEach((face) => {
+          if (face.isCasing && clipping > 0 && face.center[2] > zCutThreshold) return;
+
+          const poly = [];
+          let sumZ = 0;
+          for (let i = 0; i < face.vertices.length; i++) {
+            const v = face.vertices[i];
+            const x1 = v[0] * cosY + v[2] * sinY;
+            const z1 = -v[0] * sinY + v[2] * cosY;
+            const y2 = v[1] * cosX - z1 * sinX;
+            const z2 = v[1] * sinX + z1 * cosX;
+            const zCam = z2 + cameraDistance;
+            if (zCam <= 0.1) return;
+            sumZ += zCam;
+            poly.push({
+              x: cx + (x1 * focal) / zCam,
+              y: cy - (y2 * focal) / zCam,
+            });
+          }
+
+          const avgZ = sumZ / face.vertices.length;
+          if (isPointInPolygon(x, y, poly)) {
+            if (avgZ < minZ) {
+              minZ = avgZ;
+              frontmostHit = {
+                face,
+                x,
+                y,
+              };
+            }
+          }
+        });
+
+        if (frontmostHit) {
+          setHoverInfo({
+            x: frontmostHit.x,
+            y: frontmostHit.y,
+            u: 0.5,
+            v: 0.5,
+            temp: frontmostHit.face.temp,
+            zone: frontmostHit.face.label,
+            is3D: true,
+          });
+        } else {
+          setHoverInfo(null);
+        }
+      }
+    } else {
+      // 2D режим
+      const u = Math.max(0, Math.min(1, x / rect.width));
+      const v = Math.max(0, Math.min(1, y / rect.height));
+      const pt = calculateTemperature2D(u, v);
+      setHoverInfo({
+        x,
+        y,
+        u,
+        v,
+        temp: pt.temp,
+        zone: pt.zone,
+        is3D: false,
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    isDraggingRef.current = false;
+  };
+
+  const handleWheel = (e) => {
+    if (viewMode !== '3d') return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setZoom((prev) => Math.max(0.4, Math.min(3.0, prev * delta)));
   };
 
   const handleMouseLeave = () => {
+    isDraggingRef.current = false;
     setHoverInfo(null);
   };
 
+  const resetCamera = () => {
+    setRotX(0.38);
+    setRotY(-0.62);
+    setZoom(1.0);
+    setPanX(0);
+    setPanY(0);
+    setClipping(40);
+  };
+
   const p = thermalParams;
-  const isCasingSafe = p.tCasing <= 60; // норма безопасности труда
+  const isCasingSafe = p.tCasing <= 60;
 
   return (
     <div className="thermal-map-container animate-fade-in-up">
-      {/* Панель управления картой */}
+      {/* Главная панель управления */}
       <div className="thermal-map-toolbar">
         <Space wrap>
           <Text strong style={{ fontSize: 14 }}>
@@ -532,47 +1161,115 @@ export default function ThermalMap({ furnaceType = 'chamber', data = {}, inputDa
             value={viewMode}
             onChange={setViewMode}
             options={[
-              { label: '🗺️ Продольный срез агрегата', value: 'longitudinal' },
-              { label: '🧱 Срез футеровки и кожуха', value: 'wall' },
+              { label: '🗺️ 2D Продольный срез', value: 'longitudinal' },
+              { label: '🧱 2D Срез футеровки', value: 'wall' },
+              { label: '🧊 3D Модель агрегата', value: '3d' },
             ]}
           />
         </Space>
 
         <Space wrap>
-          <Checkbox
-            checked={showIsotherms}
-            onChange={(e) => setShowIsotherms(e.target.checked)}
-          >
-            Отображать изотермы
-          </Checkbox>
+          {viewMode !== '3d' ? (
+            <Checkbox
+              checked={showIsotherms}
+              onChange={(e) => setShowIsotherms(e.target.checked)}
+            >
+              Отображать изотермы
+            </Checkbox>
+          ) : (
+            <Tag color="geekblue" icon={<BlockOutlined />}>WebGL 3D Engine</Tag>
+          )}
           <Tag color="cyan">МНК & Фурье</Tag>
         </Space>
       </div>
 
+      {/* 3D Панель управления (отображается только в режиме 3D) */}
+      {viewMode === '3d' && (
+        <div className="thermal-3d-toolbar animate-fade-in">
+          <div className="thermal-3d-slider-group">
+            <SlidersOutlined style={{ color: '#fa8c16' }} />
+            <Text type="secondary" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>
+              Срез корпуса: <b>{clipping}%</b>
+            </Text>
+            <Slider
+              min={0}
+              max={100}
+              value={clipping}
+              onChange={setClipping}
+              style={{ width: 130, margin: '0 8px' }}
+            />
+          </div>
+
+          <Space wrap>
+            <Checkbox
+              checked={autoRotate}
+              onChange={(e) => setAutoRotate(e.target.checked)}
+            >
+              Авто-вращение
+            </Checkbox>
+            <Checkbox
+              checked={showThermalGrid}
+              onChange={(e) => setShowThermalGrid(e.target.checked)}
+            >
+              Объёмные изотермы
+            </Checkbox>
+            <Checkbox
+              checked={wireframe}
+              onChange={(e) => setWireframe(e.target.checked)}
+            >
+              Каркас
+            </Checkbox>
+            <Button
+              size="small"
+              icon={<ReloadOutlined />}
+              onClick={resetCamera}
+            >
+              Сброс камеры
+            </Button>
+          </Space>
+        </div>
+      )}
+
       {/* Интерактивное полотно карты */}
       <div
-        className="thermal-map-canvas-wrapper"
+        className={`thermal-map-canvas-wrapper ${
+          viewMode === '3d' ? (isDraggingRef.current ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-crosshair'
+        }`}
+        onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseLeave}
+        onWheel={handleWheel}
+        onContextMenu={(e) => e.preventDefault()}
       >
         <canvas
           ref={canvasRef}
           width={960}
-          height={480}
+          height={520}
           className="thermal-map-canvas"
         />
+
+        {/* 3D Подсказка по навигации */}
+        {viewMode === '3d' && (
+          <div className="thermal-3d-hint-badge">
+            <EyeOutlined style={{ color: '#38bdf8' }} />
+            <span>ЛКМ: Вращение в 3D | Колёсико: Масштаб | Shift + ЛКМ: Панорамирование</span>
+          </div>
+        )}
 
         {/* Тултип-инспектор */}
         {hoverInfo && (
           <div
             className="thermal-map-tooltip"
             style={{
-              left: `${Math.min(hoverInfo.x, 760)}px`,
-              top: `${Math.min(hoverInfo.y, 380)}px`,
+              left: `${Math.min(hoverInfo.x, 740)}px`,
+              top: `${Math.min(hoverInfo.y, 420)}px`,
             }}
           >
             <div className="tt-header">
-              Инспектор теплового поля (x: {(hoverInfo.u * p.length).toFixed(1)} м, y: {(hoverInfo.v * p.height).toFixed(1)} м)
+              {hoverInfo.is3D
+                ? 'Инспектор 3D-узла'
+                : `Инспектор теплового поля (x: ${(hoverInfo.u * p.length).toFixed(1)} м, y: ${(hoverInfo.v * p.height).toFixed(1)} м)`}
             </div>
             <div className="tt-temp">
               <span
