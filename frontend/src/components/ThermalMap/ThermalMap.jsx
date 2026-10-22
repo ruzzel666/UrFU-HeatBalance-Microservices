@@ -6,6 +6,12 @@ import {
   BlockOutlined,
   SlidersOutlined,
   EyeOutlined,
+  FieldTimeOutlined,
+  PlayCircleOutlined,
+  PauseCircleOutlined,
+  StepBackwardOutlined,
+  FastForwardOutlined,
+  FireOutlined,
 } from '@ant-design/icons';
 import './ThermalMap.css';
 
@@ -97,6 +103,43 @@ export default function ThermalMap({
   const isDraggingRef = useRef(false);
   const lastMousePosRef = useRef({ x: 0, y: 0 });
   const animFrameIdRef = useRef(null);
+
+  // Состояние динамики нестационарного прогрева садки во времени (Time-lapse)
+  const [showTimeControls, setShowTimeControls] = useState(false);
+  const [timeProgress, setTimeProgress] = useState(100); // 0% - 100% технологического цикла
+  const [isTimePlaying, setIsTimePlaying] = useState(false);
+  const [timeSpeed, setTimeSpeed] = useState(1); // 1x, 2x, 5x
+
+  // Анимационный таймлайн для воспроизведения прогрева садки
+  useEffect(() => {
+    if (!isTimePlaying) return;
+
+    let lastTime = performance.now();
+    let animId;
+
+    const tick = (now) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      setTimeProgress((prev) => {
+        // Полный цикл длится 20 секунд при скорости 1x
+        const step = (100 / 20) * timeSpeed * dt;
+        const next = prev + step;
+        if (next >= 100) {
+          setIsTimePlaying(false);
+          return 100;
+        }
+        return next;
+      });
+
+      animId = requestAnimationFrame(tick);
+    };
+
+    animId = requestAnimationFrame(tick);
+    return () => {
+      if (animId) cancelAnimationFrame(animId);
+    };
+  }, [isTimePlaying, timeSpeed]);
 
   // Извлекаем характерные температуры и параметры в зависимости от типа печи с учётом показаний датчиков
   const thermalParams = useMemo(() => {
@@ -218,17 +261,113 @@ export default function ThermalMap({
     }
   }, [furnaceType, data, inputData, sensors]);
 
+  // Модель нестационарной теплопроводности (Fourier / Biot) нагрева садки во времени
+  const timeModel = useMemo(() => {
+    const tau = (showTimeControls ? timeProgress : 100) / 100; // [0, 1]
+
+    let totalMinutes = 240; // 4.0 часа для камерной
+    if (furnaceType === 'conveyor') totalMinutes = 60;
+    else if (furnaceType === 'electric') totalMinutes = 150;
+    else if (furnaceType === 'drum') totalMinutes = 30;
+
+    const currentMinutes = Math.round(tau * totalMinutes);
+    const hours = Math.floor(currentMinutes / 60);
+    const mins = currentMinutes % 60;
+    const timeFormatted = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    const totalFormatted = `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+
+    const tInit = thermalParams.tInitial;
+    const tTarget = furnaceType === 'chamber' ? Math.round(thermalParams.tFurnace * 0.92) : thermalParams.tFinal;
+    const tFurnaceTarget = thermalParams.tFurnace;
+    const tCasingTarget = thermalParams.tCasing;
+    const tMaxTarget = thermalParams.tMax;
+
+    // Поверхность: быстрый радиационно-конвективный прогрев внешних слоёв заготовки
+    const phiSurface = 1 - Math.exp(-3.5 * Math.pow(tau, 1.05));
+    const tSurface = Math.round(tInit + (tTarget - tInit) * phiSurface);
+
+    // Сердцевина (ядро садки): отставание по закону Фурье из-за термической массивности
+    const delayedTau = Math.max(0, tau - 0.08);
+    const phiCore = delayedTau > 0 ? 1 - Math.exp(-2.2 * Math.pow(delayedTau, 1.25)) : 0;
+    const tCore = Math.round(tInit + (tTarget - tInit) * phiCore);
+
+    // Термический градиент и перепад напряжений в теле заготовки
+    const deltaT = Math.max(0, tSurface - tCore);
+
+    // Динамический прогрев рабочего пространства и кожуха
+    const phiFurnace = 1 - Math.exp(-4.2 * Math.pow(tau, 0.95));
+    const tFurnaceDynamic = Math.round(20 + (tFurnaceTarget - 20) * phiFurnace);
+
+    const phiMax = 1 - Math.exp(-5.0 * Math.pow(tau, 0.9));
+    const tMaxDynamic = Math.round(20 + (tMaxTarget - 20) * phiMax);
+
+    const phiCasing = 1 - Math.exp(-1.8 * Math.pow(tau, 1.3));
+    const tCasingDynamic = Math.round(20 + (tCasingTarget - 20) * phiCasing);
+
+    // Технологические фазы и стадии напряжённого состояния
+    let stageName = 'Посадочный период (холодная заготовка)';
+    let stageColor = 'default';
+    let stressStatus = 'Равномерно холодная заготовка';
+    let stressLevel = 'success';
+
+    if (tau < 0.15) {
+      stageName = 'Посадочный период (прогрев поверхности)';
+      stageColor = 'processing';
+      stressStatus = 'Рост температурного перепада (ΔT)';
+      stressLevel = 'processing';
+    } else if (tau < 0.55) {
+      stageName = 'Интенсивный прогрев садки';
+      stageColor = 'warning';
+      stressStatus = '⚠️ Пик термических напряжений (ΔT max)';
+      stressLevel = 'warning';
+    } else if (tau < 0.85) {
+      stageName = 'Прогрев массивного ядра (томильный период)';
+      stageColor = 'orange';
+      stressStatus = 'Релаксация термических напряжений';
+      stressLevel = 'processing';
+    } else {
+      stageName = 'Изотермическая выдержка и выравнивание';
+      stageColor = 'success';
+      stressStatus = '✓ Равномерный прогрев (готово к выдаче)';
+      stressLevel = 'success';
+    }
+
+    return {
+      tau,
+      timeProgress,
+      currentMinutes,
+      totalMinutes,
+      timeFormatted,
+      totalFormatted,
+      tSurface,
+      tCore,
+      deltaT,
+      tFurnaceDynamic,
+      tMaxDynamic,
+      tCasingDynamic,
+      stageName,
+      stageColor,
+      stressStatus,
+      stressLevel,
+    };
+  }, [showTimeControls, timeProgress, furnaceType, thermalParams]);
+
   /**
    * Математическая модель расчета 2D-температуры в точке (u, v) ∈ [0, 1]x[0, 1]
    */
   const calculateTemperature2D = useCallback(
     (u, v, mode = viewMode) => {
       const p = thermalParams;
+      const isDynamic = showTimeControls;
+      const tFurnaceEff = isDynamic ? timeModel.tFurnaceDynamic : p.tFurnace;
+      const tCasingEff = isDynamic ? timeModel.tCasingDynamic : p.tCasing;
+      const tMaxEff = isDynamic ? timeModel.tMaxDynamic : p.tMax;
+      const tSurfaceEff = isDynamic ? timeModel.tSurface : p.tFinal;
+      const tCoreEff = isDynamic ? timeModel.tCore : p.tInitial + (p.tFinal - p.tInitial) * 0.7;
 
       if (mode === 'wall') {
-        const tInner = p.tFurnace;
-        const tCasing = p.tCasing;
-        const tAir = 20;
+        const tInner = tFurnaceEff;
+        const tCasing = tCasingEff;
 
         if (u < 0.4) {
           const frac = u / 0.4;
@@ -261,13 +400,17 @@ export default function ThermalMap({
 
       switch (furnaceType) {
         case 'conveyor': {
-          const gasCurve = p.tExhaust + (p.tMax - p.tExhaust) * Math.sin(Math.PI * Math.min(u * 1.3, 1));
-          const matCurve = p.tInitial + (p.tFinal - p.tInitial) * Math.pow(u, 0.8);
+          const gasCurve = p.tExhaust + (tMaxEff - p.tExhaust) * Math.sin(Math.PI * Math.min(u * 1.3, 1));
+          const matCurve = isDynamic
+            ? p.tInitial + (tSurfaceEff - p.tInitial) * Math.pow(u, 0.8)
+            : p.tInitial + (p.tFinal - p.tInitial) * Math.pow(u, 0.8);
 
           if (v > 0.65 && v < 0.85) {
             return {
               temp: matCurve + (1 - v / 0.85) * 20,
-              zone: `Садка на конвейере (${Math.round(u * 100)}% длины)`,
+              zone: isDynamic
+                ? `Садка на конвейере (${Math.round(u * 100)}% длины: ${Math.round(matCurve)}°C)`
+                : `Садка на конвейере (${Math.round(u * 100)}% длины)`,
             };
           } else if (v >= 0.85) {
             return {
@@ -284,13 +427,17 @@ export default function ThermalMap({
         }
 
         case 'drum': {
-          const gasTemp = p.tMax - (p.tMax - p.tExhaust) * Math.pow(u, 0.75);
-          const matTemp = p.tInitial + (p.tFinal - p.tInitial) * Math.pow(u, 1.2);
+          const gasTemp = tMaxEff - (tMaxEff - p.tExhaust) * Math.pow(u, 0.75);
+          const matTemp = isDynamic
+            ? p.tInitial + (tSurfaceEff - p.tInitial) * Math.pow(u, 1.2)
+            : p.tInitial + (p.tFinal - p.tInitial) * Math.pow(u, 1.2);
 
           if (v > 0.6) {
             return {
               temp: matTemp,
-              zone: `Слой сырья на лопастях (${Math.round(u * 100)}% длины барабана)`,
+              zone: isDynamic
+                ? `Слой сырья (${Math.round(u * 100)}% пути: ${Math.round(matTemp)}°C)`
+                : `Слой сырья на лопастях (${Math.round(u * 100)}% длины барабана)`,
             };
           } else {
             return {
@@ -306,17 +453,25 @@ export default function ThermalMap({
 
           if (isHeaterZone) {
             return {
-              temp: p.tMax - 10,
+              temp: tMaxEff - 10,
               zone: 'Электронагреватели сопротивления (ТЭНы)',
             };
           } else if (distToCenter < 0.28) {
+            if (isDynamic) {
+              const radFrac = Math.min(1, distToCenter / 0.28);
+              const tempPiece = tCoreEff + (tSurfaceEff - tCoreEff) * radFrac;
+              return {
+                temp: tempPiece,
+                zone: `Садка заготовок (Ядро: ${timeModel.tCore}°C, Пов: ${timeModel.tSurface}°C, ΔT: ${timeModel.deltaT}°C)`,
+              };
+            }
             return {
               temp: p.tInitial + (p.tFinal - p.tInitial) * (1 - distToCenter * 1.5),
               zone: 'Садка заготовок в камере',
             };
           } else {
             return {
-              temp: p.tFurnace - distToCenter * 60,
+              temp: tFurnaceEff - distToCenter * 60,
               zone: 'Рабочее пространство с рециркуляцией воздуха',
             };
           }
@@ -330,29 +485,37 @@ export default function ThermalMap({
 
           if (isBurner) {
             return {
-              temp: p.tMax,
+              temp: tMaxEff,
               zone: 'Факел горелочного устройства',
             };
           } else if (isHearth) {
+            if (isDynamic) {
+              const edgeDist = Math.abs(u - 0.5) / 0.3;
+              const tempPiece = tCoreEff + (tSurfaceEff - tCoreEff) * Math.min(1, edgeDist * 1.1);
+              return {
+                temp: tempPiece,
+                zone: `Садка на тележке (Ядро: ${timeModel.tCore}°C, Пов: ${timeModel.tSurface}°C, ΔT: ${timeModel.deltaT}°C)`,
+              };
+            }
             return {
               temp: p.tInitial + (p.tFinal - p.tInitial) * (1 - Math.abs(u - 0.5) * 0.8),
               zone: 'Садка на подовой тележке',
             };
           } else if (isVault) {
             return {
-              temp: p.tFurnace + (1 - v / 0.25) * 60,
+              temp: tFurnaceEff + (1 - v / 0.25) * 60,
               zone: 'Арочный свод и дымовые газы',
             };
           } else {
             return {
-              temp: p.tFurnace - 50 + (1 - v) * 40,
+              temp: tFurnaceEff - 50 + (1 - v) * 40,
               zone: 'Рабочее пространство печи',
             };
           }
         }
       }
     },
-    [furnaceType, thermalParams, viewMode]
+    [furnaceType, thermalParams, viewMode, showTimeControls, timeModel]
   );
 
   /**
@@ -360,13 +523,19 @@ export default function ThermalMap({
    */
   const generate3DModel = useCallback(() => {
     const p = thermalParams;
+    const isDynamic = showTimeControls;
+    const tFurnaceEff = isDynamic ? timeModel.tFurnaceDynamic : p.tFurnace;
+    const tCasingEff = isDynamic ? timeModel.tCasingDynamic : p.tCasing;
+    const tMaxEff = isDynamic ? timeModel.tMaxDynamic : p.tMax;
+    const tSurfaceEff = isDynamic ? timeModel.tSurface : p.tFinal;
+    const tCoreEff = isDynamic ? timeModel.tCore : (furnaceType === 'chamber' ? p.tFurnace * 0.9 : p.tFinal);
     const faces = [];
 
     // Вспомогательная функция для добавления параллелепипеда (Box)
     const addBox = (minX, minY, minZ, maxX, maxY, maxZ, options = {}) => {
       const {
         color,
-        temp = p.tCasing,
+        temp = tCasingEff,
         label = 'Элемент конструкции',
         isCasing = false,
         cutAxis = 'z',
@@ -416,7 +585,7 @@ export default function ThermalMap({
         // Внешний каркас и кожух (открывается срезом)
         addBox(-L, -H, -W, L, H, W, {
           color: '#475569',
-          temp: p.tCasing,
+          temp: tCasingEff,
           label: 'Внешний кожух и каркас конвейерной печи',
           isCasing: true,
         });
@@ -424,14 +593,14 @@ export default function ThermalMap({
         // Внутренний огнеупорный слой
         addBox(-L + 0.18, -H + 0.18, -W + 0.18, L - 0.18, H - 0.18, W - 0.18, {
           color: '#ca8a04',
-          temp: p.tFurnace,
+          temp: tFurnaceEff,
           label: 'Огнеупорная футеровка рабочей камеры',
         });
 
         // Конвейерная лента
         addBox(-L - 0.4, -0.35, -0.65, L + 0.4, -0.28, 0.65, {
           color: '#334155',
-          temp: 85,
+          temp: isDynamic ? Math.round(20 + 65 * timeModel.tau) : 85,
           label: 'Движущаяся лента конвейера',
         });
 
@@ -452,11 +621,13 @@ export default function ThermalMap({
         // Ряд нагреваемых заготовок на конвейере
         for (let x = -L + 0.4; x <= L - 0.4; x += 0.65) {
           const normX = (x + L) / (2 * L);
-          const tPiece = p.tInitial + (p.tMax - p.tInitial) * Math.sin(Math.PI * Math.min(normX * 1.2, 1));
+          const tPiece = isDynamic
+            ? p.tInitial + (tSurfaceEff - p.tInitial) * Math.sin(Math.PI * Math.min(normX * 1.2, 1))
+            : p.tInitial + (p.tMax - p.tInitial) * Math.sin(Math.PI * Math.min(normX * 1.2, 1));
           addBox(x - 0.18, -0.26, -0.35, x + 0.18, 0.12, 0.35, {
             color: getTemperatureColor(tPiece, p.tMin, p.tMax),
-            temp: tPiece,
-            label: `Садка заготовок (${Math.round(normX * 100)}% пути)`,
+            temp: Math.round(tPiece),
+            label: `Садка заготовок (${Math.round(normX * 100)}% пути: ${Math.round(tPiece)}°C)`,
           });
         }
 
@@ -464,13 +635,13 @@ export default function ThermalMap({
         for (let x = -0.8; x <= 0.8; x += 0.8) {
           addBox(x - 0.12, H - 0.22, -0.3, x + 0.12, H - 0.05, 0.3, {
             color: '#f97316',
-            temp: p.tMax,
+            temp: tMaxEff,
             label: 'Сводовая скоростная горелка',
           });
           // Факел
           addBox(x - 0.08, 0.25, -0.18, x + 0.08, H - 0.22, 0.18, {
             color: '#fef08a',
-            temp: p.tMax,
+            temp: tMaxEff,
             label: 'Факел горения топлива',
           });
         }
@@ -516,7 +687,7 @@ export default function ThermalMap({
             ],
             normal: [nx, ny, nz],
             color: '#3b82f6',
-            temp: p.tCasing,
+            temp: tCasingEff,
             label: 'Стальная обечайка вращающегося барабана',
             isCasing: isFront,
             center: [0, (y1_in + y2_out) / 2, (z1_in + z2_out) / 2],
@@ -553,11 +724,13 @@ export default function ThermalMap({
         // Внутреннее пересыпающееся сырьё (видимо при срезе)
         for (let x = -L + 0.5; x <= L - 0.5; x += 0.8) {
           const frac = (x + L) / (2 * L);
-          const tMat = p.tInitial + (p.tFinal - p.tInitial) * frac;
+          const tMat = isDynamic
+            ? p.tInitial + (tSurfaceEff - p.tInitial) * frac
+            : p.tInitial + (p.tFinal - p.tInitial) * frac;
           addBox(x - 0.3, -0.65, -0.5, x + 0.3, -0.15, 0.5, {
             color: getTemperatureColor(tMat, p.tMin, p.tMax),
-            temp: tMat,
-            label: `Пересыпающийся слой материала (${Math.round(frac * 100)}% пути)`,
+            temp: Math.round(tMat),
+            label: `Пересыпающийся слой материала (${Math.round(frac * 100)}% пути: ${Math.round(tMat)}°C)`,
           });
         }
         break;
@@ -570,7 +743,7 @@ export default function ThermalMap({
         // Внешний корпус печи со срезом
         addBox(-L, -H, -W, L, H, W, {
           color: '#475569',
-          temp: p.tCasing,
+          temp: tCasingEff,
           label: 'Внешний термоизолированный корпус электропечи',
           isCasing: true,
         });
@@ -578,7 +751,7 @@ export default function ThermalMap({
         // Футеровка из каолинового волокна
         addBox(-L + 0.22, -H + 0.22, -W + 0.22, L - 0.22, H - 0.22, W - 0.22, {
           color: '#f59e0b',
-          temp: p.tFurnace,
+          temp: tFurnaceEff,
           label: 'Керамоволокнистая футеровка (каолиновая вата)',
         });
 
@@ -587,13 +760,13 @@ export default function ThermalMap({
           // Левый ТЭН
           addBox(-L + 0.24, y - 0.05, -W + 0.35, -L + 0.32, y + 0.05, W - 0.35, {
             color: '#ef4444',
-            temp: p.tMax,
+            temp: tMaxEff,
             label: 'Электронагреватель сопротивления (боковой ТЭН)',
           });
           // Правый ТЭН
           addBox(L - 0.32, y - 0.05, -W + 0.35, L - 0.24, y + 0.05, W - 0.35, {
             color: '#ef4444',
-            temp: p.tMax,
+            temp: tMaxEff,
             label: 'Электронагреватель сопротивления (боковой ТЭН)',
           });
         }
@@ -601,7 +774,7 @@ export default function ThermalMap({
         // Перфорированная решетка поддона
         addBox(-L + 0.35, -H + 0.35, -W + 0.35, L - 0.35, -H + 0.42, W - 0.35, {
           color: '#64748b',
-          temp: 110,
+          temp: isDynamic ? Math.round(tCoreEff * 0.85) : 110,
           label: 'Жаропрочный поддон садки',
         });
 
@@ -609,9 +782,11 @@ export default function ThermalMap({
         for (let x = -0.7; x <= 0.7; x += 0.7) {
           for (let z = -0.5; z <= 0.5; z += 0.5) {
             addBox(x - 0.22, -H + 0.45, z - 0.18, x + 0.22, 0.45, z + 0.18, {
-              color: getTemperatureColor(p.tFinal, p.tMin, p.tMax),
-              temp: p.tFinal,
-              label: 'Термообрабатываемая заготовка садки',
+              color: getTemperatureColor(tCoreEff, p.tMin, p.tMax),
+              temp: tCoreEff,
+              label: isDynamic
+                ? `Термообрабатываемая заготовка садки (Ядро: ${timeModel.tCore}°C, Пов: ${timeModel.tSurface}°C)`
+                : 'Термообрабатываемая заготовка садки',
             });
           }
         }
@@ -633,7 +808,7 @@ export default function ThermalMap({
         // Внешний стальной кожух с колоннами
         addBox(-L, -H, -W, L, H, W, {
           color: '#334155',
-          temp: p.tCasing,
+          temp: tCasingEff,
           label: 'Стальной каркас и кожух камерной печи',
           isCasing: true,
         });
@@ -641,7 +816,7 @@ export default function ThermalMap({
         // Арочный свод
         addBox(-L, H, -W, L, H + 0.35, W, {
           color: '#ca8a04',
-          temp: p.tFurnace + 40,
+          temp: tFurnaceEff + 40,
           label: 'Арочный свод рабочей камеры',
           isCasing: true,
         });
@@ -649,7 +824,7 @@ export default function ThermalMap({
         // Внутренняя шамотная кладка
         addBox(-L + 0.25, -H + 0.25, -W + 0.25, L - 0.25, H - 0.05, W - 0.25, {
           color: '#b45309',
-          temp: p.tFurnace,
+          temp: tFurnaceEff,
           label: 'Внутренняя огнеупорная кладка (шамот ША-5)',
         });
 
@@ -663,22 +838,24 @@ export default function ThermalMap({
         // Массивная садка в центре
         const sL = 1.1, sH = 0.7, sW = 0.9;
         addBox(-sL, -H + 0.35, -sW, sL, -H + 0.35 + sH, sW, {
-          color: getTemperatureColor(p.tFurnace * 0.9, p.tMin, p.tMax),
-          temp: p.tFurnace * 0.9,
-          label: 'Массивная садка огнеупоров/слитков',
+          color: getTemperatureColor(tCoreEff, p.tMin, p.tMax),
+          temp: tCoreEff,
+          label: isDynamic
+            ? `Массивная садка заготовок (Ядро: ${timeModel.tCore}°C, Пов: ${timeModel.tSurface}°C, ΔT: ${timeModel.deltaT}°C)`
+            : 'Массивная садка огнеупоров/слитков',
         });
 
         // Горелочные факелы по бокам
         [-1.3, 1.3].forEach((gx) => {
           addBox(gx - 0.15, -H + 0.55, -W + 0.05, gx + 0.15, -H + 0.85, -W + 0.25, {
             color: '#ef4444',
-            temp: p.tMax,
+            temp: tMaxEff,
             label: 'Газовая скоростная горелка',
           });
           // Факел
           addBox(gx - 0.18, -H + 0.5, -W + 0.25, gx + 0.18, -H + 0.9, 0.1, {
             color: '#fef08a',
-            temp: p.tMax,
+            temp: tMaxEff,
             label: 'Турбулентный факел горения газа',
           });
         });
@@ -687,7 +864,7 @@ export default function ThermalMap({
     }
 
     return faces;
-  }, [furnaceType, thermalParams]);
+  }, [furnaceType, thermalParams, showTimeControls, timeModel]);
 
   // Главный цикл рендеринга (Canvas 2D / 3D)
   useEffect(() => {
@@ -929,7 +1106,16 @@ export default function ThermalMap({
             }
 
             // 3D Информационная плашка (Billboard Badge)
-            const tagText = `${s.icon || '🌡️'} ${s.shortName || s.name}: ${s.value} ${s.unit || '°C'}`;
+            const displayVal = showTimeControls
+              ? (s.id.includes('workpiece') || s.id.includes('outlet_material') || s.id.includes('discharge') || s.id.includes('basket')
+                  ? timeModel.tCore
+                  : s.id.includes('casing') || s.id.includes('shell')
+                  ? timeModel.tCasingDynamic
+                  : s.id.includes('vault') || s.id.includes('firing') || s.id.includes('heater')
+                  ? timeModel.tMaxDynamic
+                  : s.value)
+              : s.value;
+            const tagText = `${s.icon || '🌡️'} ${s.shortName || s.name}: ${displayVal} ${s.unit || '°C'}`;
             ctx.font = 'bold 11px Inter, sans-serif';
             const textW = ctx.measureText(tagText).width;
             const boxW = textW + 24;
@@ -1146,7 +1332,16 @@ export default function ThermalMap({
           ctx.stroke();
 
           // 2D Плашка-бейдж с показанием
-          const tagText = `${s.icon || '🌡️'} ${s.shortName || s.name}: ${s.value} ${s.unit || '°C'}`;
+          const displayVal = showTimeControls
+            ? (s.id.includes('workpiece') || s.id.includes('outlet_material') || s.id.includes('discharge') || s.id.includes('basket')
+                ? timeModel.tCore
+                : s.id.includes('casing') || s.id.includes('shell')
+                ? timeModel.tCasingDynamic
+                : s.id.includes('vault') || s.id.includes('firing') || s.id.includes('heater')
+                ? timeModel.tMaxDynamic
+                : s.value)
+            : s.value;
+          const tagText = `${s.icon || '🌡️'} ${s.shortName || s.name}: ${displayVal} ${s.unit || '°C'}`;
           ctx.font = 'bold 11px Inter, sans-serif';
           const textW = ctx.measureText(tagText).width;
           const boxW = textW + 24;
@@ -1181,7 +1376,7 @@ export default function ThermalMap({
         ctx.restore();
       }
     }
-  }, [furnaceType, thermalParams, viewMode, showIsotherms, rotX, rotY, zoom, panX, panY, clipping, showThermalGrid, wireframe, sensors, activeSensorId, calculateTemperature2D, generate3DModel]);
+  }, [furnaceType, thermalParams, viewMode, showIsotherms, rotX, rotY, zoom, panX, panY, clipping, showThermalGrid, wireframe, sensors, activeSensorId, calculateTemperature2D, generate3DModel, showTimeControls, timeProgress, timeModel]);
 
   // Анимационный цикл для авто-вращения
   useEffect(() => {
@@ -1261,12 +1456,21 @@ export default function ThermalMap({
         }
 
         if (hitSensor) {
+          const displayVal = showTimeControls
+            ? (hitSensor.id.includes('workpiece') || hitSensor.id.includes('outlet_material') || hitSensor.id.includes('discharge') || hitSensor.id.includes('basket')
+                ? timeModel.tCore
+                : hitSensor.id.includes('casing') || hitSensor.id.includes('shell')
+                ? timeModel.tCasingDynamic
+                : hitSensor.id.includes('vault') || hitSensor.id.includes('firing') || hitSensor.id.includes('heater')
+                ? timeModel.tMaxDynamic
+                : hitSensor.value)
+            : hitSensor.value;
           setHoverInfo({
             x,
             y,
             isSensor: true,
-            sensor: hitSensor,
-            temp: hitSensor.value,
+            sensor: { ...hitSensor, value: displayVal },
+            temp: displayVal,
             zone: hitSensor.zone,
             is3D: true,
           });
@@ -1346,12 +1550,21 @@ export default function ThermalMap({
       }
 
       if (hitSensor) {
+        const displayVal = showTimeControls
+          ? (hitSensor.id.includes('workpiece') || hitSensor.id.includes('outlet_material') || hitSensor.id.includes('discharge') || hitSensor.id.includes('basket')
+              ? timeModel.tCore
+              : hitSensor.id.includes('casing') || hitSensor.id.includes('shell')
+              ? timeModel.tCasingDynamic
+              : hitSensor.id.includes('vault') || hitSensor.id.includes('firing') || hitSensor.id.includes('heater')
+              ? timeModel.tMaxDynamic
+              : hitSensor.value)
+          : hitSensor.value;
         setHoverInfo({
           x,
           y,
           isSensor: true,
-          sensor: hitSensor,
-          temp: hitSensor.value,
+          sensor: { ...hitSensor, value: displayVal },
+          temp: displayVal,
           zone: hitSensor.zone,
           is3D: false,
         });
@@ -1443,7 +1656,8 @@ export default function ThermalMap({
   };
 
   const p = thermalParams;
-  const isCasingSafe = p.tCasing <= 60;
+  const currentCasingTemp = showTimeControls ? timeModel.tCasingDynamic : p.tCasing;
+  const isCasingSafe = currentCasingTemp <= 60;
 
   return (
     <div className="thermal-map-container animate-fade-in-up">
@@ -1466,6 +1680,20 @@ export default function ThermalMap({
         </Space>
 
         <Space wrap>
+          <Button
+            type={showTimeControls ? 'primary' : 'default'}
+            icon={<FieldTimeOutlined />}
+            onClick={() => setShowTimeControls((prev) => !prev)}
+            style={{
+              fontWeight: 600,
+              background: showTimeControls ? '#0284c7' : undefined,
+              borderColor: showTimeControls ? '#0284c7' : undefined,
+              boxShadow: showTimeControls ? '0 2px 8px rgba(2, 132, 199, 0.35)' : undefined,
+            }}
+          >
+            ⏱️ Прогрев садки
+          </Button>
+
           {viewMode !== '3d' ? (
             <Checkbox
               checked={showIsotherms}
@@ -1479,6 +1707,137 @@ export default function ThermalMap({
           <Tag color="cyan">МНК & Фурье</Tag>
         </Space>
       </div>
+
+      {/* Панель динамики нестационарного прогрева садки (Time-lapse) */}
+      {showTimeControls && (
+        <div className="thermal-timeline-panel animate-fade-in">
+          <div className="thermal-timeline-header">
+            <div className="thermal-timeline-title">
+              <FieldTimeOutlined style={{ color: '#0284c7', fontSize: 16 }} />
+              <span>Динамический прогрев садки во времени (Нестационарный теплообмен)</span>
+              <Tag color={timeModel.stageColor} style={{ marginLeft: 6, fontWeight: 500 }}>
+                {timeModel.stageName}
+              </Tag>
+            </div>
+
+            <div className="thermal-timeline-controls">
+              <Space size={6}>
+                <Tooltip title="Сбросить на начало (0% - посадка холодной заготовки)">
+                  <Button
+                    size="small"
+                    icon={<StepBackwardOutlined />}
+                    onClick={() => {
+                      setTimeProgress(0);
+                      setIsTimePlaying(false);
+                    }}
+                  >
+                    0%
+                  </Button>
+                </Tooltip>
+
+                <Button
+                  size="small"
+                  type={isTimePlaying ? 'primary' : 'default'}
+                  danger={isTimePlaying}
+                  icon={isTimePlaying ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+                  onClick={() => {
+                    if (!isTimePlaying && timeProgress >= 100) {
+                      setTimeProgress(0);
+                    }
+                    setIsTimePlaying((prev) => !prev);
+                  }}
+                  style={{ minWidth: 78, fontWeight: 600 }}
+                >
+                  {isTimePlaying ? 'Пауза' : 'Пуск'}
+                </Button>
+
+                <Tooltip title="Перейти к финалу процесса (100% - изотермическая выдержка)">
+                  <Button
+                    size="small"
+                    icon={<FastForwardOutlined />}
+                    onClick={() => {
+                      setTimeProgress(100);
+                      setIsTimePlaying(false);
+                    }}
+                  >
+                    100%
+                  </Button>
+                </Tooltip>
+
+                <Segmented
+                  size="small"
+                  value={timeSpeed}
+                  onChange={setTimeSpeed}
+                  options={[
+                    { label: '1x', value: 1 },
+                    { label: '2x', value: 2 },
+                    { label: '5x', value: 5 },
+                  ]}
+                />
+              </Space>
+            </div>
+          </div>
+
+          <div className="thermal-timeline-slider-row">
+            <Slider
+              min={0}
+              max={100}
+              step={0.5}
+              value={timeProgress}
+              onChange={(val) => {
+                setTimeProgress(val);
+              }}
+              tooltip={{
+                formatter: (val) => `${val}% (${timeModel.timeFormatted} / ${timeModel.totalFormatted})`,
+              }}
+              marks={{
+                0: { style: { color: '#64748b', fontSize: 11 }, label: '0% Посадка (20°C)' },
+                25: { style: { color: '#3b82f6', fontSize: 11 }, label: '25% Поверхность' },
+                55: { style: { color: '#f59e0b', fontSize: 11 }, label: '55% Массив (ΔT max)' },
+                85: { style: { color: '#10b981', fontSize: 11 }, label: '85% Выдержка' },
+                100: { style: { color: '#ef4444', fontSize: 11 }, label: '100% Готово' },
+              }}
+              className="thermal-timeline-slider"
+            />
+          </div>
+
+          <div className="thermal-timeline-cards">
+            <div className="thermal-timeline-card">
+              <div className="thermal-timeline-card-label">⏱️ Время процесса</div>
+              <div className="thermal-timeline-card-value" style={{ color: '#0284c7' }}>
+                {timeModel.timeFormatted} <span style={{ fontSize: 12, color: '#64748b' }}>/ {timeModel.totalFormatted}</span>
+              </div>
+              <div className="thermal-timeline-card-sub">{Math.round(timeModel.timeProgress)}% длительности цикла</div>
+            </div>
+
+            <div className="thermal-timeline-card">
+              <div className="thermal-timeline-card-label">🔴 Температура поверхности (Tпов)</div>
+              <div className="thermal-timeline-card-value" style={{ color: '#ef4444' }}>
+                {timeModel.tSurface} °C
+              </div>
+              <div className="thermal-timeline-card-sub">Радиационно-конвективный нагрев</div>
+            </div>
+
+            <div className="thermal-timeline-card">
+              <div className="thermal-timeline-card-label">🔵 Температура ядра (Tцентр)</div>
+              <div className="thermal-timeline-card-value" style={{ color: '#3b82f6' }}>
+                {timeModel.tCore} °C
+              </div>
+              <div className="thermal-timeline-card-sub">Теплопроводность массива металла</div>
+            </div>
+
+            <div className="thermal-timeline-card">
+              <div className="thermal-timeline-card-label">⚡ Градиент напряжений (ΔT = Tпов - Tцентр)</div>
+              <div className="thermal-timeline-card-value" style={{ color: timeModel.deltaT > 120 ? '#f59e0b' : '#10b981' }}>
+                {timeModel.deltaT} °C
+              </div>
+              <div className="thermal-timeline-card-sub">
+                <Badge status={timeModel.stressLevel} text={timeModel.stressStatus} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 3D Панель управления (отображается только в режиме 3D) */}
       {viewMode === '3d' && (
@@ -1674,7 +2033,7 @@ export default function ThermalMap({
         <div className="thermal-metric-card">
           <span className="thermal-metric-label">Максимальная температура</span>
           <span className="thermal-metric-value" style={{ color: '#ef4444' }}>
-            {Math.round(p.tMax)} °C
+            {Math.round(showTimeControls ? timeModel.tMaxDynamic : p.tMax)} °C
           </span>
           <span className="thermal-metric-note">Факел / ТЭНы рабочей камеры</span>
         </div>
@@ -1682,23 +2041,27 @@ export default function ThermalMap({
         <div className="thermal-metric-card">
           <span className="thermal-metric-label">Температура уходящих газов</span>
           <span className="thermal-metric-value" style={{ color: '#f59e0b' }}>
-            {Math.round(p.tExhaust)} °C
+            {Math.round(showTimeControls ? (20 + (p.tExhaust - 20) * (timeModel.tau || 0.1)) : p.tExhaust)} °C
           </span>
           <span className="thermal-metric-note">Энтальпия дымоотвода (Q₂)</span>
         </div>
 
         <div className="thermal-metric-card">
-          <span className="thermal-metric-label">Температура садки на выходе</span>
-          <span className="thermal-metric-value" style={{ color: '#10b981' }}>
-            {Math.round(p.tFinal)} °C
+          <span className="thermal-metric-label">
+            {showTimeControls ? 'Прогрев садки (Ядро / Поверхность)' : 'Температура садки на выходе'}
           </span>
-          <span className="thermal-metric-note">Технологический нагрев материала</span>
+          <span className="thermal-metric-value" style={{ color: '#10b981' }}>
+            {showTimeControls ? `${timeModel.tCore} / ${timeModel.tSurface} °C` : `${Math.round(p.tFinal)} °C`}
+          </span>
+          <span className="thermal-metric-note">
+            {showTimeControls ? `Перепад ΔT = ${timeModel.deltaT} °C` : 'Технологический нагрев материала'}
+          </span>
         </div>
 
         <div className={`thermal-metric-card ${isCasingSafe ? '' : 'warning-card'}`}>
           <span className="thermal-metric-label">Температура кожуха (Tкож)</span>
           <span className="thermal-metric-value" style={{ color: isCasingSafe ? '#10b981' : '#ef4444' }}>
-            {p.tCasing} °C
+            {currentCasingTemp} °C
           </span>
           <span className="thermal-metric-note">
             {isCasingSafe ? (
