@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Typography, Card, Row, Col, Tag, Space, Table, Button, message } from 'antd';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Typography, Card, Row, Col, Tag, Space, Table, Button, message, Tooltip } from 'antd';
 import {
   FireOutlined,
   ExperimentOutlined,
@@ -13,12 +13,94 @@ import {
   EditOutlined,
   BookOutlined,
   ExportOutlined,
+  ReloadOutlined,
+  ColumnWidthOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { getDatasets, deleteDataset } from '../../api/datasetApi';
 import './HomePage.css';
 
 const { Title, Paragraph, Text } = Typography;
+
+/* =========================================================================
+   КОМПОНЕНТ РЕГУЛИРУЕМОЙ ШИРИНЫ СТОЛБЦА (Resizable Header Cell)
+   Чистая React-реализация перетаскивания (drag-to-resize) без внешних библиотек
+   ========================================================================= */
+function ResizableHeaderCell(props) {
+  const { onResize, width, minWidth = 100, children, className, style, ...restProps } = props;
+
+  const [resizing, setResizing] = useState(false);
+  const startXRef = useRef(0);
+  const startWidthRef = useRef(0);
+
+  if (!width || !onResize) {
+    return (
+      <th className={className} style={style} {...restProps}>
+        {children}
+      </th>
+    );
+  }
+
+  const handleMouseDown = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    startXRef.current = e.clientX;
+    startWidthRef.current = width;
+    setResizing(true);
+
+    const onMouseMove = (moveEvent) => {
+      const deltaX = moveEvent.clientX - startXRef.current;
+      const nextWidth = Math.max(minWidth, Math.round(startWidthRef.current + deltaX));
+      onResize(nextWidth);
+    };
+
+    const onMouseUp = () => {
+      setResizing(false);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  };
+
+  return (
+    <th
+      className={`${className || ''} resizable-th ${resizing ? 'is-resizing' : ''}`}
+      style={{
+        ...style,
+        position: 'relative',
+        userSelect: resizing ? 'none' : undefined,
+      }}
+      {...restProps}
+    >
+      <div className="th-content-wrapper">
+        {children}
+      </div>
+      <div
+        className="table-col-resize-handle"
+        onMouseDown={handleMouseDown}
+        onClick={(e) => e.stopPropagation()}
+        title="Потяните границу для изменения ширины столбца"
+      />
+    </th>
+  );
+}
+
+const DEFAULT_COLUMN_WIDTHS = {
+  calculationType: 180,
+  name: 200,
+  comment: 380,
+  createdAt: 170,
+  actions: 310,
+};
+
+const STORAGE_KEY = 'heatbalance_homepage_table_col_widths_v1';
 
 const furnaceTypes = [
   {
@@ -93,6 +175,46 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Регулируемая ширина столбцов с сохранением в localStorage
+  const [colWidths, setColWidths] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return { ...DEFAULT_COLUMN_WIDTHS, ...parsed };
+      }
+    } catch (e) {
+      console.warn('Failed to load table column widths:', e);
+    }
+    return DEFAULT_COLUMN_WIDTHS;
+  });
+
+  const handleColumnResize = useCallback((columnKey, newWidth) => {
+    setColWidths((prev) => {
+      const next = { ...prev, [columnKey]: newWidth };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const resetColumnWidths = () => {
+    setColWidths(DEFAULT_COLUMN_WIDTHS);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      // ignore
+    }
+    message.success('Ширина столбцов сброшена по умолчанию.');
+  };
+
+  const totalScrollX = useMemo(() => {
+    return Math.max(1000, Object.values(colWidths).reduce((sum, w) => sum + (Number(w) || 150), 0));
+  }, [colWidths]);
 
   const fetchVariants = async () => {
     setLoading(true);
@@ -173,101 +295,124 @@ export default function HomePage() {
     }
   };
 
-  const columns = [
-    {
-      title: 'Тип расчёта',
-      dataIndex: 'calculationType',
-      key: 'calculationType',
-      width: 180,
-      render: (type) => {
-        let color = 'blue';
-        let label = 'Сушильный барабан';
-        if (type === 1) {
-          color = 'emerald';
-          label = 'Конвейерная печь';
-        } else if (type === 2) {
-          color = 'orange';
-          label = 'Камерная печь';
-        } else if (type === 3) {
-          color = 'purple';
-          label = 'Электрическая печь';
-        }
-        return (
-          <Tag color={color} style={{ padding: '4px 10px', fontSize: '13px' }}>
-            {label}
-          </Tag>
-        );
+  const columns = useMemo(() => {
+    const baseCols = [
+      {
+        title: 'Тип расчёта',
+        dataIndex: 'calculationType',
+        key: 'calculationType',
+        width: colWidths.calculationType,
+        minWidth: 130,
+        render: (type) => {
+          let color = 'blue';
+          let label = 'Сушильный барабан';
+          if (type === 1) {
+            color = 'emerald';
+            label = 'Конвейерная печь';
+          } else if (type === 2) {
+            color = 'orange';
+            label = 'Камерная печь';
+          } else if (type === 3) {
+            color = 'purple';
+            label = 'Электрическая печь';
+          }
+          return (
+            <Tag color={color} style={{ padding: '4px 10px', fontSize: '13px' }}>
+              {label}
+            </Tag>
+          );
+        },
       },
-    },
-    {
-      title: 'Название',
-      dataIndex: 'name',
-      key: 'name',
-      width: 180,
-      render: (text) => <Text strong style={{ whiteSpace: 'nowrap' }}>{text}</Text>,
-    },
-    {
-      title: 'Описание / Комментарий',
-      dataIndex: 'comment',
-      key: 'comment',
-      render: (text) => text ? <Text type="secondary">{text}</Text> : <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>,
-    },
-    {
-      title: 'Дата сохранения',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 160,
-      render: (date) => (
-        <Text type="secondary">
-          {new Date(date).toLocaleString('ru-RU', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-        </Text>
-      ),
-    },
-    {
-      title: 'Действия',
-      key: 'actions',
-      width: 320,
-      render: (_, record) => (
-        <Space size="small">
-          <Button
-            type="primary"
-            ghost
-            icon={<FolderOpenOutlined />}
-            onClick={() => handleOpen(record)}
-            className="variant-action-btn"
-          >
-            Открыть
-          </Button>
-          <Button
-            type="primary"
-            ghost
-            icon={<EditOutlined />}
-            onClick={() => handleEdit(record)}
-            className="variant-action-btn"
-            style={{ borderColor: '#52c41a', color: '#52c41a' }}
-          >
-            Изменить
-          </Button>
-          <Button
-            type="primary"
-            danger
-            ghost
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record.id)}
-            className="variant-action-btn"
-          >
-            Удалить
-          </Button>
-        </Space>
-      ),
-    },
-  ];
+      {
+        title: 'Название',
+        dataIndex: 'name',
+        key: 'name',
+        width: colWidths.name,
+        minWidth: 140,
+        render: (text) => <Text strong style={{ whiteSpace: 'nowrap' }}>{text}</Text>,
+      },
+      {
+        title: 'Описание / Комментарий',
+        dataIndex: 'comment',
+        key: 'comment',
+        width: colWidths.comment,
+        minWidth: 160,
+        render: (text) => text ? (
+          <div style={{ wordBreak: 'break-word', whiteSpace: 'normal', maxWidth: '100%', lineHeight: '1.45' }}>
+            <Text type="secondary">{text}</Text>
+          </div>
+        ) : (
+          <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>
+        ),
+      },
+      {
+        title: 'Дата сохранения',
+        dataIndex: 'createdAt',
+        key: 'createdAt',
+        width: colWidths.createdAt,
+        minWidth: 130,
+        render: (date) => (
+          <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
+            {new Date(date).toLocaleString('ru-RU', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </Text>
+        ),
+      },
+      {
+        title: 'Действия',
+        key: 'actions',
+        width: colWidths.actions,
+        minWidth: 220,
+        render: (_, record) => (
+          <Space size="small">
+            <Button
+              type="primary"
+              ghost
+              icon={<FolderOpenOutlined />}
+              onClick={() => handleOpen(record)}
+              className="variant-action-btn"
+            >
+              Открыть
+            </Button>
+            <Button
+              type="primary"
+              ghost
+              icon={<EditOutlined />}
+              onClick={() => handleEdit(record)}
+              className="variant-action-btn"
+              style={{ borderColor: '#52c41a', color: '#52c41a' }}
+            >
+              Изменить
+            </Button>
+            <Button
+              type="primary"
+              danger
+              ghost
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record.id)}
+              className="variant-action-btn"
+            >
+              Удалить
+            </Button>
+          </Space>
+        ),
+      },
+    ];
+
+    return baseCols.map((col) => ({
+      ...col,
+      onHeaderCell: (column) => ({
+        width: column.width,
+        minWidth: col.minWidth || 100,
+        onResize: (newWidth) => handleColumnResize(col.key, newWidth),
+      }),
+    }));
+  }, [colWidths, handleColumnResize]);
 
   return (
     <div className="home-page">
@@ -366,17 +511,44 @@ export default function HomePage() {
       <section className="variants-section animate-fade-in-up delay-3" style={{ marginTop: 40, marginBottom: 40 }}>
         <Card 
           className="variants-card" 
-          title={<span style={{ color: '#f8fafc', fontSize: '18px', fontWeight: 600 }}>Варианты расчётов (История)</span>}
+          title={
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 600 }}>Варианты расчётов (История)</span>
+              <Tooltip title="Вы можете перетаскивать правую границу любого столбца мышью, чтобы настроить удобную ширину">
+                <Tag color="orange" icon={<ColumnWidthOutlined />} style={{ cursor: 'help', fontSize: 11, margin: 0, padding: '1px 8px' }}>
+                  ↔ Регулируемая ширина
+                </Tag>
+              </Tooltip>
+            </div>
+          }
+          extra={
+            <Tooltip title="Сбросить размеры всех столбцов до значений по умолчанию">
+              <Button
+                size="small"
+                type="text"
+                icon={<ReloadOutlined />}
+                onClick={resetColumnWidths}
+                style={{ color: 'var(--text-secondary)', fontSize: 12 }}
+              >
+                Сбросить ширину
+              </Button>
+            </Tooltip>
+          }
           bordered={false}
           styles={{ body: { padding: '12px 24px 24px 24px' } }}
         >
           <Table
+            components={{
+              header: {
+                cell: ResizableHeaderCell,
+              },
+            }}
             columns={columns}
             dataSource={variants}
             rowKey="id"
             loading={loading}
             pagination={{ pageSize: 10 }}
-            scroll={{ x: 1000 }}
+            scroll={{ x: totalScrollX }}
             className="variants-table"
             locale={{ emptyText: 'У вас пока нет сохранённых расчётов' }}
           />

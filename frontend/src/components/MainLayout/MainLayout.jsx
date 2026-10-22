@@ -164,7 +164,7 @@ export default function MainLayout() {
     return import.meta.env.VITE_DOCS_URL || 'https://heatbalance.online';
   };
 
-  const getBottomMenuItems = (isDesktopExpanded) => [
+  const getBottomMenuItems = () => [
     {
       key: '/settings',
       icon: <SettingOutlined />,
@@ -172,15 +172,10 @@ export default function MainLayout() {
     },
     {
       key: 'docs',
-      icon: isDesktopExpanded ? null : <BookOutlined />,
+      icon: <BookOutlined />,
       title: 'Документация',
-      className: `docs-menu-item ${isDesktopExpanded ? 'docs-no-icon' : ''}`,
-      label: (
-        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', paddingRight: 4 }}>
-          <span>Документация</span>
-          <ExportOutlined className="docs-external-icon" style={{ fontSize: 12, opacity: 0.7, marginLeft: 6 }} />
-        </span>
-      ),
+      className: 'docs-menu-item',
+      label: 'Документация',
     },
   ];
 
@@ -233,7 +228,7 @@ export default function MainLayout() {
       <Menu
         mode="inline"
         selectedKeys={[currentKey]}
-        items={getBottomMenuItems(false)}
+        items={getBottomMenuItems()}
         onClick={handleMenuClick}
         className="sider-settings-menu"
         style={{ background: 'transparent', borderInlineEnd: 'none', padding: '0 8px', marginBottom: '8px' }}
@@ -285,7 +280,7 @@ export default function MainLayout() {
           <Menu
             mode="inline"
             selectedKeys={[currentKey]}
-            items={getBottomMenuItems(!collapsed)}
+            items={getBottomMenuItems()}
             onClick={handleMenuClick}
             className="sider-settings-menu"
             style={{ background: 'transparent', borderInlineEnd: 'none', padding: '0 8px', marginBottom: '8px' }}

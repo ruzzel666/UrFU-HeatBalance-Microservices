@@ -381,15 +381,6 @@
   color: #ffffff !important;
 }
 
-.sider-settings-menu .ant-menu-item.docs-no-icon {
-  padding-left: 16px !important;
-  padding-right: 14px !important;
-}
-
-.sider-settings-menu .ant-menu-item.docs-no-icon .ant-menu-title-content {
-  width: 100%;
-}
-
 @media (max-width: 480px) {
   .main-content {
     padding: 12px;
