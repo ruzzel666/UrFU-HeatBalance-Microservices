@@ -112,6 +112,7 @@ export default withMermaid(
           items: [
             { text: 'Концепция и архитектура шлюза', link: '/iot/' },
             { text: 'Номенклатура 15 типов датчиков', link: '/iot/sensors' },
+            { text: 'Интерактивная 2D/3D визуализация', link: '/iot/visualization' },
             { text: 'Группировка и слияние телеметрии', link: '/iot/groups' },
             { text: 'Протоколы интеграции оборудования', link: '/iot/integration' }
           ]
