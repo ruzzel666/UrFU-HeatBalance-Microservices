@@ -55,11 +55,13 @@ services:
       - Services__DrumDryer=http://drum:8080
       - Services__IoTService=http://iot:8080
       - Services__AnalyticsService=http://analytics:8080
-      - Email__SmtpHost=mailpit
-      - Email__SmtpPort=1025
-      - Email__SenderEmail=noreply@heatbalance.urfu.ru
+      - Email__SmtpHost=smtp.mail.ru
+      - Email__SmtpPort=465
+      - Email__SenderEmail=gnz29042003@mail.ru
       - Email__SenderName=UrFU HeatBalance
-      - Email__EnableSsl=false
+      - Email__Username=gnz29042003@mail.ru
+      - Email__Password=HegvOTN0dOSgcikcXtFB
+      - Email__EnableSsl=true
     ports:
       - "127.0.0.1:5001:8080"
     depends_on:

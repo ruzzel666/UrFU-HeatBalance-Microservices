@@ -1,6 +1,8 @@
 using System.Net;
-using System.Net.Mail;
 using System.Text;
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using MimeKit;
 
 namespace HeatBalance.Auth.Services;
 
@@ -29,37 +31,50 @@ public sealed class SmtpEmailSender : IEmailSender
         var subject = $"[UrFU HeatBalance] Код подтверждения учётной записи: {code}";
         var htmlBody = GenerateHtmlTemplate(userName, code);
 
-        using var message = new MailMessage
-        {
-            From = new MailAddress(senderEmail, senderName, Encoding.UTF8),
-            Subject = subject,
-            Body = htmlBody,
-            IsBodyHtml = true,
-            BodyEncoding = Encoding.UTF8,
-            SubjectEncoding = Encoding.UTF8
-        };
-        message.To.Add(new MailAddress(toEmail));
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(senderName, senderEmail));
+        message.To.Add(new MailboxAddress(string.IsNullOrWhiteSpace(userName) ? toEmail : userName, toEmail));
+        message.Subject = subject;
 
-        using var client = new SmtpClient(smtpHost, smtpPort)
+        var bodyBuilder = new BodyBuilder
         {
-            EnableSsl = enableSsl,
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            Timeout = 10000
+            HtmlBody = htmlBody
         };
+        message.Body = bodyBuilder.ToMessageBody();
 
-        if (!string.IsNullOrWhiteSpace(smtpUser) && !string.IsNullOrWhiteSpace(smtpPass))
+        SecureSocketOptions secureOption;
+        if (!enableSsl)
         {
-            client.UseDefaultCredentials = false;
-            client.Credentials = new NetworkCredential(smtpUser, smtpPass);
+            secureOption = SecureSocketOptions.None;
+        }
+        else if (smtpPort == 465)
+        {
+            secureOption = SecureSocketOptions.SslOnConnect;
+        }
+        else if (smtpPort == 587)
+        {
+            secureOption = SecureSocketOptions.StartTls;
         }
         else
         {
-            client.UseDefaultCredentials = true;
+            secureOption = SecureSocketOptions.Auto;
         }
+
+        using var client = new SmtpClient();
+        client.Timeout = 15000;
 
         try
         {
-            await client.SendMailAsync(message, cancellationToken);
+            await client.ConnectAsync(smtpHost, smtpPort, secureOption, cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(smtpUser) && !string.IsNullOrWhiteSpace(smtpPass))
+            {
+                await client.AuthenticateAsync(smtpUser, smtpPass, cancellationToken);
+            }
+
+            await client.SendAsync(message, cancellationToken);
+            await client.DisconnectAsync(true, cancellationToken);
+
             _logger.LogInformation("Confirmation email successfully dispatched via SMTP {Host}:{Port} to recipient {Email}", smtpHost, smtpPort, toEmail);
         }
         catch (Exception ex)
