@@ -184,7 +184,7 @@ public sealed class AuthorizationController : Controller
         {
             UserName = request.Username,
             Email = email,
-            EmailConfirmed = true,
+            EmailConfirmed = false,
             DisplayName = request.Username
         };
 

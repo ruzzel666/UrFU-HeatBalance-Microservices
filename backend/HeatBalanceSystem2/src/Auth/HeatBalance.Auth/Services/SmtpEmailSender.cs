@@ -1,0 +1,198 @@
+using System.Net;
+using System.Net.Mail;
+using System.Text;
+
+namespace HeatBalance.Auth.Services;
+
+public sealed class SmtpEmailSender : IEmailSender
+{
+    private readonly IConfiguration _config;
+    private readonly ILogger<SmtpEmailSender> _logger;
+
+    public SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSender> logger)
+    {
+        _config = config;
+        _logger = logger;
+    }
+
+    public async Task SendEmailConfirmationCodeAsync(string toEmail, string userName, string code, CancellationToken cancellationToken = default)
+    {
+        var smtpHost = _config["Email:SmtpHost"] ?? "127.0.0.1";
+        var smtpPortStr = _config["Email:SmtpPort"] ?? "1025";
+        var smtpPort = int.TryParse(smtpPortStr, out var p) ? p : 1025;
+        var senderEmail = _config["Email:SenderEmail"] ?? "noreply@heatbalance.urfu.ru";
+        var senderName = _config["Email:SenderName"] ?? "UrFU HeatBalance";
+        var smtpUser = _config["Email:Username"];
+        var smtpPass = _config["Email:Password"];
+        var enableSsl = bool.TryParse(_config["Email:EnableSsl"], out var ssl) ? ssl : (smtpPort == 465 || smtpPort == 587);
+
+        var subject = $"[UrFU HeatBalance] Код подтверждения учётной записи: {code}";
+        var htmlBody = GenerateHtmlTemplate(userName, code);
+
+        using var message = new MailMessage
+        {
+            From = new MailAddress(senderEmail, senderName, Encoding.UTF8),
+            Subject = subject,
+            Body = htmlBody,
+            IsBodyHtml = true,
+            BodyEncoding = Encoding.UTF8,
+            SubjectEncoding = Encoding.UTF8
+        };
+        message.To.Add(new MailAddress(toEmail));
+
+        using var client = new SmtpClient(smtpHost, smtpPort)
+        {
+            EnableSsl = enableSsl,
+            DeliveryMethod = SmtpDeliveryMethod.Network,
+            Timeout = 10000
+        };
+
+        if (!string.IsNullOrWhiteSpace(smtpUser) && !string.IsNullOrWhiteSpace(smtpPass))
+        {
+            client.UseDefaultCredentials = false;
+            client.Credentials = new NetworkCredential(smtpUser, smtpPass);
+        }
+        else
+        {
+            client.UseDefaultCredentials = true;
+        }
+
+        try
+        {
+            await client.SendMailAsync(message, cancellationToken);
+            _logger.LogInformation("Confirmation email successfully dispatched via SMTP {Host}:{Port} to recipient {Email}", smtpHost, smtpPort, toEmail);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send confirmation email via SMTP {Host}:{Port} to {Email}", smtpHost, smtpPort, toEmail);
+            throw new InvalidOperationException($"Не удалось отправить письмо с кодом подтверждения на адрес {toEmail}. Проверьте доступность почтового сервиса.", ex);
+        }
+    }
+
+    private static string GenerateHtmlTemplate(string userName, string code)
+    {
+        return $@"<!DOCTYPE html>
+<html lang=""ru"">
+<head>
+  <meta charset=""UTF-8"">
+  <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
+  <title>Код подтверждения UrFU HeatBalance</title>
+  <style>
+    body {{
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #0f172a;
+      margin: 0;
+      padding: 32px 16px;
+      color: #f8fafc;
+    }}
+    .container {{
+      max-width: 560px;
+      margin: 0 auto;
+      background: #1e293b;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+    }}
+    .header {{
+      background: linear-gradient(135deg, #e8590c 0%, #fa8c16 100%);
+      padding: 28px 24px;
+      text-align: center;
+    }}
+    .header h1 {{
+      margin: 0;
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }}
+    .header p {{
+      margin: 6px 0 0;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 13px;
+    }}
+    .content {{
+      padding: 32px 28px;
+    }}
+    .greeting {{
+      font-size: 16px;
+      color: #f8fafc;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }}
+    .desc {{
+      font-size: 14px;
+      color: #94a3b8;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }}
+    .code-box {{
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px dashed #e8590c;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 24px;
+    }}
+    .code {{
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 38px;
+      font-weight: 700;
+      color: #ff7a45;
+      letter-spacing: 8px;
+      margin: 0;
+    }}
+    .expiry {{
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 10px;
+    }}
+    .security-notice {{
+      background: rgba(234, 179, 8, 0.1);
+      border-left: 4px solid #eab308;
+      padding: 12px 16px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #fef08a;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }}
+    .footer {{
+      padding: 20px 28px;
+      background: #0f172a;
+      border-top: 1px solid #334155;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.6;
+    }}
+  </style>
+</head>
+<body>
+  <div class=""container"">
+    <div class=""header"">
+      <h1>UrFU HeatBalance</h1>
+      <p>Платформа теплотехнических расчётов и промышленного мониторинга</p>
+    </div>
+    <div class=""content"">
+      <div class=""greeting"">Здравствуйте, <strong>{WebUtility.HtmlEncode(userName)}</strong>!</div>
+      <div class=""desc"">
+        Вы запросили код подтверждения для активации вашей учётной записи инженера в системе «UrFU HeatBalance». Введите указанный ниже 6-значный цифровой код в настройках вашего профиля:
+      </div>
+      <div class=""code-box"">
+        <div class=""code"">{code}</div>
+        <div class=""expiry"">⏱ Код действителен в течение 15 минут</div>
+      </div>
+      <div class=""security-notice"">
+        <strong>Безопасность:</strong> Никогда и никому не сообщайте этот код. Администрация системы никогда не запрашивает коды верификации. Если вы не запрашивали подтверждение, проигнорируйте данное письмо.
+      </div>
+    </div>
+    <div class=""footer"">
+      ФГАОУ ВО «Уральский федеральный университет имени первого Президента России Б.Н. Ельцина» (УрФУ)<br/>
+      Кафедра «Теплофизика и информатика в металлургии» · 2026 г.
+    </div>
+  </div>
+</body>
+</html>";
+    }
+}

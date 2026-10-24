@@ -39,11 +39,14 @@ import {
   SwapOutlined,
   InfoCircleOutlined,
   DesktopOutlined,
+  MailOutlined,
+  ClockCircleOutlined,
+  CheckOutlined,
 } from '@ant-design/icons';
 import { useTheme } from '../../App';
 import { useUnits } from '../../context/UnitsContext';
 import { DIMENSIONS, PRESETS } from '../../utils/unitRegistry';
-import { getProfile, updateProfile, changePassword } from '../../api/profileApi';
+import { getProfile, updateProfile, changePassword, sendEmailConfirmationCode, verifyEmailCode } from '../../api/profileApi';
 import { getSystemHealth } from '../../api/usersApi';
 import { getUseMocks, setUseMocks } from '../../api/axiosInstance';
 import axios from 'axios';
@@ -59,6 +62,13 @@ export default function SettingsPage() {
   const [loadingPassword, setLoadingPassword] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [profile, setProfile] = useState(null);
+
+  // Email verification state
+  const [showCodeInput, setShowCodeInput] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [sendingCode, setSendingCode] = useState(false);
+  const [verifyingCode, setVerifyingCode] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(0);
 
   // Theme context
   const { themeName, setThemeName } = useTheme();
@@ -179,6 +189,52 @@ export default function SettingsPage() {
       }
     } finally {
       setLoadingPassword(false);
+    }
+  };
+
+  // Timer for resending confirmation code
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCountdown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCountdown]);
+
+  const handleSendEmailCode = async () => {
+    setSendingCode(true);
+    try {
+      const res = await sendEmailConfirmationCode();
+      message.success(res.message || 'Код подтверждения отправлен на вашу почту!');
+      setShowCodeInput(true);
+      setResendCountdown(60);
+    } catch (err) {
+      console.error(err);
+      const errMsg = err.response?.data?.error || 'Не удалось отправить код подтверждения. Проверьте соединение с сервером.';
+      message.error(errMsg);
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
+  const handleVerifyEmailCode = async () => {
+    if (!verificationCode || verificationCode.trim().length !== 6) {
+      message.warning('Пожалуйста, введите полный 6-значный цифровой код из письма.');
+      return;
+    }
+    setVerifyingCode(true);
+    try {
+      const res = await verifyEmailCode(verificationCode.trim());
+      message.success(res.message || 'Почтовый адрес успешно подтверждён!');
+      setProfile((prev) => ({ ...prev, emailConfirmed: true }));
+      setShowCodeInput(false);
+      setVerificationCode('');
+    } catch (err) {
+      console.error(err);
+      const errMsg = err.response?.data?.error || 'Неверный или просроченный код подтверждения.';
+      message.error(errMsg);
+    } finally {
+      setVerifyingCode(false);
     }
   };
 
@@ -444,9 +500,16 @@ export default function SettingsPage() {
                             <div>
                               <Text type="secondary">Логин / Рабочий Email:</Text>
                               <br />
-                              <Text strong style={{ color: 'var(--text-primary)', fontSize: 16 }}>
-                                {profile.email}
-                              </Text>
+                              <Space style={{ marginTop: 4 }} align="center" wrap>
+                                <Text strong style={{ color: 'var(--text-primary)', fontSize: 16 }}>
+                                  {profile.email}
+                                </Text>
+                                {profile.emailConfirmed ? (
+                                  <Tag color="success" icon={<CheckCircleOutlined />}>Подтверждён</Tag>
+                                ) : (
+                                  <Tag color="warning" icon={<ClockCircleOutlined />}>Не подтверждён</Tag>
+                                )}
+                              </Space>
                             </div>
                             <div>
                               <Text type="secondary">Назначенные роли в системе:</Text>
@@ -501,15 +564,116 @@ export default function SettingsPage() {
 
                     <div className="card-bottom-footer">
                       <Divider />
-                      <div className="security-session-info" style={{ borderColor: 'rgba(232, 89, 12, 0.25)', background: 'rgba(232, 89, 12, 0.03)' }}>
+                      <div
+                        className="security-session-info"
+                        style={{
+                          borderColor: profile?.emailConfirmed ? 'rgba(82, 196, 26, 0.35)' : 'rgba(232, 89, 12, 0.35)',
+                          background: profile?.emailConfirmed ? 'rgba(82, 196, 26, 0.05)' : 'rgba(232, 89, 12, 0.05)',
+                          borderRadius: '12px',
+                          padding: '16px 18px',
+                          border: '1px solid',
+                          transition: 'all 0.3s ease',
+                        }}
+                      >
                         <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                          <Text strong style={{ color: 'var(--text-primary)' }}>
-                            <SafetyCertificateOutlined style={{ marginRight: 6, color: 'var(--color-primary)' }} />
-                            Статус верификации профиля
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                            <Text strong style={{ color: 'var(--text-primary)', fontSize: 14 }}>
+                              {profile?.emailConfirmed ? (
+                                <>
+                                  <SafetyCertificateOutlined style={{ marginRight: 6, color: '#52c41a' }} />
+                                  Статус верификации профиля
+                                </>
+                              ) : (
+                                <>
+                                  <ClockCircleOutlined style={{ marginRight: 6, color: '#fa8c16' }} />
+                                  Статус верификации профиля
+                                </>
+                              )}
+                            </Text>
+                            {profile?.emailConfirmed ? (
+                              <Tag color="success" style={{ margin: 0 }}>Активен</Tag>
+                            ) : (
+                              <Tag color="warning" style={{ margin: 0 }}>Неактивный профиль</Tag>
+                            )}
+                          </div>
+
+                          <Text type="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>
+                            {profile?.emailConfirmed
+                              ? 'Учётная запись полностью активна, рабочий адрес электронной почты верифицирован в едином реестре УрФУ.'
+                              : 'Ваш почтовый адрес ещё не подтверждён. Подтвердите владение почтой для активации аккаунта.'}
                           </Text>
-                          <Text type="secondary" style={{ fontSize: 13 }}>
-                            Учётная запись активна и подтверждена в едином каталоге пользователей УрФУ.
-                          </Text>
+
+                          {!profile?.emailConfirmed && (
+                            <div style={{ marginTop: 8 }}>
+                              {!showCodeInput ? (
+                                <Button
+                                  type="primary"
+                                  icon={<MailOutlined />}
+                                  loading={sendingCode}
+                                  onClick={handleSendEmailCode}
+                                  style={{
+                                    background: 'linear-gradient(135deg, #e8590c 0%, #fa8c16 100%)',
+                                    border: 'none',
+                                    fontWeight: 500,
+                                  }}
+                                >
+                                  Подтвердить почту
+                                </Button>
+                              ) : (
+                                <div style={{ background: 'var(--bg-card, #1e293b)', padding: 14, borderRadius: 8, border: '1px solid var(--border-color, #334155)', marginTop: 6 }}>
+                                  <Text style={{ display: 'block', fontSize: 13, marginBottom: 8, color: 'var(--text-secondary)' }}>
+                                    На ваш email <strong>{profile?.email}</strong> отправлено письмо с кодом. Введите 6 цифр:
+                                  </Text>
+                                  <Space wrap style={{ width: '100%' }}>
+                                    <Input
+                                      value={verificationCode}
+                                      onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                      placeholder="123456"
+                                      maxLength={6}
+                                      size="large"
+                                      style={{
+                                        width: 140,
+                                        fontFamily: 'Consolas, monospace',
+                                        fontSize: 20,
+                                        letterSpacing: 4,
+                                        textAlign: 'center',
+                                        fontWeight: 600,
+                                      }}
+                                      onPressEnter={handleVerifyEmailCode}
+                                    />
+                                    <Button
+                                      type="primary"
+                                      icon={<CheckOutlined />}
+                                      size="large"
+                                      loading={verifyingCode}
+                                      disabled={verificationCode.length !== 6}
+                                      onClick={handleVerifyEmailCode}
+                                      style={{ fontWeight: 500 }}
+                                    >
+                                      Активировать
+                                    </Button>
+                                    <Button
+                                      type="text"
+                                      size="large"
+                                      disabled={resendCountdown > 0 || sendingCode}
+                                      loading={sendingCode}
+                                      onClick={handleSendEmailCode}
+                                      style={{ color: resendCountdown > 0 ? 'var(--text-secondary)' : 'var(--color-primary)' }}
+                                    >
+                                      {resendCountdown > 0 ? `Повтор через ${resendCountdown} с` : 'Отправить повторно'}
+                                    </Button>
+                                    <Button
+                                      type="text"
+                                      size="large"
+                                      onClick={() => { setShowCodeInput(false); setVerificationCode(''); }}
+                                    >
+                                      Отмена
+                                    </Button>
+                                  </Space>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </Space>
                       </div>
                     </div>

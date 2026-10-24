@@ -72,6 +72,8 @@ builder.Services.AddOpenIddict()
     });
 
 builder.Services.AddHttpClient();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<HeatBalance.Auth.Services.IEmailSender, HeatBalance.Auth.Services.SmtpEmailSender>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 

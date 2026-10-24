@@ -27,6 +27,14 @@ services:
       - "127.0.0.1:15672:15672"
     restart: unless-stopped
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: heatbalance-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
   auth:
     image: heatbalance-auth:latest
     build:
@@ -47,10 +55,16 @@ services:
       - Services__DrumDryer=http://drum:8080
       - Services__IoTService=http://iot:8080
       - Services__AnalyticsService=http://analytics:8080
+      - Email__SmtpHost=mailpit
+      - Email__SmtpPort=1025
+      - Email__SenderEmail=noreply@heatbalance.urfu.ru
+      - Email__SenderName=UrFU HeatBalance
+      - Email__EnableSsl=false
     ports:
       - "127.0.0.1:5001:8080"
     depends_on:
       - postgres
+      - mailpit
     restart: unless-stopped
 
   dataset:

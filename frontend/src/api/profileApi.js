@@ -27,3 +27,22 @@ export async function changePassword(passwordData) {
   const response = await axiosInstance.post('/auth/profile/change-password', passwordData);
   return response.data;
 }
+
+/**
+ * Отправка одноразового 6-значного кода подтверждения на почту пользователя.
+ */
+export async function sendEmailConfirmationCode() {
+  const response = await axiosInstance.post('/auth/profile/send-confirmation-code');
+  return response.data;
+}
+
+/**
+ * Проверка введенного 6-значного кода подтверждения почты.
+ * 
+ * @param {string} code - 6-значный цифровой код
+ */
+export async function verifyEmailCode(code) {
+  const response = await axiosInstance.post('/auth/profile/verify-email-code', { code });
+  return response.data;
+}
+
