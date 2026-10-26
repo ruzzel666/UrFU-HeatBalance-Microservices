@@ -20,6 +20,7 @@ import {
   Badge,
   Alert,
   Modal,
+  QRCode,
 } from 'antd';
 import {
   SettingOutlined,
@@ -42,11 +43,28 @@ import {
   MailOutlined,
   ClockCircleOutlined,
   CheckOutlined,
+  MobileOutlined,
+  KeyOutlined,
+  CopyOutlined,
+  QrcodeOutlined,
+  SafetyOutlined,
 } from '@ant-design/icons';
 import { useTheme } from '../../App';
 import { useUnits } from '../../context/UnitsContext';
 import { DIMENSIONS, PRESETS } from '../../utils/unitRegistry';
-import { getProfile, updateProfile, changePassword, sendEmailConfirmationCode, verifyEmailCode } from '../../api/profileApi';
+import {
+  getProfile,
+  updateProfile,
+  changePassword,
+  sendEmailConfirmationCode,
+  verifyEmailCode,
+  send2FaEmailCode,
+  enable2FaEmail,
+  setup2FaAuthenticator,
+  enable2FaAuthenticator,
+  setPreferred2FaMethod,
+  disable2Fa,
+} from '../../api/profileApi';
 import { getSystemHealth } from '../../api/usersApi';
 import { getUseMocks, setUseMocks } from '../../api/axiosInstance';
 import axios from 'axios';
@@ -69,6 +87,24 @@ export default function SettingsPage() {
   const [sendingCode, setSendingCode] = useState(false);
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
+
+  // 2FA state
+  const [authSetupModalVisible, setAuthSetupModalVisible] = useState(false);
+  const [authSetupData, setAuthSetupData] = useState(null);
+  const [authCodeInput, setAuthCodeInput] = useState('');
+  const [loadingAuthSetup, setLoadingAuthSetup] = useState(false);
+  const [enablingAuth, setEnablingAuth] = useState(false);
+
+  const [email2FaVisible, setEmail2FaVisible] = useState(false);
+  const [email2FaCodeInput, setEmail2FaCodeInput] = useState('');
+  const [sendingEmail2FaCode, setSendingEmail2FaCode] = useState(false);
+  const [enablingEmail2Fa, setEnablingEmail2Fa] = useState(false);
+  const [email2FaCountdown, setEmail2FaCountdown] = useState(0);
+
+  const [disable2FaModalVisible, setDisable2FaModalVisible] = useState(false);
+  const [disablePasswordInput, setDisablePasswordInput] = useState('');
+  const [disabling2Fa, setDisabling2Fa] = useState(false);
+  const [updatingMethod, setUpdatingMethod] = useState(false);
 
   // Theme context
   const { themeName, setThemeName } = useTheme();
@@ -235,6 +271,139 @@ export default function SettingsPage() {
       message.error(errMsg);
     } finally {
       setVerifyingCode(false);
+    }
+  };
+
+  // Timer for 2FA email code resend
+  useEffect(() => {
+    if (email2FaCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setEmail2FaCountdown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [email2FaCountdown]);
+
+  const handleSend2FaEmailCode = async () => {
+    setSendingEmail2FaCode(true);
+    try {
+      const res = await send2FaEmailCode();
+      message.success(res.message || 'Проверочный код отправлен на вашу почту!');
+      setEmail2FaVisible(true);
+      setEmail2FaCountdown(60);
+    } catch (err) {
+      console.error('Send 2FA email code failed:', err);
+      const msg = err.response?.data?.error || 'Не удалось отправить код на почту.';
+      message.error(msg);
+    } finally {
+      setSendingEmail2FaCode(false);
+    }
+  };
+
+  const handleEnable2FaEmail = async () => {
+    if (!email2FaCodeInput || email2FaCodeInput.trim().length !== 6) {
+      message.warning('Введите полный 6-значный проверочный код.');
+      return;
+    }
+    setEnablingEmail2Fa(true);
+    try {
+      const res = await enable2FaEmail(email2FaCodeInput.trim());
+      message.success(res.message || 'Двухфакторная защита по Email активирована!');
+      setProfile((prev) => ({
+        ...prev,
+        twoFactorEnabled: true,
+        preferredTwoFactorMethod: 'Email',
+      }));
+      setEmail2FaVisible(false);
+      setEmail2FaCodeInput('');
+    } catch (err) {
+      console.error('Enable 2FA email failed:', err);
+      const msg = err.response?.data?.error || 'Неверный или просроченный код.';
+      message.error(msg);
+    } finally {
+      setEnablingEmail2Fa(false);
+    }
+  };
+
+  const handleOpenAuthenticatorSetup = async () => {
+    setLoadingAuthSetup(true);
+    try {
+      const data = await setup2FaAuthenticator();
+      setAuthSetupData(data);
+      setAuthCodeInput('');
+      setAuthSetupModalVisible(true);
+    } catch (err) {
+      console.error('Setup authenticator failed:', err);
+      message.error('Не удалось загрузить параметры настройки приложения.');
+    } finally {
+      setLoadingAuthSetup(false);
+    }
+  };
+
+  const handleEnableAuthenticator = async () => {
+    if (!authCodeInput || authCodeInput.trim().length !== 6) {
+      message.warning('Введите 6-значный код из приложения аутентификации.');
+      return;
+    }
+    setEnablingAuth(true);
+    try {
+      const res = await enable2FaAuthenticator(authCodeInput.trim());
+      message.success(res.message || 'Двухфакторная защита через приложение активирована!');
+      setProfile((prev) => ({
+        ...prev,
+        twoFactorEnabled: true,
+        preferredTwoFactorMethod: 'Authenticator',
+        hasAuthenticator: true,
+      }));
+      setAuthSetupModalVisible(false);
+      setAuthCodeInput('');
+    } catch (err) {
+      console.error('Enable authenticator failed:', err);
+      const msg = err.response?.data?.error || 'Неверный проверочный код из приложения.';
+      message.error(msg);
+    } finally {
+      setEnablingAuth(false);
+    }
+  };
+
+  const handleSetPreferredMethod = async (method) => {
+    setUpdatingMethod(true);
+    try {
+      const res = await setPreferred2FaMethod(method);
+      message.success(res.message || 'Основной способ 2FA успешно обновлен!');
+      setProfile((prev) => ({
+        ...prev,
+        preferredTwoFactorMethod: method,
+      }));
+    } catch (err) {
+      console.error('Set preferred method failed:', err);
+      const msg = err.response?.data?.error || 'Не удалось сменить метод.';
+      message.error(msg);
+    } finally {
+      setUpdatingMethod(false);
+    }
+  };
+
+  const handleDisable2Fa = async () => {
+    if (!disablePasswordInput) {
+      message.warning('Введите текущий пароль для подтверждения.');
+      return;
+    }
+    setDisabling2Fa(true);
+    try {
+      const res = await disable2Fa(disablePasswordInput);
+      message.success(res.message || 'Двухфакторная аутентификация отключена.');
+      setProfile((prev) => ({
+        ...prev,
+        twoFactorEnabled: false,
+      }));
+      setDisable2FaModalVisible(false);
+      setDisablePasswordInput('');
+    } catch (err) {
+      console.error('Disable 2FA failed:', err);
+      const msg = err.response?.data?.error || 'Неверный пароль. Отключение отменено.';
+      message.error(msg);
+    } finally {
+      setDisabling2Fa(false);
     }
   };
 
@@ -758,6 +927,321 @@ export default function SettingsPage() {
                         </Space>
                       </div>
                     </div>
+                  </Card>
+                </Col>
+
+                {/* ========================================================================= */}
+                {/* КАРТОЧКА: ДВУХФАКТОРНАЯ АУТЕНТИФИКАЦИЯ (2FA)                              */}
+                {/* ========================================================================= */}
+                <Col xs={24}>
+                  <Card
+                    title={
+                      <Space>
+                        <SafetyOutlined style={{ color: 'var(--color-primary)' }} />
+                        <span>Двухфакторная аутентификация (2FA)</span>
+                      </Space>
+                    }
+                    className="settings-card"
+                    extra={
+                      profile?.twoFactorEnabled ? (
+                        <Tag color="success" icon={<CheckCircleOutlined />} style={{ padding: '2px 10px', fontSize: 13 }}>
+                          2FA Включена
+                        </Tag>
+                      ) : (
+                        <Tag color="default" icon={<SafetyCertificateOutlined />} style={{ padding: '2px 10px', fontSize: 13 }}>
+                          2FA Отключена
+                        </Tag>
+                      )
+                    }
+                  >
+                    {profile?.twoFactorEnabled ? (
+                      <div className="two-factor-active-panel">
+                        <Alert
+                          type="success"
+                          showIcon
+                          icon={<SafetyCertificateOutlined style={{ fontSize: 20 }} />}
+                          message="Ваш профиль надёжно защищён вторым фактором аутентификации"
+                          description="При каждом входе в систему после ввода пароля потребуется ввести 6-значный одноразовый код безопасности."
+                          style={{ marginBottom: 24, borderRadius: 10 }}
+                        />
+
+                        <Row gutter={[24, 24]}>
+                          <Col xs={24} md={14}>
+                            <Title level={5} style={{ color: 'var(--text-primary)', marginBottom: 12 }}>
+                              Приоритетный способ получения кода:
+                            </Title>
+                            <Radio.Group
+                              value={profile.preferredTwoFactorMethod || 'Email'}
+                              onChange={(e) => handleSetPreferredMethod(e.target.value)}
+                              disabled={updatingMethod}
+                              style={{ width: '100%' }}
+                            >
+                              <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                                <div
+                                  style={{
+                                    border: '1px solid var(--border-color, #334155)',
+                                    borderRadius: 10,
+                                    padding: '14px 16px',
+                                    background: (profile.preferredTwoFactorMethod || 'Email') === 'Email' ? 'rgba(232, 89, 12, 0.08)' : 'transparent',
+                                  }}
+                                >
+                                  <Radio value="Email">
+                                    <Space direction="vertical" size={2}>
+                                      <Text strong style={{ color: 'var(--text-primary)' }}>
+                                        <MailOutlined style={{ marginRight: 6, color: '#e8590c' }} />
+                                        Код на Email ({profile.email})
+                                      </Text>
+                                      <Text type="secondary" style={{ fontSize: 13 }}>
+                                        Одноразовый цифровой код высылается через защищённый SMTP-шлюз УрФУ.
+                                      </Text>
+                                    </Space>
+                                  </Radio>
+                                </div>
+
+                                <div
+                                  style={{
+                                    border: '1px solid var(--border-color, #334155)',
+                                    borderRadius: 10,
+                                    padding: '14px 16px',
+                                    background: profile.preferredTwoFactorMethod === 'Authenticator' ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                                  }}
+                                >
+                                  <Radio value="Authenticator" disabled={!profile.hasAuthenticator}>
+                                    <Space direction="vertical" size={2}>
+                                      <Text strong style={{ color: 'var(--text-primary)' }}>
+                                        <MobileOutlined style={{ marginRight: 6, color: '#10b981' }} />
+                                        Приложение-аутентификатор (Google Authenticator, Яндекс Ключ)
+                                      </Text>
+                                      <Text type="secondary" style={{ fontSize: 13 }}>
+                                        Генерация TOTP-кодов на мобильном телефоне, работает офлайн без интернета.
+                                      </Text>
+                                    </Space>
+                                  </Radio>
+                                </div>
+                              </Space>
+                            </Radio.Group>
+                          </Col>
+
+                          <Col xs={24} md={10}>
+                            <Title level={5} style={{ color: 'var(--text-primary)', marginBottom: 12 }}>
+                              Управление аутентификаторами:
+                            </Title>
+                            <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                              <Button
+                                icon={<QrcodeOutlined />}
+                                onClick={handleOpenAuthenticatorSetup}
+                                loading={loadingAuthSetup}
+                                block
+                                size="large"
+                                style={{ textAlign: 'left' }}
+                              >
+                                {profile.hasAuthenticator ? 'Показать QR-код приложения' : 'Подключить Google Authenticator'}
+                              </Button>
+
+                              <Divider style={{ margin: '8px 0' }} />
+
+                              <Button
+                                danger
+                                icon={<DeleteOutlined />}
+                                onClick={() => {
+                                  setDisablePasswordInput('');
+                                  setDisable2FaModalVisible(true);
+                                }}
+                                block
+                                size="large"
+                              >
+                                Отключить двухфакторную аутентификацию
+                              </Button>
+                            </Space>
+                          </Col>
+                        </Row>
+                      </div>
+                    ) : (
+                      <div className="two-factor-setup-panel">
+                        <Paragraph type="secondary" style={{ marginBottom: 20 }}>
+                          Включите двухфакторную аутентификацию, чтобы защитить вашу учетную запись от несанкционированного доступа. Выберите предпочтительный способ подтверждения:
+                        </Paragraph>
+
+                        <Row gutter={[20, 20]}>
+                          {/* Метод 1: Email */}
+                          <Col xs={24} md={12}>
+                            <div
+                              style={{
+                                border: '1px solid var(--border-color, #334155)',
+                                borderRadius: 12,
+                                padding: 20,
+                                height: '100%',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                background: 'rgba(232, 89, 12, 0.03)',
+                              }}
+                            >
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
+                                  <div
+                                    style={{
+                                      width: 44,
+                                      height: 44,
+                                      borderRadius: 10,
+                                      background: 'rgba(232, 89, 12, 0.15)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: '#e8590c',
+                                      fontSize: 22,
+                                      marginRight: 14,
+                                    }}
+                                  >
+                                    <MailOutlined />
+                                  </div>
+                                  <div>
+                                    <Text strong style={{ fontSize: 16, color: 'var(--text-primary)' }}>
+                                      Коды на Email
+                                    </Text>
+                                    <br />
+                                    <Text type="secondary" style={{ fontSize: 12 }}>
+                                      {profile?.email}
+                                    </Text>
+                                  </div>
+                                </div>
+                                <Paragraph type="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>
+                                  При входе в систему одноразовый 6-значный цифровой код будет автоматически высылаться на ваш подтверждённый почтовый ящик.
+                                </Paragraph>
+
+                                {!profile?.emailConfirmed && (
+                                  <Alert
+                                    type="warning"
+                                    showIcon
+                                    message="Сначала подтвердите email в блоке выше"
+                                    style={{ marginBottom: 16, fontSize: 12 }}
+                                  />
+                                )}
+
+                                {email2FaVisible && (
+                                  <div style={{ marginTop: 12, marginBottom: 16, background: 'var(--bg-card, #1e293b)', padding: 12, borderRadius: 8, border: '1px solid var(--border-color, #334155)' }}>
+                                    <Text style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 8 }}>
+                                      Введите 6 цифр из проверочного письма:
+                                    </Text>
+                                    <Space wrap>
+                                      <Input
+                                        value={email2FaCodeInput}
+                                        onChange={(e) => setEmail2FaCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                        placeholder="123456"
+                                        maxLength={6}
+                                        style={{ width: 130, fontFamily: 'Consolas, monospace', fontSize: 18, letterSpacing: 4, textAlign: 'center' }}
+                                      />
+                                      <Button
+                                        type="primary"
+                                        loading={enablingEmail2Fa}
+                                        disabled={email2FaCodeInput.length !== 6}
+                                        onClick={handleEnable2FaEmail}
+                                      >
+                                        Активировать
+                                      </Button>
+                                      <Button
+                                        type="text"
+                                        disabled={email2FaCountdown > 0 || sendingEmail2FaCode}
+                                        loading={sendingEmail2FaCode}
+                                        onClick={handleSend2FaEmailCode}
+                                      >
+                                        {email2FaCountdown > 0 ? `${email2FaCountdown} с` : 'Повторить'}
+                                      </Button>
+                                    </Space>
+                                  </div>
+                                )}
+                              </div>
+
+                              {!email2FaVisible && (
+                                <Button
+                                  type="primary"
+                                  icon={<MailOutlined />}
+                                  loading={sendingEmail2FaCode}
+                                  disabled={!profile?.emailConfirmed}
+                                  onClick={handleSend2FaEmailCode}
+                                  style={{
+                                    marginTop: 16,
+                                    background: 'linear-gradient(135deg, #e8590c 0%, #fa8c16 100%)',
+                                    border: 'none',
+                                    fontWeight: 500,
+                                  }}
+                                  size="large"
+                                  block
+                                >
+                                  Включить 2FA по Email
+                                </Button>
+                              )}
+                            </div>
+                          </Col>
+
+                          {/* Метод 2: Authenticator App */}
+                          <Col xs={24} md={12}>
+                            <div
+                              style={{
+                                border: '1px solid var(--border-color, #334155)',
+                                borderRadius: 12,
+                                padding: 20,
+                                height: '100%',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                background: 'rgba(16, 185, 129, 0.03)',
+                              }}
+                            >
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
+                                  <div
+                                    style={{
+                                      width: 44,
+                                      height: 44,
+                                      borderRadius: 10,
+                                      background: 'rgba(16, 185, 129, 0.15)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: '#10b981',
+                                      fontSize: 22,
+                                      marginRight: 14,
+                                    }}
+                                  >
+                                    <MobileOutlined />
+                                  </div>
+                                  <div>
+                                    <Text strong style={{ fontSize: 16, color: 'var(--text-primary)' }}>
+                                      Приложение-аутентификатор
+                                    </Text>
+                                    <br />
+                                    <Text type="secondary" style={{ fontSize: 12 }}>
+                                      Google Authenticator, Яндекс Ключ, 2FAS
+                                    </Text>
+                                  </div>
+                                </div>
+                                <Paragraph type="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>
+                                  Генерация кодов безопасности прямо на вашем смартфоне. Не требует ожидания доставки писем и работает полностью автономно (офлайн).
+                                </Paragraph>
+                              </div>
+
+                              <Button
+                                type="primary"
+                                icon={<QrcodeOutlined />}
+                                loading={loadingAuthSetup}
+                                onClick={handleOpenAuthenticatorSetup}
+                                style={{
+                                  marginTop: 16,
+                                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                                  border: 'none',
+                                  fontWeight: 500,
+                                }}
+                                size="large"
+                                block
+                              >
+                                Настроить приложение (QR-код)
+                              </Button>
+                            </div>
+                          </Col>
+                        </Row>
+                      </div>
+                    )}
                   </Card>
                 </Col>
               </Row>
@@ -1327,6 +1811,202 @@ export default function SettingsPage() {
           },
         ]}
       />
+
+      {/* Модальное окно: Настройка Google Authenticator / TOTP */}
+      <Modal
+        title={
+          <Space>
+            <MobileOutlined style={{ color: 'var(--color-primary)' }} />
+            <span>Настройка приложения-аутентификатора</span>
+          </Space>
+        }
+        open={authSetupModalVisible}
+        onCancel={() => {
+          setAuthSetupModalVisible(false);
+          setAuthCodeInput('');
+        }}
+        footer={[
+          <Button
+            key="cancel"
+            size="large"
+            onClick={() => {
+              setAuthSetupModalVisible(false);
+              setAuthCodeInput('');
+            }}
+          >
+            Отмена
+          </Button>,
+          <Button
+            key="submit"
+            type="primary"
+            size="large"
+            icon={<CheckCircleOutlined />}
+            loading={enablingAuth}
+            disabled={authCodeInput.trim().length !== 6}
+            onClick={handleEnableAuthenticator}
+            style={{
+              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              border: 'none',
+              fontWeight: 500,
+            }}
+          >
+            Подтвердить и включить
+          </Button>,
+        ]}
+        width={520}
+        destroyOnClose
+      >
+        <div style={{ paddingTop: 12 }}>
+          <Paragraph type="secondary" style={{ marginBottom: 16 }}>
+            Отсканируйте QR-код в мобильном приложении (Google Authenticator, Яндекс Ключ, 2FAS или Microsoft Authenticator):
+          </Paragraph>
+
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+              background: '#ffffff',
+              borderRadius: 12,
+              marginBottom: 16,
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+              width: 'fit-content',
+              margin: '0 auto 16px auto',
+            }}
+          >
+            {authSetupData?.authenticatorUri ? (
+              <QRCode
+                value={authSetupData.authenticatorUri}
+                size={180}
+                bordered={false}
+              />
+            ) : (
+              <div style={{ width: 180, height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Text type="secondary">Загрузка...</Text>
+              </div>
+            )}
+          </div>
+
+          <div
+            style={{
+              background: 'var(--bg-card, #1e293b)',
+              padding: '12px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-color, #334155)',
+              marginBottom: 18,
+            }}
+          >
+            <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+              Не удается отсканировать? Введите секретный ключ вручную:
+            </Text>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text
+                code
+                copyable={{
+                  text: authSetupData?.sharedKey || '',
+                  onCopy: () => message.success('Секретный ключ скопирован!'),
+                }}
+                style={{
+                  fontSize: 14,
+                  letterSpacing: 2,
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  wordBreak: 'break-all',
+                }}
+              >
+                {authSetupData?.formattedKey || authSetupData?.sharedKey || '•••• •••• •••• ••••'}
+              </Text>
+            </div>
+          </div>
+
+          <div>
+            <Text strong style={{ display: 'block', marginBottom: 8, color: 'var(--text-primary)' }}>
+              Введите 6-значный код из приложения для подтверждения:
+            </Text>
+            <Input
+              value={authCodeInput}
+              onChange={(e) => setAuthCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="000000"
+              maxLength={6}
+              size="large"
+              autoFocus
+              onPressEnter={handleEnableAuthenticator}
+              style={{
+                fontFamily: 'Consolas, monospace',
+                fontSize: 24,
+                letterSpacing: 8,
+                textAlign: 'center',
+                fontWeight: 600,
+              }}
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* Модальное окно: Отключение 2FA */}
+      <Modal
+        title={
+          <Space>
+            <SafetyOutlined style={{ color: '#ff4d4f' }} />
+            <span>Отключение двухфакторной аутентификации</span>
+          </Space>
+        }
+        open={disable2FaModalVisible}
+        onCancel={() => {
+          setDisable2FaModalVisible(false);
+          setDisablePasswordInput('');
+        }}
+        footer={[
+          <Button
+            key="cancel"
+            size="large"
+            onClick={() => {
+              setDisable2FaModalVisible(false);
+              setDisablePasswordInput('');
+            }}
+          >
+            Отмена
+          </Button>,
+          <Button
+            key="disable"
+            danger
+            type="primary"
+            size="large"
+            icon={<DeleteOutlined />}
+            loading={disabling2Fa}
+            disabled={!disablePasswordInput}
+            onClick={handleDisable2Fa}
+          >
+            Подтвердить и отключить
+          </Button>,
+        ]}
+        width={460}
+        destroyOnClose
+      >
+        <div style={{ paddingTop: 12 }}>
+          <Alert
+            type="warning"
+            showIcon
+            message="Внимание: снижение безопасности"
+            description="После отключения двухфакторной аутентификации для входа в систему будет требоваться только пароль."
+            style={{ marginBottom: 18 }}
+          />
+
+          <Text strong style={{ display: 'block', marginBottom: 8, color: 'var(--text-primary)' }}>
+            Для подтверждения введите текущий пароль от учетной записи:
+          </Text>
+          <Input.Password
+            value={disablePasswordInput}
+            onChange={(e) => setDisablePasswordInput(e.target.value)}
+            placeholder="Ваш текущий пароль"
+            size="large"
+            autoFocus
+            onPressEnter={handleDisable2Fa}
+          />
+        </div>
+      </Modal>
     </div>
   );
 }

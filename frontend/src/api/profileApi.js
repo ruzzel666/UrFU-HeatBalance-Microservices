@@ -46,3 +46,60 @@ export async function verifyEmailCode(code) {
   return response.data;
 }
 
+/**
+ * Отправка проверочного кода на Email для подключения 2FA.
+ */
+export async function send2FaEmailCode() {
+  const response = await axiosInstance.post('/auth/profile/2fa/email/send-code');
+  return response.data;
+}
+
+/**
+ * Активация 2FA по Email по проверочному коду.
+ * 
+ * @param {string} code - 6-значный цифровой код
+ */
+export async function enable2FaEmail(code) {
+  const response = await axiosInstance.post('/auth/profile/2fa/email/enable', { code });
+  return response.data;
+}
+
+/**
+ * Получение параметров настройки приложения-аутентификатора (QR-код и секретный ключ).
+ */
+export async function setup2FaAuthenticator() {
+  const response = await axiosInstance.post('/auth/profile/2fa/authenticator/setup');
+  return response.data;
+}
+
+/**
+ * Активация 2FA через приложение по одноразовому коду из приложения.
+ * 
+ * @param {string} code - 6-значный код из Google Authenticator / Яндекс Ключ
+ */
+export async function enable2FaAuthenticator(code) {
+  const response = await axiosInstance.post('/auth/profile/2fa/authenticator/enable', { code });
+  return response.data;
+}
+
+/**
+ * Установка приоритетного метода двухфакторной аутентификации.
+ * 
+ * @param {'Email' | 'Authenticator'} method 
+ */
+export async function setPreferred2FaMethod(method) {
+  const response = await axiosInstance.post('/auth/profile/2fa/set-preferred-method', { method });
+  return response.data;
+}
+
+/**
+ * Отключение двухфакторной аутентификации с подтверждением паролем.
+ * 
+ * @param {string} password - текущий пароль пользователя
+ */
+export async function disable2Fa(password) {
+  const response = await axiosInstance.post('/auth/profile/2fa/disable', { password });
+  return response.data;
+}
+
+

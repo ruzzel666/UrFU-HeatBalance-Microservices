@@ -1,5 +1,6 @@
 using HeatBalance.Contracts;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -14,6 +15,29 @@ public static class OpenIddictSeed
 
         var db = provider.GetRequiredService<AuthDbContext>();
         await db.Database.EnsureCreatedAsync();
+
+        try
+        {
+            if (db.Database.IsNpgsql() || db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""AspNetUsers"" ADD COLUMN IF NOT EXISTS ""PreferredTwoFactorMethod"" text;");
+            }
+            else if (db.Database.IsSqlite() || db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                try
+                {
+                    await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE AspNetUsers ADD COLUMN PreferredTwoFactorMethod TEXT;");
+                }
+                catch
+                {
+                    // Column already exists
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not ensure PreferredTwoFactorMethod column in AspNetUsers.");
+        }
 
         var roleManager = provider.GetRequiredService<RoleManager<IdentityRole>>();
         if (!await roleManager.RoleExistsAsync(AuthConstants.AdminRole))

@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using HeatBalance.Contracts;
+using HeatBalance.Auth.Services;
 using Microsoft.AspNetCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -16,13 +18,22 @@ public sealed class AuthorizationController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly IEmailSender _emailSender;
+    private readonly IMemoryCache _memoryCache;
+    private readonly ILogger<AuthorizationController> _logger;
 
     public AuthorizationController(
         UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager)
+        SignInManager<ApplicationUser> signInManager,
+        IEmailSender emailSender,
+        IMemoryCache memoryCache,
+        ILogger<AuthorizationController> logger)
     {
         _userManager = userManager;
         _signInManager = signInManager;
+        _emailSender = emailSender;
+        _memoryCache = memoryCache;
+        _logger = logger;
     }
 
     [HttpGet("~/connect/authorize")]
@@ -109,6 +120,105 @@ public sealed class AuthorizationController : Controller
                     [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "Неверное имя пользователя или пароль."
                 });
                 return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
+
+            if (user.TwoFactorEnabled)
+            {
+                var twoFactorCode = request.GetParameter("two_factor_code")?.Value?.ToString()?.Trim();
+                var twoFactorToken = request.GetParameter("two_factor_token")?.Value?.ToString()?.Trim();
+                var twoFactorMethod = request.GetParameter("two_factor_method")?.Value?.ToString()?.Trim();
+
+                if (string.IsNullOrEmpty(twoFactorCode) || string.IsNullOrEmpty(twoFactorToken))
+                {
+                    var challengeToken = Guid.NewGuid().ToString("N");
+                    var preferredMethod = user.PreferredTwoFactorMethod ?? "Email";
+                    var hasAuthenticator = !string.IsNullOrEmpty(await _userManager.GetAuthenticatorKeyAsync(user));
+
+                    if (preferredMethod == "Authenticator" && !hasAuthenticator)
+                    {
+                        preferredMethod = "Email";
+                    }
+
+                    var challenge = new TwoFactorLoginChallenge
+                    {
+                        UserId = user.Id,
+                        CreatedAt = DateTime.UtcNow,
+                        PreferredMethod = preferredMethod
+                    };
+
+                    _memoryCache.Set($"2fa_login_challenge_{challengeToken}", challenge, TimeSpan.FromMinutes(5));
+
+                    if (preferredMethod == "Email" && !string.IsNullOrEmpty(user.Email))
+                    {
+                        var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                        _memoryCache.Set($"2fa_login_email_code_{user.Id}", code, TimeSpan.FromMinutes(10));
+
+                        _ = Task.Run(async () =>
+                        {
+                            try
+                            {
+                                await _emailSender.SendTwoFactorCodeAsync(
+                                    user.Email,
+                                    user.DisplayName ?? user.UserName ?? "Инженер",
+                                    code);
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogError(ex, "Failed to send 2FA email code for user {UserId}", user.Id);
+                            }
+                        });
+                    }
+
+                    return BadRequest(new
+                    {
+                        error = "requires_two_factor",
+                        error_description = "Требуется двухфакторная аутентификация.",
+                        two_factor_token = challengeToken,
+                        two_factor_method = preferredMethod,
+                        masked_email = MaskEmail(user.Email),
+                        has_authenticator = hasAuthenticator
+                    });
+                }
+
+                if (!_memoryCache.TryGetValue($"2fa_login_challenge_{twoFactorToken}", out TwoFactorLoginChallenge? storedChallenge) ||
+                    storedChallenge == null || storedChallenge.UserId != user.Id)
+                {
+                    return BadRequest(new
+                    {
+                        error = "invalid_grant",
+                        error_description = "Срок действия сессии двухфакторной аутентификации истёк. Попробуйте войти снова."
+                    });
+                }
+
+                var methodToVerify = !string.IsNullOrEmpty(twoFactorMethod) ? twoFactorMethod : storedChallenge.PreferredMethod;
+                bool isCodeValid = false;
+
+                if (methodToVerify.Equals("Authenticator", StringComparison.OrdinalIgnoreCase))
+                {
+                    var cleanCode = twoFactorCode.Replace(" ", string.Empty).Replace("-", string.Empty);
+                    isCodeValid = await _userManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, cleanCode);
+                }
+                else
+                {
+                    if (_memoryCache.TryGetValue($"2fa_login_email_code_{user.Id}", out string? cachedEmailCode) &&
+                        !string.IsNullOrEmpty(cachedEmailCode))
+                    {
+                        isCodeValid = string.Equals(cachedEmailCode.Trim(), twoFactorCode.Trim(), StringComparison.Ordinal);
+                    }
+                }
+
+                if (!isCodeValid)
+                {
+                    return BadRequest(new
+                    {
+                        error = "invalid_grant",
+                        error_description = "Неверный код двухфакторной аутентификации. Проверьте введённые данные."
+                    });
+                }
+
+                _memoryCache.Remove($"2fa_login_challenge_{twoFactorToken}");
+                _memoryCache.Remove($"2fa_login_email_code_{user.Id}");
+                _logger.LogInformation("Two-Factor Authentication succeeded for user {UserId} via {Method}", user.Id, methodToVerify);
             }
 
             var identity = new ClaimsIdentity(
@@ -242,6 +352,155 @@ public sealed class AuthorizationController : Controller
                 yield break;
         }
     }
+
+    [HttpPost("~/api/auth/two-factor/send-email-code")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> ResendTwoFactorEmailCode([FromBody] ResendTwoFactorEmailDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.TwoFactorToken))
+        {
+            return BadRequest(new { error = "Токен сессии обязателен." });
+        }
+
+        if (!_memoryCache.TryGetValue($"2fa_login_challenge_{dto.TwoFactorToken}", out TwoFactorLoginChallenge? challenge) || challenge == null)
+        {
+            return BadRequest(new { error = "Сессия входа истекла. Пожалуйста, выполните вход заново." });
+        }
+
+        var rateLimitKey = $"2fa_resend_rate_{challenge.UserId}";
+        if (_memoryCache.TryGetValue(rateLimitKey, out _))
+        {
+            return BadRequest(new { error = "Пожалуйста, подождите 60 секунд перед повторной отправкой кода." });
+        }
+
+        var user = await _userManager.FindByIdAsync(challenge.UserId);
+        if (user == null || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return BadRequest(new { error = "Пользователь или email не найдены." });
+        }
+
+        var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        _memoryCache.Set($"2fa_login_email_code_{user.Id}", code, TimeSpan.FromMinutes(10));
+        _memoryCache.Set(rateLimitKey, true, TimeSpan.FromSeconds(60));
+
+        try
+        {
+            await _emailSender.SendTwoFactorCodeAsync(
+                user.Email,
+                user.DisplayName ?? user.UserName ?? "Инженер",
+                code,
+                HttpContext.RequestAborted);
+
+            _logger.LogInformation("2FA email code resent to user {UserId}", user.Id);
+            return Ok(new { message = $"Новый код отправлен на почту {MaskEmail(user.Email)}." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to resend 2FA email code for user {UserId}", user.Id);
+            return StatusCode(500, new { error = "Не удалось отправить письмо с кодом. Проверьте доступность почтового сервиса." });
+        }
+    }
+
+    [HttpPost("~/api/auth/two-factor/switch-method")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> SwitchTwoFactorMethod([FromBody] SwitchTwoFactorMethodDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.TwoFactorToken) || string.IsNullOrWhiteSpace(dto.TargetMethod))
+        {
+            return BadRequest(new { error = "Некорректные параметры запроса." });
+        }
+
+        if (!_memoryCache.TryGetValue($"2fa_login_challenge_{dto.TwoFactorToken}", out TwoFactorLoginChallenge? challenge) || challenge == null)
+        {
+            return BadRequest(new { error = "Сессия входа истекла. Пожалуйста, выполните вход заново." });
+        }
+
+        var user = await _userManager.FindByIdAsync(challenge.UserId);
+        if (user == null)
+        {
+            return BadRequest(new { error = "Пользователь не найден." });
+        }
+
+        if (string.Equals(dto.TargetMethod, "Email", StringComparison.OrdinalIgnoreCase))
+        {
+            challenge.PreferredMethod = "Email";
+            if (!_memoryCache.TryGetValue($"2fa_login_email_code_{user.Id}", out string? _))
+            {
+                var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                _memoryCache.Set($"2fa_login_email_code_{user.Id}", code, TimeSpan.FromMinutes(10));
+
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await _emailSender.SendTwoFactorCodeAsync(
+                            user.Email!,
+                            user.DisplayName ?? user.UserName ?? "Инженер",
+                            code);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to send 2FA email code for user {UserId}", user.Id);
+                    }
+                });
+            }
+
+            return Ok(new
+            {
+                two_factor_method = "Email",
+                masked_email = MaskEmail(user.Email),
+                message = "Способ подтверждения изменён на Email. Код отправлен на почту."
+            });
+        }
+        else if (string.Equals(dto.TargetMethod, "Authenticator", StringComparison.OrdinalIgnoreCase))
+        {
+            var hasAuthenticator = !string.IsNullOrEmpty(await _userManager.GetAuthenticatorKeyAsync(user));
+            if (!hasAuthenticator)
+            {
+                return BadRequest(new { error = "Приложение-аутентификатор не настроено для этой учётной записи." });
+            }
+
+            challenge.PreferredMethod = "Authenticator";
+            return Ok(new
+            {
+                two_factor_method = "Authenticator",
+                message = "Способ подтверждения изменён на приложение-аутентификатор."
+            });
+        }
+
+        return BadRequest(new { error = "Неподдерживаемый метод двухфакторной аутентификации." });
+    }
+
+    private static string MaskEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return "почту";
+        var parts = email.Split('@');
+        if (parts.Length != 2) return email;
+        var name = parts[0];
+        var domain = parts[1];
+        var maskedName = name.Length <= 2 ? name[0] + "***" : name[0] + "***" + name[^1];
+        return $"{maskedName}@{domain}";
+    }
+}
+
+public sealed class TwoFactorLoginChallenge
+{
+    public required string UserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public required string PreferredMethod { get; set; }
+}
+
+public sealed class ResendTwoFactorEmailDto
+{
+    public required string TwoFactorToken { get; set; }
+}
+
+public sealed class SwitchTwoFactorMethodDto
+{
+    public required string TwoFactorToken { get; set; }
+    public required string TargetMethod { get; set; }
 }
 
 public sealed class RegisterRequest
@@ -250,4 +509,5 @@ public sealed class RegisterRequest
     public required string Password { get; set; }
     public string? Email { get; set; }
 }
+
 

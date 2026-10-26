@@ -44,6 +44,7 @@ public sealed class ProfileController : ControllerBase
             return NotFound();
 
         var roles = await _userManager.GetRolesAsync(user);
+        var hasAuthenticator = !string.IsNullOrEmpty(await _userManager.GetAuthenticatorKeyAsync(user));
 
         return Ok(new
         {
@@ -51,7 +52,10 @@ public sealed class ProfileController : ControllerBase
             email = user.Email,
             emailConfirmed = user.EmailConfirmed,
             displayName = user.DisplayName,
-            roles = roles
+            roles = roles,
+            twoFactorEnabled = user.TwoFactorEnabled,
+            preferredTwoFactorMethod = user.PreferredTwoFactorMethod ?? "Email",
+            hasAuthenticator = hasAuthenticator
         });
     }
 
@@ -197,6 +201,256 @@ public sealed class ProfileController : ControllerBase
             emailConfirmed = true
         });
     }
+
+    [HttpPost("2fa/email/send-code")]
+    public async Task<IActionResult> SendTwoFactorEmailCode()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        if (!user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return BadRequest(new { error = "Для подключения 2FA по почте необходимо сначала подтвердить адрес электронной почты." });
+        }
+
+        var rateLimitKey = $"2fa_email_rate_{user.Id}";
+        if (_memoryCache.TryGetValue(rateLimitKey, out _))
+        {
+            return BadRequest(new { error = "Код уже отправлен. Подождите 60 секунд перед повторным запросом." });
+        }
+
+        var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var cacheKey = $"2fa_enable_email_{user.Id}";
+        _memoryCache.Set(cacheKey, code, TimeSpan.FromMinutes(10));
+        _memoryCache.Set(rateLimitKey, true, TimeSpan.FromSeconds(60));
+
+        try
+        {
+            await _emailSender.SendTwoFactorCodeAsync(
+                user.Email,
+                user.DisplayName ?? user.UserName ?? "Инженер",
+                code,
+                HttpContext.RequestAborted);
+
+            _logger.LogInformation("2FA activation code sent to user ID {UserId}", user.Id);
+            return Ok(new { message = $"Код подтверждения отправлен на адрес {user.Email}. Срок действия: 10 минут." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send 2FA setup email for user ID {UserId}", user.Id);
+            return StatusCode(500, new { error = "Не удалось отправить письмо с кодом подтверждения." });
+        }
+    }
+
+    [HttpPost("2fa/email/enable")]
+    public async Task<IActionResult> EnableTwoFactorEmail([FromBody] TwoFactorCodeDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        if (string.IsNullOrWhiteSpace(dto.Code) || dto.Code.Trim().Length != 6)
+        {
+            return BadRequest(new { error = "Код должен состоять из 6 цифр." });
+        }
+
+        var cacheKey = $"2fa_enable_email_{user.Id}";
+        if (!_memoryCache.TryGetValue(cacheKey, out string? cachedCode) || string.IsNullOrEmpty(cachedCode))
+        {
+            return BadRequest(new { error = "Срок действия проверочного кода истёк или он не запрашивался." });
+        }
+
+        if (!string.Equals(cachedCode.Trim(), dto.Code.Trim(), StringComparison.Ordinal))
+        {
+            return BadRequest(new { error = "Неверный проверочный код. Проверьте цифры из письма." });
+        }
+
+        user.TwoFactorEnabled = true;
+        user.PreferredTwoFactorMethod = "Email";
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
+        }
+
+        _memoryCache.Remove(cacheKey);
+        _logger.LogInformation("Two-Factor Authentication (Email) enabled for user ID {UserId}", user.Id);
+
+        return Ok(new
+        {
+            message = "Двухфакторная аутентификация по Email успешно активирована!",
+            twoFactorEnabled = true,
+            preferredTwoFactorMethod = "Email"
+        });
+    }
+
+    [HttpPost("2fa/authenticator/setup")]
+    public async Task<IActionResult> SetupAuthenticator()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        var unformattedKey = await _userManager.GetAuthenticatorKeyAsync(user);
+        if (string.IsNullOrEmpty(unformattedKey))
+        {
+            await _userManager.ResetAuthenticatorKeyAsync(user);
+            unformattedKey = await _userManager.GetAuthenticatorKeyAsync(user);
+        }
+
+        var email = user.Email ?? user.UserName ?? "user";
+        var authenticatorUri = $"otpauth://totp/UrFU%20HeatBalance:{Uri.EscapeDataString(email)}?secret={unformattedKey}&issuer=UrFU%20HeatBalance&digits=6";
+        var formattedKey = FormatKey(unformattedKey);
+
+        return Ok(new
+        {
+            sharedKey = formattedKey,
+            rawSecret = unformattedKey,
+            authenticatorUri = authenticatorUri
+        });
+    }
+
+    [HttpPost("2fa/authenticator/enable")]
+    public async Task<IActionResult> EnableAuthenticator([FromBody] TwoFactorCodeDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        var verificationCode = dto.Code.Replace(" ", string.Empty).Replace("-", string.Empty);
+        var isValid = await _userManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, verificationCode);
+
+        if (!isValid)
+        {
+            return BadRequest(new { error = "Неверный код из приложения. Убедитесь, что время на вашем устройстве установлено точно, и повторите ввод." });
+        }
+
+        user.TwoFactorEnabled = true;
+        user.PreferredTwoFactorMethod = "Authenticator";
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
+        }
+
+        _logger.LogInformation("Two-Factor Authentication (Authenticator App) enabled for user ID {UserId}", user.Id);
+
+        return Ok(new
+        {
+            message = "Двухфакторная аутентификация через приложение успешно включена!",
+            twoFactorEnabled = true,
+            preferredTwoFactorMethod = "Authenticator",
+            hasAuthenticator = true
+        });
+    }
+
+    [HttpPost("2fa/set-preferred-method")]
+    public async Task<IActionResult> SetPreferredMethod([FromBody] SetPreferredMethodDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        if (string.Equals(dto.Method, "Authenticator", StringComparison.OrdinalIgnoreCase))
+        {
+            var key = await _userManager.GetAuthenticatorKeyAsync(user);
+            if (string.IsNullOrEmpty(key))
+            {
+                return BadRequest(new { error = "Сначала необходимо настроить приложение-аутентификатор." });
+            }
+            user.PreferredTwoFactorMethod = "Authenticator";
+        }
+        else if (string.Equals(dto.Method, "Email", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!user.EmailConfirmed)
+            {
+                return BadRequest(new { error = "Для выбора Email подтвердите адрес электронной почты." });
+            }
+            user.PreferredTwoFactorMethod = "Email";
+        }
+        else
+        {
+            return BadRequest(new { error = "Недопустимый метод двухфакторной аутентификации." });
+        }
+
+        await _userManager.UpdateAsync(user);
+        return Ok(new
+        {
+            message = $"Основной метод 2FA изменён на {(user.PreferredTwoFactorMethod == "Email" ? "Email" : "Приложение")}.",
+            preferredTwoFactorMethod = user.PreferredTwoFactorMethod
+        });
+    }
+
+    [HttpPost("2fa/disable")]
+    public async Task<IActionResult> DisableTwoFactor([FromBody] DisableTwoFactorDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        var isPasswordValid = await _userManager.CheckPasswordAsync(user, dto.Password);
+        if (!isPasswordValid)
+        {
+            return BadRequest(new { error = "Неверный пароль. Для отключения защиты необходимо подтвердить пароль учётной записи." });
+        }
+
+        user.TwoFactorEnabled = false;
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
+        }
+
+        _logger.LogInformation("Two-Factor Authentication disabled for user ID {UserId}", user.Id);
+
+        return Ok(new
+        {
+            message = "Двухфакторная аутентификация успешно отключена.",
+            twoFactorEnabled = false
+        });
+    }
+
+    private static string FormatKey(string? unformattedKey)
+    {
+        if (string.IsNullOrEmpty(unformattedKey)) return string.Empty;
+        var result = new System.Text.StringBuilder();
+        int currentPosition = 0;
+        while (currentPosition + 4 < unformattedKey.Length)
+        {
+            result.Append(unformattedKey.AsSpan(currentPosition, 4)).Append(' ');
+            currentPosition += 4;
+        }
+        if (currentPosition < unformattedKey.Length)
+        {
+            result.Append(unformattedKey.AsSpan(currentPosition));
+        }
+        return result.ToString().ToLowerInvariant();
+    }
 }
 
 public sealed class UpdateProfileDto
@@ -220,3 +474,22 @@ public sealed class VerifyEmailCodeDto
     [Required(ErrorMessage = "Код подтверждения обязателен.")]
     public string Code { get; set; } = string.Empty;
 }
+
+public sealed class TwoFactorCodeDto
+{
+    [Required(ErrorMessage = "Код обязателен.")]
+    public string Code { get; set; } = string.Empty;
+}
+
+public sealed class SetPreferredMethodDto
+{
+    [Required(ErrorMessage = "Метод обязателен.")]
+    public string Method { get; set; } = string.Empty;
+}
+
+public sealed class DisableTwoFactorDto
+{
+    [Required(ErrorMessage = "Пароль обязателен.")]
+    public string Password { get; set; } = string.Empty;
+}
+
