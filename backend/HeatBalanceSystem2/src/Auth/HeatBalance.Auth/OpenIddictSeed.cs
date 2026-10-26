@@ -21,6 +21,18 @@ public static class OpenIddictSeed
             if (db.Database.IsNpgsql() || db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
             {
                 await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""AspNetUsers"" ADD COLUMN IF NOT EXISTS ""PreferredTwoFactorMethod"" text;");
+                await db.Database.ExecuteSqlRawAsync(@"
+                    CREATE TABLE IF NOT EXISTS ""UserDeviceSessions"" (
+                        ""Id"" SERIAL PRIMARY KEY,
+                        ""UserId"" text NOT NULL,
+                        ""DeviceId"" text NOT NULL,
+                        ""DeviceName"" text NOT NULL,
+                        ""IpAddress"" text NULL,
+                        ""CreatedAt"" timestamp with time zone NOT NULL,
+                        ""LastActiveAt"" timestamp with time zone NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS ""IX_UserDeviceSessions_UserId_DeviceId"" ON ""UserDeviceSessions"" (""UserId"", ""DeviceId"");
+                ");
             }
             else if (db.Database.IsSqlite() || db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
             {
@@ -32,11 +44,24 @@ public static class OpenIddictSeed
                 {
                     // Column already exists
                 }
+
+                await db.Database.ExecuteSqlRawAsync(@"
+                    CREATE TABLE IF NOT EXISTS UserDeviceSessions (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        UserId TEXT NOT NULL,
+                        DeviceId TEXT NOT NULL,
+                        DeviceName TEXT NOT NULL,
+                        IpAddress TEXT NULL,
+                        CreatedAt TEXT NOT NULL,
+                        LastActiveAt TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_UserDeviceSessions_UserId_DeviceId ON UserDeviceSessions (UserId, DeviceId);
+                ");
             }
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not ensure PreferredTwoFactorMethod column in AspNetUsers.");
+            logger.LogWarning(ex, "Could not ensure PreferredTwoFactorMethod column or UserDeviceSessions table.");
         }
 
         var roleManager = provider.GetRequiredService<RoleManager<IdentityRole>>();

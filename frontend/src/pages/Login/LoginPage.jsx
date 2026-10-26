@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
+import { getOrCreateDeviceId, getDeviceName } from '../../utils/deviceInfo';
 import './LoginPage.css';
 
 const { Title, Text, Paragraph } = Typography;
@@ -61,6 +62,8 @@ export default function LoginPage() {
       params.append('password', values.password);
       params.append('client_id', 'heatbalance-web');
       params.append('scope', 'openid profile email roles datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate');
+      params.append('device_id', getOrCreateDeviceId());
+      params.append('device_name', getDeviceName());
 
       const response = await axios.post(tokenUrl, params, {
         headers: {
@@ -92,7 +95,7 @@ export default function LoginPage() {
         setTwoFactorCode('');
         setResendCountdown(60);
         setStep('2fa');
-        message.info('Для завершения входа требуется подтверждение двухфакторной аутентификации.');
+        message.info('Вход с нового устройства: требуется подтверждение кодом безопасности.');
         return;
       }
 
@@ -124,6 +127,8 @@ export default function LoginPage() {
       params.append('two_factor_code', twoFactorCode.trim());
       params.append('two_factor_token', twoFactorData.token);
       params.append('two_factor_method', twoFactorData.method);
+      params.append('device_id', getOrCreateDeviceId());
+      params.append('device_name', getDeviceName());
 
       const response = await axios.post(tokenUrl, params, {
         headers: {

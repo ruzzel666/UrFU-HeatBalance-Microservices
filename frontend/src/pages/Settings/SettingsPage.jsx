@@ -21,6 +21,7 @@ import {
   Alert,
   Modal,
   QRCode,
+  Table,
 } from 'antd';
 import {
   SettingOutlined,
@@ -48,6 +49,7 @@ import {
   CopyOutlined,
   QrcodeOutlined,
   SafetyOutlined,
+  DisconnectOutlined,
 } from '@ant-design/icons';
 import { useTheme } from '../../App';
 import { useUnits } from '../../context/UnitsContext';
@@ -64,7 +66,11 @@ import {
   enable2FaAuthenticator,
   setPreferred2FaMethod,
   disable2Fa,
+  getUserDevices,
+  revokeDevice,
+  revokeOtherDevices,
 } from '../../api/profileApi';
+import { getOrCreateDeviceId } from '../../utils/deviceInfo';
 import { getSystemHealth } from '../../api/usersApi';
 import { getUseMocks, setUseMocks } from '../../api/axiosInstance';
 import axios from 'axios';
@@ -105,6 +111,12 @@ export default function SettingsPage() {
   const [disablePasswordInput, setDisablePasswordInput] = useState('');
   const [disabling2Fa, setDisabling2Fa] = useState(false);
   const [updatingMethod, setUpdatingMethod] = useState(false);
+
+  // Active devices state
+  const [devices, setDevices] = useState([]);
+  const [loadingDevices, setLoadingDevices] = useState(false);
+  const [revokingDeviceId, setRevokingDeviceId] = useState(null);
+  const [revokingOthers, setRevokingOthers] = useState(false);
 
   // Theme context
   const { themeName, setThemeName } = useTheme();
@@ -187,6 +199,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadProfile();
+    loadDevices();
     updateStorageStats();
   }, []);
 
@@ -405,6 +418,69 @@ export default function SettingsPage() {
     } finally {
       setDisabling2Fa(false);
     }
+  };
+
+  const loadDevices = async () => {
+    setLoadingDevices(true);
+    try {
+      const curId = getOrCreateDeviceId();
+      const list = await getUserDevices(curId);
+      setDevices(Array.isArray(list) ? list : []);
+    } catch (e) {
+      console.warn('Failed to load user devices:', e);
+      const curId = getOrCreateDeviceId();
+      setDevices([
+        {
+          id: 1,
+          deviceId: curId,
+          deviceName: 'Google Chrome (Windows 10/11)',
+          ipAddress: '127.0.0.1',
+          createdAt: new Date().toISOString(),
+          lastActiveAt: new Date().toISOString(),
+          isCurrent: true,
+        },
+      ]);
+    } finally {
+      setLoadingDevices(false);
+    }
+  };
+
+  const handleRevokeDevice = async (id) => {
+    setRevokingDeviceId(id);
+    try {
+      const res = await revokeDevice(id);
+      message.success(res.message || 'Устройство успешно отвязано.');
+      await loadDevices();
+    } catch (err) {
+      console.error('Failed to revoke device:', err);
+      message.error('Не удалось отвязать устройство.');
+    } finally {
+      setRevokingDeviceId(null);
+    }
+  };
+
+  const handleRevokeOtherDevices = () => {
+    Modal.confirm({
+      title: 'Завершить все другие сессии?',
+      content: 'Все устройства кроме текущего будут отвязаны. При следующем входе с любого из них потребуется подтверждение кодом двухфакторной аутентификации.',
+      okText: 'Отвязать другие устройства',
+      cancelText: 'Отмена',
+      okType: 'danger',
+      onOk: async () => {
+        setRevokingOthers(true);
+        try {
+          const curId = getOrCreateDeviceId();
+          const res = await revokeOtherDevices(curId);
+          message.success(res.message || 'Все остальные сессии успешно завершены.');
+          await loadDevices();
+        } catch (err) {
+          console.error('Failed to revoke other devices:', err);
+          message.error('Не удалось отвязать устройства.');
+        } finally {
+          setRevokingOthers(false);
+        }
+      },
+    });
   };
 
   const handleMockToggle = (checked) => {
@@ -960,8 +1036,8 @@ export default function SettingsPage() {
                           type="success"
                           showIcon
                           icon={<SafetyCertificateOutlined style={{ fontSize: 20 }} />}
-                          message="Ваш профиль надёжно защищён вторым фактором аутентификации"
-                          description="При каждом входе в систему после ввода пароля потребуется ввести 6-значный одноразовый код безопасности."
+                          message="Ваш профиль надёжно защищён (2FA)"
+                          description="При входе в систему с нового устройства потребуется подтверждение кодом. На доверенных устройствах повторный ввод кода не требуется."
                           style={{ marginBottom: 24, borderRadius: 10 }}
                         />
 
@@ -1242,6 +1318,166 @@ export default function SettingsPage() {
                         </Row>
                       </div>
                     )}
+                  </Card>
+                </Col>
+
+                {/* ========================================================================= */}
+                {/* КАРТОЧКА: АКТИВНЫЕ УСТРОЙСТВА И ДОВЕРЕННЫЕ СЕССИИ                         */}
+                {/* ========================================================================= */}
+                <Col xs={24}>
+                  <Card
+                    title={
+                      <Space>
+                        <DesktopOutlined style={{ color: 'var(--color-primary)' }} />
+                        <span>Активные устройства и сессии</span>
+                        {devices.length > 0 && <Tag color="orange">{devices.length}</Tag>}
+                      </Space>
+                    }
+                    className="settings-card"
+                    extra={
+                      <Space wrap>
+                        <Button
+                          danger
+                          icon={<DisconnectOutlined />}
+                          loading={revokingOthers}
+                          disabled={devices.length <= 1}
+                          onClick={handleRevokeOtherDevices}
+                        >
+                          Завершить все другие сессии
+                        </Button>
+                        <Button
+                          icon={<ReloadOutlined />}
+                          loading={loadingDevices}
+                          onClick={loadDevices}
+                          title="Обновить список устройств"
+                        >
+                          Обновить
+                        </Button>
+                      </Space>
+                    }
+                  >
+                    <Paragraph type="secondary" style={{ marginBottom: 18 }}>
+                      Список рабочих станций и мобильных устройств, с которых выполнен вход в вашу учётную запись. На доверенных устройствах
+                      при включённой 2FA повторный ввод одноразового кода безопасности не требуется. Если вы обнаружите неизвестное устройство,
+                      вы можете немедленно отвязать его.
+                    </Paragraph>
+
+                    <Table
+                      dataSource={devices}
+                      rowKey="id"
+                      loading={loadingDevices}
+                      pagination={false}
+                      className="devices-table"
+                      columns={[
+                        {
+                          title: 'Устройство / Браузер',
+                          dataIndex: 'deviceName',
+                          key: 'deviceName',
+                          render: (text, record) => {
+                            const isMob = /phone|android|iphone|ios|ipad/i.test(record.deviceName || '');
+                            return (
+                              <Space align="center">
+                                <div
+                                  style={{
+                                    width: 36,
+                                    height: 36,
+                                    borderRadius: 8,
+                                    background: record.isCurrent ? 'rgba(82, 196, 26, 0.15)' : 'rgba(232, 89, 12, 0.12)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: record.isCurrent ? '#52c41a' : '#e8590c',
+                                    fontSize: 18,
+                                  }}
+                                >
+                                  {isMob ? <MobileOutlined /> : <DesktopOutlined />}
+                                </div>
+                                <div>
+                                  <Space wrap size={4}>
+                                    <Text strong style={{ color: 'var(--text-primary)' }}>
+                                      {record.deviceName || 'Веб-браузер'}
+                                    </Text>
+                                    {record.isCurrent && (
+                                      <Tag color="success" icon={<CheckCircleOutlined />}>
+                                        Текущее устройство
+                                      </Tag>
+                                    )}
+                                  </Space>
+                                  <br />
+                                  <Text type="secondary" style={{ fontSize: 11, fontFamily: 'monospace' }}>
+                                    ID: {record.deviceId ? `${record.deviceId.slice(0, 8)}...${record.deviceId.slice(-4)}` : '—'}
+                                  </Text>
+                                </div>
+                              </Space>
+                            );
+                          },
+                        },
+                        {
+                          title: 'IP-адрес',
+                          dataIndex: 'ipAddress',
+                          key: 'ipAddress',
+                          width: 150,
+                          render: (val) => (
+                            <Text code style={{ fontSize: 13 }}>
+                              {val || '127.0.0.1'}
+                            </Text>
+                          ),
+                        },
+                        {
+                          title: 'Первый вход',
+                          dataIndex: 'createdAt',
+                          key: 'createdAt',
+                          width: 170,
+                          render: (val) => (
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              {val ? new Date(val).toLocaleString('ru-RU') : '—'}
+                            </Text>
+                          ),
+                        },
+                        {
+                          title: 'Последняя активность',
+                          dataIndex: 'lastActiveAt',
+                          key: 'lastActiveAt',
+                          width: 180,
+                          render: (val, record) => {
+                            if (record.isCurrent) {
+                              return (
+                                <Tag color="green" icon={<CheckCircleOutlined />}>
+                                  Активно сейчас
+                                </Tag>
+                              );
+                            }
+                            return (
+                              <Text style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                                {val ? new Date(val).toLocaleString('ru-RU') : '—'}
+                              </Text>
+                            );
+                          },
+                        },
+                        {
+                          title: 'Действие',
+                          key: 'actions',
+                          width: 130,
+                          align: 'center',
+                          render: (_, record) => {
+                            if (record.isCurrent) {
+                              return <Tag color="default">Это устройство</Tag>;
+                            }
+                            return (
+                              <Button
+                                danger
+                                size="small"
+                                icon={<DeleteOutlined />}
+                                loading={revokingDeviceId === record.id}
+                                onClick={() => handleRevokeDevice(record.id)}
+                              >
+                                Отвязать
+                              </Button>
+                            );
+                          },
+                        },
+                      ]}
+                    />
                   </Card>
                 </Col>
               </Row>

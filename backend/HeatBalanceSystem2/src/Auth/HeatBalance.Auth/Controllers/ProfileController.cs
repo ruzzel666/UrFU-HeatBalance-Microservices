@@ -8,6 +8,8 @@ using System.ComponentModel.DataAnnotations;
 using HeatBalance.Contracts;
 using HeatBalance.Auth.Services;
 
+using Microsoft.EntityFrameworkCore;
+
 namespace HeatBalance.Auth.Controllers;
 
 [Authorize(AuthenticationSchemes = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)]
@@ -18,17 +20,20 @@ public sealed class ProfileController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IEmailSender _emailSender;
     private readonly IMemoryCache _memoryCache;
+    private readonly AuthDbContext _db;
     private readonly ILogger<ProfileController> _logger;
 
     public ProfileController(
         UserManager<ApplicationUser> userManager,
         IEmailSender emailSender,
         IMemoryCache memoryCache,
+        AuthDbContext db,
         ILogger<ProfileController> logger)
     {
         _userManager = userManager;
         _emailSender = emailSender;
         _memoryCache = memoryCache;
+        _db = db;
         _logger = logger;
     }
 
@@ -283,6 +288,7 @@ public sealed class ProfileController : ControllerBase
         }
 
         _memoryCache.Remove(cacheKey);
+        await EnsureCurrentDeviceTrustedAsync(user.Id, null, null);
         _logger.LogInformation("Two-Factor Authentication (Email) enabled for user ID {UserId}", user.Id);
 
         return Ok(new
@@ -350,6 +356,7 @@ public sealed class ProfileController : ControllerBase
             return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
         }
 
+        await EnsureCurrentDeviceTrustedAsync(user.Id, null, null);
         _logger.LogInformation("Two-Factor Authentication (Authenticator App) enabled for user ID {UserId}", user.Id);
 
         return Ok(new
@@ -435,6 +442,135 @@ public sealed class ProfileController : ControllerBase
         });
     }
 
+    [HttpGet("devices")]
+    public async Task<IActionResult> GetDevices([FromQuery] string? currentDeviceId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var headerDeviceId = Request.Headers["X-Device-Id"].FirstOrDefault();
+        var effectiveCurrentId = !string.IsNullOrEmpty(currentDeviceId) ? currentDeviceId : headerDeviceId;
+
+        var sessions = await _db.UserDeviceSessions
+            .Where(s => s.UserId == userId)
+            .OrderByDescending(s => s.LastActiveAt)
+            .Select(s => new
+            {
+                id = s.Id,
+                deviceId = s.DeviceId,
+                deviceName = s.DeviceName,
+                ipAddress = s.IpAddress,
+                createdAt = s.CreatedAt,
+                lastActiveAt = s.LastActiveAt,
+                isCurrent = (!string.IsNullOrEmpty(effectiveCurrentId) && s.DeviceId == effectiveCurrentId)
+            })
+            .ToListAsync();
+
+        return Ok(sessions);
+    }
+
+    [HttpDelete("devices/{id:int}")]
+    public async Task<IActionResult> RevokeDevice(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var session = await _db.UserDeviceSessions
+            .FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
+
+        if (session != null)
+        {
+            _db.UserDeviceSessions.Remove(session);
+            await _db.SaveChangesAsync();
+            _logger.LogInformation("Revoked device session {DeviceId} for user {UserId}", session.DeviceId, userId);
+        }
+
+        return Ok(new { message = "Устройство успешно отвязано от учётной записи." });
+    }
+
+    [HttpPost("devices/revoke-others")]
+    public async Task<IActionResult> RevokeOtherDevices([FromBody] RevokeOtherDevicesDto? dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var currentDeviceId = dto?.CurrentDeviceId ?? Request.Headers["X-Device-Id"].FirstOrDefault();
+
+        var otherSessions = await _db.UserDeviceSessions
+            .Where(s => s.UserId == userId && (string.IsNullOrEmpty(currentDeviceId) || s.DeviceId != currentDeviceId))
+            .ToListAsync();
+
+        if (otherSessions.Count > 0)
+        {
+            var count = otherSessions.Count;
+            _db.UserDeviceSessions.RemoveRange(otherSessions);
+            await _db.SaveChangesAsync();
+            _logger.LogInformation("Revoked {Count} other device sessions for user {UserId}", count, userId);
+            return Ok(new { message = $"Все остальные сессии ({count}) успешно завершены. Текущее устройство осталось активным." });
+        }
+
+        return Ok(new { message = "Других активных устройств не найдено." });
+    }
+
+    private async Task EnsureCurrentDeviceTrustedAsync(string userId, string? deviceId, string? deviceName)
+    {
+        if (string.IsNullOrEmpty(deviceId))
+        {
+            deviceId = Request.Headers["X-Device-Id"].FirstOrDefault();
+        }
+        if (string.IsNullOrEmpty(deviceId)) return;
+
+        if (string.IsNullOrEmpty(deviceName))
+        {
+            deviceName = Request.Headers["X-Device-Name"].FirstOrDefault() ?? "Веб-браузер";
+        }
+
+        var clientIp = GetClientIpAddress();
+        var session = await _db.UserDeviceSessions
+            .FirstOrDefaultAsync(s => s.UserId == userId && s.DeviceId == deviceId);
+
+        if (session == null)
+        {
+            _db.UserDeviceSessions.Add(new UserDeviceSession
+            {
+                UserId = userId,
+                DeviceId = deviceId,
+                DeviceName = deviceName,
+                IpAddress = clientIp,
+                CreatedAt = DateTime.UtcNow,
+                LastActiveAt = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            session.LastActiveAt = DateTime.UtcNow;
+            session.IpAddress = clientIp;
+            if (!string.IsNullOrEmpty(deviceName) && deviceName != "Веб-браузер")
+            {
+                session.DeviceName = deviceName;
+            }
+        }
+
+        await _db.SaveChangesAsync();
+    }
+
+    private string GetClientIpAddress()
+    {
+        if (Request.Headers.TryGetValue("X-Forwarded-For", out var forwardedFor) && !string.IsNullOrEmpty(forwardedFor))
+        {
+            var ip = forwardedFor.ToString().Split(',')[0].Trim();
+            if (!string.IsNullOrEmpty(ip)) return ip;
+        }
+        if (Request.Headers.TryGetValue("X-Real-IP", out var realIp) && !string.IsNullOrEmpty(realIp))
+        {
+            return realIp.ToString().Trim();
+        }
+        return HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+    }
+
     private static string FormatKey(string? unformattedKey)
     {
         if (string.IsNullOrEmpty(unformattedKey)) return string.Empty;
@@ -491,5 +627,10 @@ public sealed class DisableTwoFactorDto
 {
     [Required(ErrorMessage = "Пароль обязателен.")]
     public string Password { get; set; } = string.Empty;
+}
+
+public sealed class RevokeOtherDevicesDto
+{
+    public string? CurrentDeviceId { get; set; }
 }
 

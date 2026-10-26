@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -20,6 +21,7 @@ public sealed class AuthorizationController : Controller
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IEmailSender _emailSender;
     private readonly IMemoryCache _memoryCache;
+    private readonly AuthDbContext _db;
     private readonly ILogger<AuthorizationController> _logger;
 
     public AuthorizationController(
@@ -27,12 +29,14 @@ public sealed class AuthorizationController : Controller
         SignInManager<ApplicationUser> signInManager,
         IEmailSender emailSender,
         IMemoryCache memoryCache,
+        AuthDbContext db,
         ILogger<AuthorizationController> logger)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _emailSender = emailSender;
         _memoryCache = memoryCache;
+        _db = db;
         _logger = logger;
     }
 
@@ -122,103 +126,191 @@ public sealed class AuthorizationController : Controller
                 return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
             }
 
+            var deviceId = request.GetParameter("device_id")?.Value?.ToString()?.Trim();
+            var deviceName = request.GetParameter("device_name")?.Value?.ToString()?.Trim() ?? "Веб-браузер";
+            var clientIp = GetClientIpAddress();
+
             if (user.TwoFactorEnabled)
             {
-                var twoFactorCode = request.GetParameter("two_factor_code")?.Value?.ToString()?.Trim();
-                var twoFactorToken = request.GetParameter("two_factor_token")?.Value?.ToString()?.Trim();
-                var twoFactorMethod = request.GetParameter("two_factor_method")?.Value?.ToString()?.Trim();
-
-                if (string.IsNullOrEmpty(twoFactorCode) || string.IsNullOrEmpty(twoFactorToken))
+                bool isDeviceTrusted = false;
+                if (!string.IsNullOrEmpty(deviceId))
                 {
-                    var challengeToken = Guid.NewGuid().ToString("N");
-                    var preferredMethod = user.PreferredTwoFactorMethod ?? "Email";
-                    var hasAuthenticator = !string.IsNullOrEmpty(await _userManager.GetAuthenticatorKeyAsync(user));
+                    var existingSession = await _db.UserDeviceSessions
+                        .FirstOrDefaultAsync(s => s.UserId == user.Id && s.DeviceId == deviceId);
 
-                    if (preferredMethod == "Authenticator" && !hasAuthenticator)
+                    if (existingSession != null)
                     {
-                        preferredMethod = "Email";
-                    }
-
-                    var challenge = new TwoFactorLoginChallenge
-                    {
-                        UserId = user.Id,
-                        CreatedAt = DateTime.UtcNow,
-                        PreferredMethod = preferredMethod
-                    };
-
-                    _memoryCache.Set($"2fa_login_challenge_{challengeToken}", challenge, TimeSpan.FromMinutes(5));
-
-                    if (preferredMethod == "Email" && !string.IsNullOrEmpty(user.Email))
-                    {
-                        var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-                        _memoryCache.Set($"2fa_login_email_code_{user.Id}", code, TimeSpan.FromMinutes(10));
-
-                        _ = Task.Run(async () =>
+                        isDeviceTrusted = true;
+                        existingSession.LastActiveAt = DateTime.UtcNow;
+                        existingSession.IpAddress = clientIp;
+                        if (!string.IsNullOrEmpty(deviceName) && deviceName != "Веб-браузер")
                         {
-                            try
+                            existingSession.DeviceName = deviceName;
+                        }
+                        await _db.SaveChangesAsync();
+                        _logger.LogInformation("User {UserId} authenticated from trusted device {DeviceId}", user.Id, deviceId);
+                    }
+                }
+
+                if (!isDeviceTrusted)
+                {
+                    var twoFactorCode = request.GetParameter("two_factor_code")?.Value?.ToString()?.Trim();
+                    var twoFactorToken = request.GetParameter("two_factor_token")?.Value?.ToString()?.Trim();
+                    var twoFactorMethod = request.GetParameter("two_factor_method")?.Value?.ToString()?.Trim();
+
+                    if (string.IsNullOrEmpty(twoFactorCode) || string.IsNullOrEmpty(twoFactorToken))
+                    {
+                        var challengeToken = Guid.NewGuid().ToString("N");
+                        var preferredMethod = user.PreferredTwoFactorMethod ?? "Email";
+                        var hasAuthenticator = !string.IsNullOrEmpty(await _userManager.GetAuthenticatorKeyAsync(user));
+
+                        if (preferredMethod == "Authenticator" && !hasAuthenticator)
+                        {
+                            preferredMethod = "Email";
+                        }
+
+                        var challenge = new TwoFactorLoginChallenge
+                        {
+                            UserId = user.Id,
+                            CreatedAt = DateTime.UtcNow,
+                            PreferredMethod = preferredMethod
+                        };
+
+                        _memoryCache.Set($"2fa_login_challenge_{challengeToken}", challenge, TimeSpan.FromMinutes(5));
+
+                        if (preferredMethod == "Email" && !string.IsNullOrEmpty(user.Email))
+                        {
+                            var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                            _memoryCache.Set($"2fa_login_email_code_{user.Id}", code, TimeSpan.FromMinutes(10));
+
+                            _ = Task.Run(async () =>
                             {
-                                await _emailSender.SendTwoFactorCodeAsync(
-                                    user.Email,
-                                    user.DisplayName ?? user.UserName ?? "Инженер",
-                                    code);
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogError(ex, "Failed to send 2FA email code for user {UserId}", user.Id);
-                            }
+                                try
+                                {
+                                    await _emailSender.SendTwoFactorCodeAsync(
+                                        user.Email,
+                                        user.DisplayName ?? user.UserName ?? "Инженер",
+                                        code);
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.LogError(ex, "Failed to send 2FA email code for user {UserId}", user.Id);
+                                }
+                            });
+                        }
+
+                        return BadRequest(new
+                        {
+                            error = "requires_two_factor",
+                            error_description = "Обнаружен вход с нового устройства. Требуется подтверждение кодом.",
+                            two_factor_token = challengeToken,
+                            two_factor_method = preferredMethod,
+                            masked_email = MaskEmail(user.Email),
+                            has_authenticator = hasAuthenticator
                         });
                     }
 
-                    return BadRequest(new
+                    if (!_memoryCache.TryGetValue($"2fa_login_challenge_{twoFactorToken}", out TwoFactorLoginChallenge? storedChallenge) ||
+                        storedChallenge == null || storedChallenge.UserId != user.Id)
                     {
-                        error = "requires_two_factor",
-                        error_description = "Требуется двухфакторная аутентификация.",
-                        two_factor_token = challengeToken,
-                        two_factor_method = preferredMethod,
-                        masked_email = MaskEmail(user.Email),
-                        has_authenticator = hasAuthenticator
-                    });
-                }
+                        return BadRequest(new
+                        {
+                            error = "invalid_grant",
+                            error_description = "Срок действия сессии двухфакторной аутентификации истёк. Попробуйте войти снова."
+                        });
+                    }
 
-                if (!_memoryCache.TryGetValue($"2fa_login_challenge_{twoFactorToken}", out TwoFactorLoginChallenge? storedChallenge) ||
-                    storedChallenge == null || storedChallenge.UserId != user.Id)
-                {
-                    return BadRequest(new
+                    var methodToVerify = !string.IsNullOrEmpty(twoFactorMethod) ? twoFactorMethod : storedChallenge.PreferredMethod;
+                    bool isCodeValid = false;
+
+                    if (methodToVerify.Equals("Authenticator", StringComparison.OrdinalIgnoreCase))
                     {
-                        error = "invalid_grant",
-                        error_description = "Срок действия сессии двухфакторной аутентификации истёк. Попробуйте войти снова."
-                    });
-                }
-
-                var methodToVerify = !string.IsNullOrEmpty(twoFactorMethod) ? twoFactorMethod : storedChallenge.PreferredMethod;
-                bool isCodeValid = false;
-
-                if (methodToVerify.Equals("Authenticator", StringComparison.OrdinalIgnoreCase))
-                {
-                    var cleanCode = twoFactorCode.Replace(" ", string.Empty).Replace("-", string.Empty);
-                    isCodeValid = await _userManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, cleanCode);
-                }
-                else
-                {
-                    if (_memoryCache.TryGetValue($"2fa_login_email_code_{user.Id}", out string? cachedEmailCode) &&
-                        !string.IsNullOrEmpty(cachedEmailCode))
+                        var cleanCode = twoFactorCode.Replace(" ", string.Empty).Replace("-", string.Empty);
+                        isCodeValid = await _userManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, cleanCode);
+                    }
+                    else
                     {
-                        isCodeValid = string.Equals(cachedEmailCode.Trim(), twoFactorCode.Trim(), StringComparison.Ordinal);
+                        if (_memoryCache.TryGetValue($"2fa_login_email_code_{user.Id}", out string? cachedEmailCode) &&
+                            !string.IsNullOrEmpty(cachedEmailCode))
+                        {
+                            isCodeValid = string.Equals(cachedEmailCode.Trim(), twoFactorCode.Trim(), StringComparison.Ordinal);
+                        }
+                    }
+
+                    if (!isCodeValid)
+                    {
+                        return BadRequest(new
+                        {
+                            error = "invalid_grant",
+                            error_description = "Неверный код двухфакторной аутентификации. Проверьте введённые данные."
+                        });
+                    }
+
+                    _memoryCache.Remove($"2fa_login_challenge_{twoFactorToken}");
+                    _memoryCache.Remove($"2fa_login_email_code_{user.Id}");
+                    _logger.LogInformation("Two-Factor Authentication succeeded for user {UserId} via {Method}", user.Id, methodToVerify);
+
+                    // Успешная верификация нового устройства -> добавляем его в доверенные сессии!
+                    if (!string.IsNullOrEmpty(deviceId))
+                    {
+                        var session = await _db.UserDeviceSessions
+                            .FirstOrDefaultAsync(s => s.UserId == user.Id && s.DeviceId == deviceId);
+
+                        if (session == null)
+                        {
+                            session = new UserDeviceSession
+                            {
+                                UserId = user.Id,
+                                DeviceId = deviceId,
+                                DeviceName = string.IsNullOrEmpty(deviceName) ? "Веб-браузер" : deviceName,
+                                IpAddress = clientIp,
+                                CreatedAt = DateTime.UtcNow,
+                                LastActiveAt = DateTime.UtcNow
+                            };
+                            _db.UserDeviceSessions.Add(session);
+                        }
+                        else
+                        {
+                            session.LastActiveAt = DateTime.UtcNow;
+                            session.IpAddress = clientIp;
+                            if (!string.IsNullOrEmpty(deviceName)) session.DeviceName = deviceName;
+                        }
+
+                        await _db.SaveChangesAsync();
+                        _logger.LogInformation("Registered new trusted device {DeviceId} for user {UserId}", deviceId, user.Id);
                     }
                 }
-
-                if (!isCodeValid)
+            }
+            else
+            {
+                // Если 2FA не включена, фиксируем вход устройства для отображения сессий в профиле
+                if (!string.IsNullOrEmpty(deviceId))
                 {
-                    return BadRequest(new
-                    {
-                        error = "invalid_grant",
-                        error_description = "Неверный код двухфакторной аутентификации. Проверьте введённые данные."
-                    });
-                }
+                    var session = await _db.UserDeviceSessions
+                        .FirstOrDefaultAsync(s => s.UserId == user.Id && s.DeviceId == deviceId);
 
-                _memoryCache.Remove($"2fa_login_challenge_{twoFactorToken}");
-                _memoryCache.Remove($"2fa_login_email_code_{user.Id}");
-                _logger.LogInformation("Two-Factor Authentication succeeded for user {UserId} via {Method}", user.Id, methodToVerify);
+                    if (session == null)
+                    {
+                        session = new UserDeviceSession
+                        {
+                            UserId = user.Id,
+                            DeviceId = deviceId,
+                            DeviceName = string.IsNullOrEmpty(deviceName) ? "Веб-браузер" : deviceName,
+                            IpAddress = clientIp,
+                            CreatedAt = DateTime.UtcNow,
+                            LastActiveAt = DateTime.UtcNow
+                        };
+                        _db.UserDeviceSessions.Add(session);
+                    }
+                    else
+                    {
+                        session.LastActiveAt = DateTime.UtcNow;
+                        session.IpAddress = clientIp;
+                        if (!string.IsNullOrEmpty(deviceName)) session.DeviceName = deviceName;
+                    }
+
+                    await _db.SaveChangesAsync();
+                }
             }
 
             var identity = new ClaimsIdentity(
@@ -482,6 +574,20 @@ public sealed class AuthorizationController : Controller
         var domain = parts[1];
         var maskedName = name.Length <= 2 ? name[0] + "***" : name[0] + "***" + name[^1];
         return $"{maskedName}@{domain}";
+    }
+
+    private string GetClientIpAddress()
+    {
+        if (Request.Headers.TryGetValue("X-Forwarded-For", out var forwardedFor) && !string.IsNullOrEmpty(forwardedFor))
+        {
+            var ip = forwardedFor.ToString().Split(',')[0].Trim();
+            if (!string.IsNullOrEmpty(ip)) return ip;
+        }
+        if (Request.Headers.TryGetValue("X-Real-IP", out var realIp) && !string.IsNullOrEmpty(realIp))
+        {
+            return realIp.ToString().Trim();
+        }
+        return HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
     }
 }
 

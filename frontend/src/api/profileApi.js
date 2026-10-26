@@ -102,4 +102,35 @@ export async function disable2Fa(password) {
   return response.data;
 }
 
+/**
+ * Получение списка активных сессий и устройств пользователя.
+ * 
+ * @param {string} [currentDeviceId] 
+ */
+export async function getUserDevices(currentDeviceId) {
+  const params = currentDeviceId ? { currentDeviceId } : {};
+  const response = await axiosInstance.get('/auth/profile/devices', { params });
+  return response.data;
+}
+
+/**
+ * Отзыв (отвязка) конкретной сессии устройства.
+ * 
+ * @param {number} id - идентификатор сессии
+ */
+export async function revokeDevice(id) {
+  const response = await axiosInstance.delete(`/auth/profile/devices/${id}`);
+  return response.data;
+}
+
+/**
+ * Отзыв всех других сессий пользователя кроме текущего устройства.
+ * 
+ * @param {string} currentDeviceId - идентификатор текущего устройства
+ */
+export async function revokeOtherDevices(currentDeviceId) {
+  const response = await axiosInstance.post('/auth/profile/devices/revoke-others', { currentDeviceId });
+  return response.data;
+}
+
 

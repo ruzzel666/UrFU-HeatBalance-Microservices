@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { message } from 'antd';
+import { getOrCreateDeviceId, getDeviceName } from '../utils/deviceInfo';
 
 const getApiBaseUrl = () => {
   if (import.meta.env.VITE_API_BASE_URL) {
@@ -20,12 +21,18 @@ const axiosInstance = axios.create({
   },
 });
 
-/* ===== Request Interceptor: подставляем JWT-токен ===== */
+/* ===== Request Interceptor: подставляем JWT-токен и идентификатор устройства ===== */
 axiosInstance.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('auth_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    try {
+      config.headers['X-Device-Id'] = getOrCreateDeviceId();
+      config.headers['X-Device-Name'] = getDeviceName();
+    } catch {
+      // Игнорируем в средах без доступа к localStorage
     }
     return config;
   },
