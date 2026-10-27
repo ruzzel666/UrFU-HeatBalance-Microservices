@@ -3,7 +3,11 @@
 .settings-page-container {
   max-width: 1100px;
   margin: 0 auto;
+  padding: 0 4px;
+  box-sizing: border-box;
+  width: 100%;
 }
+
 
 /* ===== Page Header ===== */
 
@@ -433,4 +437,214 @@ body.reduce-motion * {
 .devices-table .ant-table-tbody > tr:hover > td {
   background: rgba(232, 89, 12, 0.04) !important;
 }
+
+/* ===== Responsive Devices & Mobile Cards ===== */
+
+.devices-desktop-view {
+  display: block;
+}
+
+.devices-mobile-view {
+  display: none;
+}
+
+.device-mobile-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color, #334155);
+  border-left: 4px solid #fa8c16;
+  border-radius: 12px;
+  padding: 16px;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.device-mobile-card.current-device {
+  border-left: 4px solid #52c41a;
+  background: rgba(82, 196, 26, 0.03);
+}
+
+.device-mobile-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.device-mobile-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(232, 89, 12, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e8590c;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.device-mobile-card.current-device .device-mobile-avatar {
+  background: rgba(82, 196, 26, 0.15);
+  color: #52c41a;
+}
+
+.device-mobile-title-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-mobile-name {
+  font-size: 14px;
+  color: var(--text-primary);
+  display: block;
+  word-break: break-word;
+}
+
+.device-mobile-id {
+  font-size: 11px;
+  font-family: Consolas, monospace;
+  color: var(--text-secondary);
+}
+
+.device-mobile-badge-wrap {
+  flex-shrink: 0;
+}
+
+.device-mobile-meta-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.device-mobile-meta-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 8px;
+}
+
+.device-meta-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.device-meta-val {
+  color: var(--text-primary);
+  font-size: 12px;
+  text-align: right;
+  word-break: break-all;
+}
+
+.device-mobile-action {
+  margin-top: 2px;
+}
+
+.devices-empty-state {
+  text-align: center;
+  padding: 32px 16px;
+  background: rgba(255, 255, 255, 0.01);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+/* Responsive button wrapping & mobile layout */
+.btn-responsive-text,
+.two-factor-active-panel .ant-btn,
+.two-factor-setup-panel .ant-btn {
+  white-space: normal !important;
+  word-break: break-word !important;
+  height: auto !important;
+  min-height: 40px !important;
+  line-height: 1.35 !important;
+  padding: 8px 14px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+@media (max-width: 768px) {
+  .settings-page-container {
+    padding: 0 8px;
+  }
+
+  .settings-card {
+    margin-bottom: 16px !important;
+    border-radius: 12px !important;
+  }
+
+  .settings-card .ant-card-head {
+    padding: 14px 16px !important;
+  }
+
+  .settings-card .ant-card-body {
+    padding: 16px 14px !important;
+  }
+
+  .settings-card-responsive-head .ant-card-head {
+    height: auto !important;
+    min-height: auto !important;
+    padding: 14px 16px !important;
+  }
+
+  .settings-card-responsive-head .ant-card-head-wrapper {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+
+  .settings-card-responsive-head .ant-card-extra {
+    margin-left: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .settings-card-responsive-head .devices-extra-actions {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .settings-card-responsive-head .devices-extra-actions .ant-btn {
+    flex: 1 1 auto !important;
+  }
+
+  .devices-desktop-view {
+    display: none !important;
+  }
+
+  .devices-mobile-view {
+    display: flex !important;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .settings-page-container {
+    padding: 0 4px;
+  }
+
+  .settings-card .ant-card-body {
+    padding: 14px 12px !important;
+  }
+
+  .responsive-modal .ant-modal {
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+  }
+
+  .responsive-modal .ant-modal-content {
+    padding: 16px !important;
+  }
+}
+
 

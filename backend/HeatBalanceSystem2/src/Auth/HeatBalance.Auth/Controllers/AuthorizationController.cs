@@ -132,27 +132,29 @@ public sealed class AuthorizationController : Controller
 
             if (user.TwoFactorEnabled)
             {
-                bool isDeviceTrusted = false;
-                if (!string.IsNullOrEmpty(deviceId))
+                var lastActiveSession = await _db.UserDeviceSessions
+                    .Where(s => s.UserId == user.Id)
+                    .OrderByDescending(s => s.LastActiveAt)
+                    .FirstOrDefaultAsync();
+
+                // 2FA не запрашивается ТОЛЬКО если вход происходит с того же устройства,
+                // которое является текущим активным. При переключении на любое другое устройство — требуется 2FA.
+                bool isCurrentActiveDevice = lastActiveSession != null &&
+                                             !string.IsNullOrEmpty(deviceId) &&
+                                             string.Equals(lastActiveSession.DeviceId, deviceId, StringComparison.Ordinal);
+
+                if (isCurrentActiveDevice)
                 {
-                    var existingSession = await _db.UserDeviceSessions
-                        .FirstOrDefaultAsync(s => s.UserId == user.Id && s.DeviceId == deviceId);
-
-                    if (existingSession != null)
+                    lastActiveSession!.LastActiveAt = DateTime.UtcNow;
+                    lastActiveSession.IpAddress = clientIp;
+                    if (!string.IsNullOrEmpty(deviceName) && deviceName != "Веб-браузер")
                     {
-                        isDeviceTrusted = true;
-                        existingSession.LastActiveAt = DateTime.UtcNow;
-                        existingSession.IpAddress = clientIp;
-                        if (!string.IsNullOrEmpty(deviceName) && deviceName != "Веб-браузер")
-                        {
-                            existingSession.DeviceName = deviceName;
-                        }
-                        await _db.SaveChangesAsync();
-                        _logger.LogInformation("User {UserId} authenticated from trusted device {DeviceId}", user.Id, deviceId);
+                        lastActiveSession.DeviceName = deviceName;
                     }
+                    await _db.SaveChangesAsync();
+                    _logger.LogInformation("User {UserId} authenticated on the currently active device {DeviceId}", user.Id, deviceId);
                 }
-
-                if (!isDeviceTrusted)
+                else
                 {
                     var twoFactorCode = request.GetParameter("two_factor_code")?.Value?.ToString()?.Trim();
                     var twoFactorToken = request.GetParameter("two_factor_token")?.Value?.ToString()?.Trim();

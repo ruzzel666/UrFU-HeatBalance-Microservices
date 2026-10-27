@@ -124,13 +124,23 @@ export async function revokeDevice(id) {
 }
 
 /**
- * Отзыв всех других сессий пользователя кроме текущего устройства.
- * 
- * @param {string} currentDeviceId - идентификатор текущего устройства
+ * Отправка проверочного кода на Email для подтверждения завершения других сессий.
  */
-export async function revokeOtherDevices(currentDeviceId) {
-  const response = await axiosInstance.post('/auth/profile/devices/revoke-others', { currentDeviceId });
+export async function sendRevokeDevicesEmailCode() {
+  const response = await axiosInstance.post('/auth/profile/devices/send-revoke-code');
   return response.data;
 }
+
+/**
+ * Отзыв всех других сессий пользователя кроме текущего устройства с проверкой безопасности (2FA или пароль).
+ * 
+ * @param {object|string} data - { currentDeviceId, code, method, password } или currentDeviceId
+ */
+export async function revokeOtherDevices(data) {
+  const payload = typeof data === 'string' ? { currentDeviceId: data } : data;
+  const response = await axiosInstance.post('/auth/profile/devices/revoke-others', payload);
+  return response.data;
+}
+
 
 

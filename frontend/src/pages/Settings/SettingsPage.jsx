@@ -69,6 +69,7 @@ import {
   getUserDevices,
   revokeDevice,
   revokeOtherDevices,
+  sendRevokeDevicesEmailCode,
 } from '../../api/profileApi';
 import { getOrCreateDeviceId } from '../../utils/deviceInfo';
 import { getSystemHealth } from '../../api/usersApi';
@@ -117,6 +118,14 @@ export default function SettingsPage() {
   const [loadingDevices, setLoadingDevices] = useState(false);
   const [revokingDeviceId, setRevokingDeviceId] = useState(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
+
+  // Revoke other devices modal state
+  const [revokeModalVisible, setRevokeModalVisible] = useState(false);
+  const [revokeMethod, setRevokeMethod] = useState('Email');
+  const [revokeCodeInput, setRevokeCodeInput] = useState('');
+  const [revokePasswordInput, setRevokePasswordInput] = useState('');
+  const [sendingRevokeEmailCode, setSendingRevokeEmailCode] = useState(false);
+  const [revokeEmailCountdown, setRevokeEmailCountdown] = useState(0);
 
   // Theme context
   const { themeName, setThemeName } = useTheme();
@@ -249,6 +258,16 @@ export default function SettingsPage() {
     }, 1000);
     return () => clearInterval(timer);
   }, [resendCountdown]);
+
+  // Timer for resending revoke devices code
+  useEffect(() => {
+    if (revokeEmailCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setRevokeEmailCountdown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [revokeEmailCountdown]);
+
 
   const handleSendEmailCode = async () => {
     setSendingCode(true);
@@ -459,28 +478,64 @@ export default function SettingsPage() {
     }
   };
 
-  const handleRevokeOtherDevices = () => {
-    Modal.confirm({
-      title: 'Завершить все другие сессии?',
-      content: 'Все устройства кроме текущего будут отвязаны. При следующем входе с любого из них потребуется подтверждение кодом двухфакторной аутентификации.',
-      okText: 'Отвязать другие устройства',
-      cancelText: 'Отмена',
-      okType: 'danger',
-      onOk: async () => {
-        setRevokingOthers(true);
-        try {
-          const curId = getOrCreateDeviceId();
-          const res = await revokeOtherDevices(curId);
-          message.success(res.message || 'Все остальные сессии успешно завершены.');
-          await loadDevices();
-        } catch (err) {
-          console.error('Failed to revoke other devices:', err);
-          message.error('Не удалось отвязать устройства.');
-        } finally {
-          setRevokingOthers(false);
-        }
-      },
-    });
+  const handleOpenRevokeModal = () => {
+    setRevokeCodeInput('');
+    setRevokePasswordInput('');
+    const preferred = profile?.preferredTwoFactorMethod || (profile?.hasAuthenticator ? 'Authenticator' : 'Email');
+    setRevokeMethod(preferred);
+    setRevokeModalVisible(true);
+  };
+
+  const handleSendRevokeEmailCode = async () => {
+    setSendingRevokeEmailCode(true);
+    try {
+      const res = await sendRevokeDevicesEmailCode();
+      message.success(res.message || 'Код подтверждения отправлен на ваш Email!');
+      setRevokeEmailCountdown(60);
+    } catch (err) {
+      console.error('Send revoke code failed:', err);
+      const msg = err.response?.data?.error || 'Не удалось отправить код подтверждения.';
+      message.error(msg);
+    } finally {
+      setSendingRevokeEmailCode(false);
+    }
+  };
+
+  const handleConfirmRevokeOtherDevices = async () => {
+    if (profile?.twoFactorEnabled) {
+      if (!revokeCodeInput || revokeCodeInput.trim().length !== 6) {
+        message.warning('Пожалуйста, введите 6-значный цифровой проверочный код.');
+        return;
+      }
+    } else {
+      if (!revokePasswordInput) {
+        message.warning('Пожалуйста, введите пароль вашей учётной записи.');
+        return;
+      }
+    }
+
+    setRevokingOthers(true);
+    try {
+      const curId = getOrCreateDeviceId();
+      const payload = {
+        currentDeviceId: curId,
+        code: profile?.twoFactorEnabled ? revokeCodeInput.trim() : undefined,
+        method: profile?.twoFactorEnabled ? revokeMethod : undefined,
+        password: !profile?.twoFactorEnabled ? revokePasswordInput : undefined,
+      };
+      const res = await revokeOtherDevices(payload);
+      message.success(res.message || 'Все остальные сессии успешно завершены.');
+      setRevokeModalVisible(false);
+      setRevokeCodeInput('');
+      setRevokePasswordInput('');
+      await loadDevices();
+    } catch (err) {
+      console.error('Failed to revoke other devices:', err);
+      const msg = err.response?.data?.error || 'Не удалось завершить сессии.';
+      message.error(msg);
+    } finally {
+      setRevokingOthers(false);
+    }
   };
 
   const handleMockToggle = (checked) => {
@@ -1109,6 +1164,7 @@ export default function SettingsPage() {
                                 loading={loadingAuthSetup}
                                 block
                                 size="large"
+                                className="btn-responsive-text"
                                 style={{ textAlign: 'left' }}
                               >
                                 {profile.hasAuthenticator ? 'Показать QR-код приложения' : 'Подключить Google Authenticator'}
@@ -1125,6 +1181,7 @@ export default function SettingsPage() {
                                 }}
                                 block
                                 size="large"
+                                className="btn-responsive-text"
                               >
                                 Отключить двухфакторную аутентификацию
                               </Button>
@@ -1243,6 +1300,7 @@ export default function SettingsPage() {
                                   }}
                                   size="large"
                                   block
+                                  className="btn-responsive-text"
                                 >
                                   Включить 2FA по Email
                                 </Button>
@@ -1310,6 +1368,7 @@ export default function SettingsPage() {
                                 }}
                                 size="large"
                                 block
+                                className="btn-responsive-text"
                               >
                                 Настроить приложение (QR-код)
                               </Button>
@@ -1333,15 +1392,16 @@ export default function SettingsPage() {
                         {devices.length > 0 && <Tag color="orange">{devices.length}</Tag>}
                       </Space>
                     }
-                    className="settings-card"
+                    className="settings-card settings-card-responsive-head"
                     extra={
-                      <Space wrap>
+                      <Space wrap className="devices-extra-actions">
                         <Button
                           danger
                           icon={<DisconnectOutlined />}
                           loading={revokingOthers}
                           disabled={devices.length <= 1}
-                          onClick={handleRevokeOtherDevices}
+                          onClick={handleOpenRevokeModal}
+                          className="btn-responsive-text"
                         >
                           Завершить все другие сессии
                         </Button>
@@ -1350,6 +1410,7 @@ export default function SettingsPage() {
                           loading={loadingDevices}
                           onClick={loadDevices}
                           title="Обновить список устройств"
+                          className="btn-responsive-text"
                         >
                           Обновить
                         </Button>
@@ -1357,127 +1418,217 @@ export default function SettingsPage() {
                     }
                   >
                     <Paragraph type="secondary" style={{ marginBottom: 18 }}>
-                      Список рабочих станций и мобильных устройств, с которых выполнен вход в вашу учётную запись. На доверенных устройствах
-                      при включённой 2FA повторный ввод одноразового кода безопасности не требуется. Если вы обнаружите неизвестное устройство,
-                      вы можете немедленно отвязать его.
+                      Список рабочих станций и мобильных устройств, с которых выполнен вход в вашу учётную запись. При входе с нового устройства требуется подтверждение двухфакторным кодом. Вы можете в любой момент принудительно отвязать неактивные сессии.
                     </Paragraph>
 
-                    <Table
-                      dataSource={devices}
-                      rowKey="id"
-                      loading={loadingDevices}
-                      pagination={false}
-                      className="devices-table"
-                      columns={[
-                        {
-                          title: 'Устройство / Браузер',
-                          dataIndex: 'deviceName',
-                          key: 'deviceName',
-                          render: (text, record) => {
-                            const isMob = /phone|android|iphone|ios|ipad/i.test(record.deviceName || '');
-                            return (
-                              <Space align="center">
-                                <div
-                                  style={{
-                                    width: 36,
-                                    height: 36,
-                                    borderRadius: 8,
-                                    background: record.isCurrent ? 'rgba(82, 196, 26, 0.15)' : 'rgba(232, 89, 12, 0.12)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: record.isCurrent ? '#52c41a' : '#e8590c',
-                                    fontSize: 18,
-                                  }}
+                    {/* Десктопный вид: Таблица с адаптивным горизонтальным скроллом */}
+                    <div className="devices-desktop-view hidden-on-mobile">
+                      <Table
+                        dataSource={devices}
+                        rowKey="id"
+                        loading={loadingDevices}
+                        pagination={false}
+                        className="devices-table"
+                        scroll={{ x: 650 }}
+                        columns={[
+                          {
+                            title: 'Устройство / Браузер',
+                            dataIndex: 'deviceName',
+                            key: 'deviceName',
+                            render: (text, record) => {
+                              const isMob = /phone|android|iphone|ios|ipad/i.test(record.deviceName || '');
+                              return (
+                                <Space align="center">
+                                  <div
+                                    style={{
+                                      width: 36,
+                                      height: 36,
+                                      borderRadius: 8,
+                                      background: record.isCurrent ? 'rgba(82, 196, 26, 0.15)' : 'rgba(232, 89, 12, 0.12)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: record.isCurrent ? '#52c41a' : '#e8590c',
+                                      fontSize: 18,
+                                    }}
+                                  >
+                                    {isMob ? <MobileOutlined /> : <DesktopOutlined />}
+                                  </div>
+                                  <div>
+                                    <Space wrap size={4}>
+                                      <Text strong style={{ color: 'var(--text-primary)' }}>
+                                        {record.deviceName || 'Веб-браузер'}
+                                      </Text>
+                                      {record.isCurrent && (
+                                        <Tag color="success" icon={<CheckCircleOutlined />}>
+                                          Текущее устройство
+                                        </Tag>
+                                      )}
+                                    </Space>
+                                    <br />
+                                    <Text type="secondary" style={{ fontSize: 11, fontFamily: 'monospace' }}>
+                                      ID: {record.deviceId ? `${record.deviceId.slice(0, 8)}...${record.deviceId.slice(-4)}` : '—'}
+                                    </Text>
+                                  </div>
+                                </Space>
+                              );
+                            },
+                          },
+                          {
+                            title: 'IP-адрес',
+                            dataIndex: 'ipAddress',
+                            key: 'ipAddress',
+                            width: 150,
+                            render: (val) => (
+                              <Text code style={{ fontSize: 13 }}>
+                                {val || '127.0.0.1'}
+                              </Text>
+                            ),
+                          },
+                          {
+                            title: 'Первый вход',
+                            dataIndex: 'createdAt',
+                            key: 'createdAt',
+                            width: 170,
+                            render: (val) => (
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                {val ? new Date(val).toLocaleString('ru-RU') : '—'}
+                              </Text>
+                            ),
+                          },
+                          {
+                            title: 'Последняя активность',
+                            dataIndex: 'lastActiveAt',
+                            key: 'lastActiveAt',
+                            width: 180,
+                            render: (val, record) => {
+                              if (record.isCurrent) {
+                                return (
+                                  <Tag color="green" icon={<CheckCircleOutlined />}>
+                                    Активно сейчас
+                                  </Tag>
+                                );
+                              }
+                              return (
+                                <Text style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                                  {val ? new Date(val).toLocaleString('ru-RU') : '—'}
+                                </Text>
+                              );
+                            },
+                          },
+                          {
+                            title: 'Действие',
+                            key: 'actions',
+                            width: 130,
+                            align: 'center',
+                            render: (_, record) => {
+                              if (record.isCurrent) {
+                                return <Tag color="default">Это устройство</Tag>;
+                              }
+                              return (
+                                <Button
+                                  danger
+                                  size="small"
+                                  icon={<DeleteOutlined />}
+                                  loading={revokingDeviceId === record.id}
+                                  onClick={() => handleRevokeDevice(record.id)}
                                 >
+                                  Отвязать
+                                </Button>
+                              );
+                            },
+                          },
+                        ]}
+                      />
+                    </div>
+
+                    {/* Мобильный вид: аккуратный список адаптивных карточек */}
+                    <div className="devices-mobile-view visible-on-mobile">
+                      {devices.length === 0 ? (
+                        <div className="devices-empty-state">
+                          <Text type="secondary">Нет активных устройств</Text>
+                        </div>
+                      ) : (
+                        devices.map((record) => {
+                          const isMob = /phone|android|iphone|ios|ipad/i.test(record.deviceName || '');
+                          return (
+                            <div
+                              key={record.id}
+                              className={`device-mobile-card ${record.isCurrent ? 'current-device' : ''}`}
+                            >
+                              <div className="device-mobile-card-top">
+                                <div className="device-mobile-avatar">
                                   {isMob ? <MobileOutlined /> : <DesktopOutlined />}
                                 </div>
-                                <div>
-                                  <Space wrap size={4}>
-                                    <Text strong style={{ color: 'var(--text-primary)' }}>
+                                <div className="device-mobile-title-block">
+                                  <div className="device-mobile-name-row">
+                                    <Text strong className="device-mobile-name">
                                       {record.deviceName || 'Веб-браузер'}
                                     </Text>
-                                    {record.isCurrent && (
-                                      <Tag color="success" icon={<CheckCircleOutlined />}>
-                                        Текущее устройство
-                                      </Tag>
-                                    )}
-                                  </Space>
-                                  <br />
-                                  <Text type="secondary" style={{ fontSize: 11, fontFamily: 'monospace' }}>
+                                  </div>
+                                  <Text type="secondary" className="device-mobile-id">
                                     ID: {record.deviceId ? `${record.deviceId.slice(0, 8)}...${record.deviceId.slice(-4)}` : '—'}
                                   </Text>
                                 </div>
-                              </Space>
-                            );
-                          },
-                        },
-                        {
-                          title: 'IP-адрес',
-                          dataIndex: 'ipAddress',
-                          key: 'ipAddress',
-                          width: 150,
-                          render: (val) => (
-                            <Text code style={{ fontSize: 13 }}>
-                              {val || '127.0.0.1'}
-                            </Text>
-                          ),
-                        },
-                        {
-                          title: 'Первый вход',
-                          dataIndex: 'createdAt',
-                          key: 'createdAt',
-                          width: 170,
-                          render: (val) => (
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                              {val ? new Date(val).toLocaleString('ru-RU') : '—'}
-                            </Text>
-                          ),
-                        },
-                        {
-                          title: 'Последняя активность',
-                          dataIndex: 'lastActiveAt',
-                          key: 'lastActiveAt',
-                          width: 180,
-                          render: (val, record) => {
-                            if (record.isCurrent) {
-                              return (
-                                <Tag color="green" icon={<CheckCircleOutlined />}>
-                                  Активно сейчас
-                                </Tag>
-                              );
-                            }
-                            return (
-                              <Text style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                                {val ? new Date(val).toLocaleString('ru-RU') : '—'}
-                              </Text>
-                            );
-                          },
-                        },
-                        {
-                          title: 'Действие',
-                          key: 'actions',
-                          width: 130,
-                          align: 'center',
-                          render: (_, record) => {
-                            if (record.isCurrent) {
-                              return <Tag color="default">Это устройство</Tag>;
-                            }
-                            return (
-                              <Button
-                                danger
-                                size="small"
-                                icon={<DeleteOutlined />}
-                                loading={revokingDeviceId === record.id}
-                                onClick={() => handleRevokeDevice(record.id)}
-                              >
-                                Отвязать
-                              </Button>
-                            );
-                          },
-                        },
-                      ]}
-                    />
+                                <div className="device-mobile-badge-wrap">
+                                  {record.isCurrent ? (
+                                    <Tag color="success" icon={<CheckCircleOutlined />}>
+                                      Текущее
+                                    </Tag>
+                                  ) : (
+                                    <Tag color="default">Сессия</Tag>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="device-mobile-meta-grid">
+                                <div className="device-mobile-meta-item">
+                                  <span className="device-meta-label">IP-адрес:</span>
+                                  <span className="device-meta-val"><Text code>{record.ipAddress || '127.0.0.1'}</Text></span>
+                                </div>
+                                <div className="device-mobile-meta-item">
+                                  <span className="device-meta-label">Первый вход:</span>
+                                  <span className="device-meta-val">
+                                    {record.createdAt ? new Date(record.createdAt).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
+                                  </span>
+                                </div>
+                                <div className="device-mobile-meta-item">
+                                  <span className="device-meta-label">Активность:</span>
+                                  <span className="device-meta-val">
+                                    {record.isCurrent ? (
+                                      <Tag color="green" icon={<CheckCircleOutlined />} style={{ margin: 0 }}>
+                                        Активно сейчас
+                                      </Tag>
+                                    ) : (
+                                      record.lastActiveAt ? new Date(record.lastActiveAt).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
+                                    )}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="device-mobile-action">
+                                {record.isCurrent ? (
+                                  <Tag color="default" style={{ width: '100%', textAlign: 'center', padding: '6px 0', fontSize: 13 }}>
+                                    Это ваше текущее устройство
+                                  </Tag>
+                                ) : (
+                                  <Button
+                                    danger
+                                    block
+                                    icon={<DeleteOutlined />}
+                                    loading={revokingDeviceId === record.id}
+                                    onClick={() => handleRevokeDevice(record.id)}
+                                    className="btn-responsive-text"
+                                  >
+                                    Отвязать сессию
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
                   </Card>
                 </Col>
               </Row>
@@ -2243,6 +2394,168 @@ export default function SettingsPage() {
           />
         </div>
       </Modal>
+
+      {/* Модальное окно: Завершение всех других сессий с подтверждением 2FA / паролем */}
+      <Modal
+        title={
+          <Space>
+            <DisconnectOutlined style={{ color: '#ff4d4f' }} />
+            <span>Завершить все другие сессии</span>
+          </Space>
+        }
+        open={revokeModalVisible}
+        onCancel={() => {
+          setRevokeModalVisible(false);
+          setRevokeCodeInput('');
+          setRevokePasswordInput('');
+        }}
+        footer={[
+          <Button
+            key="cancel"
+            size="large"
+            onClick={() => {
+              setRevokeModalVisible(false);
+              setRevokeCodeInput('');
+              setRevokePasswordInput('');
+            }}
+          >
+            Отмена
+          </Button>,
+          <Button
+            key="revoke"
+            danger
+            type="primary"
+            size="large"
+            icon={<DisconnectOutlined />}
+            loading={revokingOthers}
+            disabled={profile?.twoFactorEnabled ? revokeCodeInput.length !== 6 : !revokePasswordInput}
+            onClick={handleConfirmRevokeOtherDevices}
+          >
+            Подтвердить и отвязать
+          </Button>,
+        ]}
+        width={480}
+        destroyOnClose
+        className="responsive-modal"
+      >
+        <div style={{ paddingTop: 8 }}>
+          <Alert
+            type="warning"
+            showIcon
+            message="Отключение неактивных сессий"
+            description="Все рабочие станции и мобильные устройства кроме текущего будут отключены. При следующем входе с любого из них потребуется подтверждение кодом 2FA."
+            style={{ marginBottom: 18, borderRadius: 8 }}
+          />
+
+          {profile?.twoFactorEnabled ? (
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: 10, color: 'var(--text-primary)' }}>
+                Подтверждение личности (двухфакторная защита):
+              </Text>
+
+              {profile.hasAuthenticator && (
+                <div style={{ marginBottom: 14 }}>
+                  <Radio.Group
+                    value={revokeMethod}
+                    onChange={(e) => {
+                      setRevokeMethod(e.target.value);
+                      setRevokeCodeInput('');
+                    }}
+                    optionType="button"
+                    buttonStyle="solid"
+                    style={{ width: '100%', display: 'flex' }}
+                  >
+                    <Radio.Button value="Email" style={{ flex: 1, textAlign: 'center' }}>
+                      <MailOutlined style={{ marginRight: 6 }} />
+                      Email ({profile.email ? profile.email.slice(0, 3) + '***' : 'почта'})
+                    </Radio.Button>
+                    <Radio.Button value="Authenticator" style={{ flex: 1, textAlign: 'center' }}>
+                      <MobileOutlined style={{ marginRight: 6 }} />
+                      Приложение
+                    </Radio.Button>
+                  </Radio.Group>
+                </div>
+              )}
+
+              {revokeMethod === 'Email' ? (
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                    <Text type="secondary" style={{ fontSize: 13 }}>
+                      Код высылается на <strong>{profile.email}</strong>:
+                    </Text>
+                    <Button
+                      type="link"
+                      size="small"
+                      disabled={revokeEmailCountdown > 0 || sendingRevokeEmailCode}
+                      loading={sendingRevokeEmailCode}
+                      onClick={handleSendRevokeEmailCode}
+                      style={{ padding: 0, height: 'auto', color: 'var(--color-primary)' }}
+                    >
+                      {revokeEmailCountdown > 0 ? `Повтор через ${revokeEmailCountdown} с` : 'Отправить код на Email'}
+                    </Button>
+                  </div>
+                  <Input
+                    value={revokeCodeInput}
+                    onChange={(e) => setRevokeCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    maxLength={6}
+                    size="large"
+                    autoFocus
+                    onPressEnter={handleConfirmRevokeOtherDevices}
+                    style={{
+                      fontFamily: 'Consolas, monospace',
+                      fontSize: 22,
+                      letterSpacing: 6,
+                      textAlign: 'center',
+                      fontWeight: 600,
+                    }}
+                  />
+                  <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>
+                    Нажмите «Отправить код на Email», проверьте входящие письма и введите 6 цифр.
+                  </Text>
+                </div>
+              ) : (
+                <div>
+                  <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>
+                    Введите 6-значный одноразовый код из приложения <strong>Google Authenticator</strong> или <strong>Яндекс Ключ</strong>:
+                  </Text>
+                  <Input
+                    value={revokeCodeInput}
+                    onChange={(e) => setRevokeCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="000000"
+                    maxLength={6}
+                    size="large"
+                    autoFocus
+                    onPressEnter={handleConfirmRevokeOtherDevices}
+                    style={{
+                      fontFamily: 'Consolas, monospace',
+                      fontSize: 22,
+                      letterSpacing: 6,
+                      textAlign: 'center',
+                      fontWeight: 600,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          ) : (
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: 8, color: 'var(--text-primary)' }}>
+                Для подтверждения операции введите текущий пароль от аккаунта:
+              </Text>
+              <Input.Password
+                value={revokePasswordInput}
+                onChange={(e) => setRevokePasswordInput(e.target.value)}
+                placeholder="Ваш текущий пароль"
+                size="large"
+                autoFocus
+                onPressEnter={handleConfirmRevokeOtherDevices}
+              />
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }
+

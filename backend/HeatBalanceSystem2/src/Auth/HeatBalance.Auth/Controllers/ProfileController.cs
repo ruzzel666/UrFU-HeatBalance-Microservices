@@ -490,12 +490,116 @@ public sealed class ProfileController : ControllerBase
         return Ok(new { message = "Устройство успешно отвязано от учётной записи." });
     }
 
+    [HttpPost("devices/send-revoke-code")]
+    public async Task<IActionResult> SendRevokeOtherDevicesEmailCode()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        if (!user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return BadRequest(new { error = "Для получения проверочного кода необходимо подтвердить рабочий адрес электронной почты." });
+        }
+
+        var rateLimitKey = $"revoke_devices_rate_{user.Id}";
+        if (_memoryCache.TryGetValue(rateLimitKey, out _))
+        {
+            return BadRequest(new { error = "Код уже отправлен. Подождите 60 секунд перед повторным запросом." });
+        }
+
+        var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var cacheKey = $"revoke_devices_code_{user.Id}";
+        _memoryCache.Set(cacheKey, code, TimeSpan.FromMinutes(10));
+        _memoryCache.Set(rateLimitKey, true, TimeSpan.FromSeconds(60));
+
+        try
+        {
+            await _emailSender.SendTwoFactorCodeAsync(
+                user.Email,
+                user.DisplayName ?? user.UserName ?? "Инженер",
+                code,
+                HttpContext.RequestAborted);
+
+            _logger.LogInformation("Revoke device sessions OTP sent to user ID {UserId}", user.Id);
+            return Ok(new { message = $"Код подтверждения отправлен на адрес {user.Email}. Срок действия: 10 минут." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send revoke devices email code for user ID {UserId}", user.Id);
+            return StatusCode(500, new { error = "Не удалось отправить письмо с кодом подтверждения. Проверьте доступность почтового сервиса." });
+        }
+    }
+
     [HttpPost("devices/revoke-others")]
     public async Task<IActionResult> RevokeOtherDevices([FromBody] RevokeOtherDevicesDto? dto)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null)
+            return NotFound();
+
+        // 1. Проверка безопасности: требуется код 2FA (если 2FA включена) или пароль (если 2FA отключена)
+        if (user.TwoFactorEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(dto?.Code))
+            {
+                return BadRequest(new { error = "Для завершения других сессий введите проверочный код двухфакторной аутентификации." });
+            }
+
+            var method = !string.IsNullOrWhiteSpace(dto.Method)
+                ? dto.Method
+                : (user.PreferredTwoFactorMethod ?? (await _userManager.GetAuthenticatorKeyAsync(user) != null ? "Authenticator" : "Email"));
+
+            bool isCodeValid = false;
+
+            if (method.Equals("Authenticator", StringComparison.OrdinalIgnoreCase))
+            {
+                var cleanCode = dto.Code.Replace(" ", string.Empty).Replace("-", string.Empty);
+                isCodeValid = await _userManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, cleanCode);
+                if (!isCodeValid)
+                {
+                    return BadRequest(new { error = "Неверный код из приложения-аутентификатора. Проверьте цифры и повторите ввод." });
+                }
+            }
+            else
+            {
+                var cacheKey = $"revoke_devices_code_{user.Id}";
+                if (!_memoryCache.TryGetValue(cacheKey, out string? cachedCode) || string.IsNullOrEmpty(cachedCode))
+                {
+                    return BadRequest(new { error = "Срок действия проверочного кода истёк или код не запрашивался. Нажмите «Отправить код» повторно." });
+                }
+
+                isCodeValid = string.Equals(cachedCode.Trim(), dto.Code.Trim(), StringComparison.Ordinal);
+                if (!isCodeValid)
+                {
+                    return BadRequest(new { error = "Неверный проверочный код из письма. Проверьте цифры и повторите попытку." });
+                }
+
+                _memoryCache.Remove(cacheKey);
+            }
+        }
+        else
+        {
+            // Если 2FA не включена, для безопасности требуем ввод текущего пароля от учётной записи
+            if (string.IsNullOrWhiteSpace(dto?.Password))
+            {
+                return BadRequest(new { error = "Для завершения сессий на других устройствах подтвердите пароль вашей учётной записи." });
+            }
+
+            var isPasswordValid = await _userManager.CheckPasswordAsync(user, dto.Password);
+            if (!isPasswordValid)
+            {
+                return BadRequest(new { error = "Неверный пароль учётной записи. Отключение других устройств отменено." });
+            }
+        }
 
         var currentDeviceId = dto?.CurrentDeviceId ?? Request.Headers["X-Device-Id"].FirstOrDefault();
 
@@ -632,5 +736,9 @@ public sealed class DisableTwoFactorDto
 public sealed class RevokeOtherDevicesDto
 {
     public string? CurrentDeviceId { get; set; }
+    public string? Code { get; set; }
+    public string? Method { get; set; }
+    public string? Password { get; set; }
 }
+
 
