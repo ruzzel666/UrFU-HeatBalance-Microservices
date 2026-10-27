@@ -18,4 +18,15 @@ public sealed class UserDeviceSession
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime LastActiveAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Количество успешных входов с данного устройства (для определения основного).
+    /// </summary>
+    public int LoginCount { get; set; } = 1;
+
+    /// <summary>
+    /// Признак основного устройства (используется чаще всего, защищено от отвязки).
+    /// </summary>
+    public bool IsPrimary { get; set; } = false;
 }
+

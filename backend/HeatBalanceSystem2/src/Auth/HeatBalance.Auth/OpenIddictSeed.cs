@@ -29,8 +29,12 @@ public static class OpenIddictSeed
                         ""DeviceName"" text NOT NULL,
                         ""IpAddress"" text NULL,
                         ""CreatedAt"" timestamp with time zone NOT NULL,
-                        ""LastActiveAt"" timestamp with time zone NOT NULL
+                        ""LastActiveAt"" timestamp with time zone NOT NULL,
+                        ""LoginCount"" integer NOT NULL DEFAULT 1,
+                        ""IsPrimary"" boolean NOT NULL DEFAULT false
                     );
+                    ALTER TABLE ""UserDeviceSessions"" ADD COLUMN IF NOT EXISTS ""LoginCount"" integer NOT NULL DEFAULT 1;
+                    ALTER TABLE ""UserDeviceSessions"" ADD COLUMN IF NOT EXISTS ""IsPrimary"" boolean NOT NULL DEFAULT false;
                     CREATE INDEX IF NOT EXISTS ""IX_UserDeviceSessions_UserId_DeviceId"" ON ""UserDeviceSessions"" (""UserId"", ""DeviceId"");
                 ");
             }
@@ -53,10 +57,48 @@ public static class OpenIddictSeed
                         DeviceName TEXT NOT NULL,
                         IpAddress TEXT NULL,
                         CreatedAt TEXT NOT NULL,
-                        LastActiveAt TEXT NOT NULL
+                        LastActiveAt TEXT NOT NULL,
+                        LoginCount INTEGER NOT NULL DEFAULT 1,
+                        IsPrimary INTEGER NOT NULL DEFAULT 0
                     );
                     CREATE INDEX IF NOT EXISTS IX_UserDeviceSessions_UserId_DeviceId ON UserDeviceSessions (UserId, DeviceId);
                 ");
+
+                try
+                {
+                    await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE UserDeviceSessions ADD COLUMN LoginCount INTEGER NOT NULL DEFAULT 1;");
+                }
+                catch
+                {
+                    // Column already exists
+                }
+
+                try
+                {
+                    await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE UserDeviceSessions ADD COLUMN IsPrimary INTEGER NOT NULL DEFAULT 0;");
+                }
+                catch
+                {
+                    // Column already exists
+                }
+            }
+
+            // Инициализация основного устройства для существующих сессий
+            var existingSessions = await db.UserDeviceSessions.ToListAsync();
+            if (existingSessions.Count > 0)
+            {
+                foreach (var group in existingSessions.GroupBy(s => s.UserId))
+                {
+                    var primary = group.OrderByDescending(s => s.LoginCount).ThenByDescending(s => s.LastActiveAt).FirstOrDefault();
+                    if (primary != null)
+                    {
+                        foreach (var s in group)
+                        {
+                            s.IsPrimary = (s.Id == primary.Id);
+                        }
+                    }
+                }
+                await db.SaveChangesAsync();
             }
         }
         catch (Exception ex)

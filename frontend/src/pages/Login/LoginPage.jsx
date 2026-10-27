@@ -25,12 +25,10 @@ export default function LoginPage() {
     token: '',
     method: 'Email',
     maskedEmail: '',
-    hasAuthenticator: false,
   });
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [resendCountdown, setResendCountdown] = useState(0);
   const [resendingCode, setResendingCode] = useState(false);
-  const [switchingMethod, setSwitchingMethod] = useState(false);
 
   const navigate = useNavigate();
 
@@ -90,7 +88,6 @@ export default function LoginPage() {
           token: data.two_factor_token,
           method: data.two_factor_method || 'Email',
           maskedEmail: data.masked_email || '',
-          hasAuthenticator: data.has_authenticator === true || data.has_authenticator === 'true',
         });
         setTwoFactorCode('');
         setResendCountdown(60);
@@ -172,33 +169,7 @@ export default function LoginPage() {
     }
   };
 
-  const handleSwitchMethod = async () => {
-    const targetMethod = twoFactorData.method === 'Email' ? 'Authenticator' : 'Email';
-    setSwitchingMethod(true);
-    try {
-      const apiBaseUrl = getApiBaseUrl();
-      const res = await axios.post(`${apiBaseUrl}/auth/two-factor/switch-method`, {
-        twoFactorToken: twoFactorData.token,
-        targetMethod,
-      });
-      setTwoFactorData((prev) => ({
-        ...prev,
-        method: res.data?.two_factor_method || targetMethod,
-        maskedEmail: res.data?.masked_email || prev.maskedEmail,
-      }));
-      setTwoFactorCode('');
-      if (targetMethod === 'Email') {
-        setResendCountdown(60);
-      }
-      message.info(res.data?.message || `Способ подтверждения изменён на ${targetMethod === 'Email' ? 'Email' : 'Приложение'}`);
-    } catch (err) {
-      console.error('Failed to switch 2FA method:', err);
-      const msg = err.response?.data?.error || 'Не удалось сменить метод аутентификации.';
-      message.error(msg);
-    } finally {
-      setSwitchingMethod(false);
-    }
-  };
+
 
   return (
     <div className="login-container">
@@ -318,18 +289,7 @@ export default function LoginPage() {
                     </Button>
                   )}
 
-                  {twoFactorData.hasAuthenticator && (
-                    <Button
-                      type="link"
-                      onClick={handleSwitchMethod}
-                      loading={switchingMethod}
-                      style={{ color: '#cbd5e1', fontSize: 13 }}
-                    >
-                      {twoFactorData.method === 'Email'
-                        ? '🔑 Использовать Google Authenticator'
-                        : '✉️ Отправить код на почту'}
-                    </Button>
-                  )}
+
 
                   <Button
                     type="link"

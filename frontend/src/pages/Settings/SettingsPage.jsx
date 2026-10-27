@@ -22,6 +22,7 @@ import {
   Modal,
   QRCode,
   Table,
+  Tooltip,
 } from 'antd';
 import {
   SettingOutlined,
@@ -50,6 +51,7 @@ import {
   QrcodeOutlined,
   SafetyOutlined,
   DisconnectOutlined,
+  CrownOutlined,
 } from '@ant-design/icons';
 import { useTheme } from '../../App';
 import { useUnits } from '../../context/UnitsContext';
@@ -456,6 +458,8 @@ export default function SettingsPage() {
           ipAddress: '127.0.0.1',
           createdAt: new Date().toISOString(),
           lastActiveAt: new Date().toISOString(),
+          loginCount: 1,
+          isPrimary: true,
           isCurrent: true,
         },
       ]);
@@ -472,7 +476,8 @@ export default function SettingsPage() {
       await loadDevices();
     } catch (err) {
       console.error('Failed to revoke device:', err);
-      message.error('Не удалось отвязать устройство.');
+      const msg = err.response?.data?.error || 'Не удалось отвязать устройство.';
+      message.error(msg);
     } finally {
       setRevokingDeviceId(null);
     }
@@ -1418,7 +1423,7 @@ export default function SettingsPage() {
                     }
                   >
                     <Paragraph type="secondary" style={{ marginBottom: 18 }}>
-                      Список рабочих станций и мобильных устройств, с которых выполнен вход в вашу учётную запись. При входе с нового устройства требуется подтверждение двухфакторным кодом. Вы можете в любой момент принудительно отвязать неактивные сессии.
+                      Список рабочих станций и мобильных устройств, с которых выполнен вход в вашу учётную запись. Устройство, с которого вход выполняется чаще всего, автоматически помечается как <strong style={{ color: 'var(--text-primary)' }}>Основное</strong> и надёжно защищено от отвязки сторонними сессиями.
                     </Paragraph>
 
                     {/* Десктопный вид: Таблица с адаптивным горизонтальным скроллом */}
@@ -1444,31 +1449,45 @@ export default function SettingsPage() {
                                       width: 36,
                                       height: 36,
                                       borderRadius: 8,
-                                      background: record.isCurrent ? 'rgba(82, 196, 26, 0.15)' : 'rgba(232, 89, 12, 0.12)',
+                                      background: record.isPrimary
+                                        ? 'rgba(250, 173, 20, 0.16)'
+                                        : record.isCurrent
+                                        ? 'rgba(82, 196, 26, 0.15)'
+                                        : 'rgba(232, 89, 12, 0.12)',
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
-                                      color: record.isCurrent ? '#52c41a' : '#e8590c',
+                                      color: record.isPrimary ? '#faad14' : record.isCurrent ? '#52c41a' : '#e8590c',
                                       fontSize: 18,
                                     }}
                                   >
-                                    {isMob ? <MobileOutlined /> : <DesktopOutlined />}
+                                    {record.isPrimary ? <CrownOutlined /> : isMob ? <MobileOutlined /> : <DesktopOutlined />}
                                   </div>
                                   <div>
                                     <Space wrap size={4}>
                                       <Text strong style={{ color: 'var(--text-primary)' }}>
                                         {record.deviceName || 'Веб-браузер'}
                                       </Text>
+                                      {record.isPrimary && (
+                                        <Tag color="gold" icon={<CrownOutlined />}>
+                                          Основное устройство
+                                        </Tag>
+                                      )}
                                       {record.isCurrent && (
                                         <Tag color="success" icon={<CheckCircleOutlined />}>
-                                          Текущее устройство
+                                          Текущее
                                         </Tag>
                                       )}
                                     </Space>
                                     <br />
-                                    <Text type="secondary" style={{ fontSize: 11, fontFamily: 'monospace' }}>
-                                      ID: {record.deviceId ? `${record.deviceId.slice(0, 8)}...${record.deviceId.slice(-4)}` : '—'}
-                                    </Text>
+                                    <Space size={8}>
+                                      <Text type="secondary" style={{ fontSize: 11, fontFamily: 'monospace' }}>
+                                        ID: {record.deviceId ? `${record.deviceId.slice(0, 8)}...${record.deviceId.slice(-4)}` : '—'}
+                                      </Text>
+                                      <Text type="secondary" style={{ fontSize: 11 }}>
+                                        • Входов: <Text strong style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{record.loginCount || 1}</Text>
+                                      </Text>
+                                    </Space>
                                   </div>
                                 </Space>
                               );
@@ -1519,11 +1538,20 @@ export default function SettingsPage() {
                           {
                             title: 'Действие',
                             key: 'actions',
-                            width: 130,
+                            width: 140,
                             align: 'center',
                             render: (_, record) => {
                               if (record.isCurrent) {
                                 return <Tag color="default">Это устройство</Tag>;
+                              }
+                              if (record.isPrimary) {
+                                return (
+                                  <Tooltip title="Основное устройство используется чаще всего и защищено от отвязки в целях безопасности">
+                                    <Tag color="warning" icon={<SafetyCertificateOutlined />}>
+                                      Защищено
+                                    </Tag>
+                                  </Tooltip>
+                                );
                               }
                               return (
                                 <Button
@@ -1557,8 +1585,14 @@ export default function SettingsPage() {
                               className={`device-mobile-card ${record.isCurrent ? 'current-device' : ''}`}
                             >
                               <div className="device-mobile-card-top">
-                                <div className="device-mobile-avatar">
-                                  {isMob ? <MobileOutlined /> : <DesktopOutlined />}
+                                <div
+                                  className="device-mobile-avatar"
+                                  style={record.isPrimary ? {
+                                    background: 'rgba(250, 173, 20, 0.16)',
+                                    color: '#faad14'
+                                  } : undefined}
+                                >
+                                  {record.isPrimary ? <CrownOutlined /> : isMob ? <MobileOutlined /> : <DesktopOutlined />}
                                 </div>
                                 <div className="device-mobile-title-block">
                                   <div className="device-mobile-name-row">
@@ -1571,13 +1605,20 @@ export default function SettingsPage() {
                                   </Text>
                                 </div>
                                 <div className="device-mobile-badge-wrap">
-                                  {record.isCurrent ? (
-                                    <Tag color="success" icon={<CheckCircleOutlined />}>
-                                      Текущее
-                                    </Tag>
-                                  ) : (
-                                    <Tag color="default">Сессия</Tag>
-                                  )}
+                                  <Space size={4} direction="vertical" align="end">
+                                    {record.isPrimary && (
+                                      <Tag color="gold" icon={<CrownOutlined />} style={{ margin: 0 }}>
+                                        Основное
+                                      </Tag>
+                                    )}
+                                    {record.isCurrent ? (
+                                      <Tag color="success" icon={<CheckCircleOutlined />} style={{ margin: 0 }}>
+                                        Текущее
+                                      </Tag>
+                                    ) : !record.isPrimary && (
+                                      <Tag color="default" style={{ margin: 0 }}>Сессия</Tag>
+                                    )}
+                                  </Space>
                                 </div>
                               </div>
 
@@ -1585,6 +1626,10 @@ export default function SettingsPage() {
                                 <div className="device-mobile-meta-item">
                                   <span className="device-meta-label">IP-адрес:</span>
                                   <span className="device-meta-val"><Text code>{record.ipAddress || '127.0.0.1'}</Text></span>
+                                </div>
+                                <div className="device-mobile-meta-item">
+                                  <span className="device-meta-label">Входов:</span>
+                                  <span className="device-meta-val"><Text strong style={{ color: 'var(--text-secondary)' }}>{record.loginCount || 1}</Text></span>
                                 </div>
                                 <div className="device-mobile-meta-item">
                                   <span className="device-meta-label">Первый вход:</span>
@@ -1610,6 +1655,10 @@ export default function SettingsPage() {
                                 {record.isCurrent ? (
                                   <Tag color="default" style={{ width: '100%', textAlign: 'center', padding: '6px 0', fontSize: 13 }}>
                                     Это ваше текущее устройство
+                                  </Tag>
+                                ) : record.isPrimary ? (
+                                  <Tag color="warning" icon={<SafetyCertificateOutlined />} style={{ width: '100%', textAlign: 'center', padding: '6px 0', fontSize: 13 }}>
+                                    Основное устройство (защищено от отвязки)
                                   </Tag>
                                 ) : (
                                   <Button

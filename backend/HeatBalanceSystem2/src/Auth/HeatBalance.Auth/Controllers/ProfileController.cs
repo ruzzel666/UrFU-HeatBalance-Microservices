@@ -454,7 +454,8 @@ public sealed class ProfileController : ControllerBase
 
         var sessions = await _db.UserDeviceSessions
             .Where(s => s.UserId == userId)
-            .OrderByDescending(s => s.LastActiveAt)
+            .OrderByDescending(s => s.IsPrimary)
+            .ThenByDescending(s => s.LastActiveAt)
             .Select(s => new
             {
                 id = s.Id,
@@ -463,6 +464,8 @@ public sealed class ProfileController : ControllerBase
                 ipAddress = s.IpAddress,
                 createdAt = s.CreatedAt,
                 lastActiveAt = s.LastActiveAt,
+                loginCount = s.LoginCount,
+                isPrimary = s.IsPrimary,
                 isCurrent = (!string.IsNullOrEmpty(effectiveCurrentId) && s.DeviceId == effectiveCurrentId)
             })
             .ToListAsync();
@@ -482,6 +485,11 @@ public sealed class ProfileController : ControllerBase
 
         if (session != null)
         {
+            if (session.IsPrimary)
+            {
+                return BadRequest(new { error = "Невозможно отвязать основное устройство аккаунта. Это устройство используется чаще всего и защищено от удаления в целях безопасности." });
+            }
+
             _db.UserDeviceSessions.Remove(session);
             await _db.SaveChangesAsync();
             _logger.LogInformation("Revoked device session {DeviceId} for user {UserId}", session.DeviceId, userId);
@@ -603,9 +611,17 @@ public sealed class ProfileController : ControllerBase
 
         var currentDeviceId = dto?.CurrentDeviceId ?? Request.Headers["X-Device-Id"].FirstOrDefault();
 
+        // Защищаем основное устройство: сессии, помеченные как IsPrimary, не могут быть удалены со сторонних устройств
         var otherSessions = await _db.UserDeviceSessions
-            .Where(s => s.UserId == userId && (string.IsNullOrEmpty(currentDeviceId) || s.DeviceId != currentDeviceId))
+            .Where(s => s.UserId == userId 
+                     && (string.IsNullOrEmpty(currentDeviceId) || s.DeviceId != currentDeviceId)
+                     && !s.IsPrimary)
             .ToListAsync();
+
+        var hasPrimaryOtherSession = await _db.UserDeviceSessions
+            .AnyAsync(s => s.UserId == userId 
+                        && s.IsPrimary 
+                        && (string.IsNullOrEmpty(currentDeviceId) || s.DeviceId != currentDeviceId));
 
         if (otherSessions.Count > 0)
         {
@@ -613,7 +629,17 @@ public sealed class ProfileController : ControllerBase
             _db.UserDeviceSessions.RemoveRange(otherSessions);
             await _db.SaveChangesAsync();
             _logger.LogInformation("Revoked {Count} other device sessions for user {UserId}", count, userId);
-            return Ok(new { message = $"Все остальные сессии ({count}) успешно завершены. Текущее устройство осталось активным." });
+
+            var message = hasPrimaryOtherSession
+                ? $"Завершено сессий: {count}. Основное доверенное устройство и текущий сеанс остались активными и защищены."
+                : $"Все остальные сессии ({count}) успешно завершены. Текущее устройство осталось активным.";
+
+            return Ok(new { message });
+        }
+
+        if (hasPrimaryOtherSession)
+        {
+            return Ok(new { message = "Других сторонних сессий не найдено. Основное доверенное устройство защищено от отвязки." });
         }
 
         return Ok(new { message = "Других активных устройств не найдено." });
@@ -633,20 +659,27 @@ public sealed class ProfileController : ControllerBase
         }
 
         var clientIp = GetClientIpAddress();
-        var session = await _db.UserDeviceSessions
-            .FirstOrDefaultAsync(s => s.UserId == userId && s.DeviceId == deviceId);
+        var allSessions = await _db.UserDeviceSessions
+            .Where(s => s.UserId == userId)
+            .ToListAsync();
+
+        var session = allSessions.FirstOrDefault(s => s.DeviceId == deviceId);
 
         if (session == null)
         {
-            _db.UserDeviceSessions.Add(new UserDeviceSession
+            session = new UserDeviceSession
             {
                 UserId = userId,
                 DeviceId = deviceId,
                 DeviceName = deviceName,
                 IpAddress = clientIp,
                 CreatedAt = DateTime.UtcNow,
-                LastActiveAt = DateTime.UtcNow
-            });
+                LastActiveAt = DateTime.UtcNow,
+                LoginCount = 1,
+                IsPrimary = false
+            };
+            _db.UserDeviceSessions.Add(session);
+            allSessions.Add(session);
         }
         else
         {
@@ -655,6 +688,20 @@ public sealed class ProfileController : ControllerBase
             if (!string.IsNullOrEmpty(deviceName) && deviceName != "Веб-браузер")
             {
                 session.DeviceName = deviceName;
+            }
+        }
+
+        // Пересчитываем основное устройство
+        var primarySession = allSessions
+            .OrderByDescending(s => s.LoginCount)
+            .ThenByDescending(s => s.LastActiveAt)
+            .FirstOrDefault();
+
+        if (primarySession != null)
+        {
+            foreach (var s in allSessions)
+            {
+                s.IsPrimary = ReferenceEquals(s, primarySession);
             }
         }
 

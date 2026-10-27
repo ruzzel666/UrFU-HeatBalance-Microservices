@@ -145,13 +145,7 @@ public sealed class AuthorizationController : Controller
 
                 if (isCurrentActiveDevice)
                 {
-                    lastActiveSession!.LastActiveAt = DateTime.UtcNow;
-                    lastActiveSession.IpAddress = clientIp;
-                    if (!string.IsNullOrEmpty(deviceName) && deviceName != "Веб-браузер")
-                    {
-                        lastActiveSession.DeviceName = deviceName;
-                    }
-                    await _db.SaveChangesAsync();
+                    await RecordDeviceLoginAsync(user.Id, deviceId, deviceName, clientIp);
                     _logger.LogInformation("User {UserId} authenticated on the currently active device {DeviceId}", user.Id, deviceId);
                 }
                 else
@@ -207,8 +201,7 @@ public sealed class AuthorizationController : Controller
                             error_description = "Обнаружен вход с нового устройства. Требуется подтверждение кодом.",
                             two_factor_token = challengeToken,
                             two_factor_method = preferredMethod,
-                            masked_email = MaskEmail(user.Email),
-                            has_authenticator = hasAuthenticator
+                            masked_email = MaskEmail(user.Email)
                         });
                     }
 
@@ -222,7 +215,9 @@ public sealed class AuthorizationController : Controller
                         });
                     }
 
-                    var methodToVerify = !string.IsNullOrEmpty(twoFactorMethod) ? twoFactorMethod : storedChallenge.PreferredMethod;
+                    // Метод подтверждения СТРОГО определяется настройками учётной записи и зафиксирован при создании челенджа.
+                    // Подмена метода со стороны клиента запрещена.
+                    var methodToVerify = storedChallenge.PreferredMethod;
                     bool isCodeValid = false;
 
                     if (methodToVerify.Equals("Authenticator", StringComparison.OrdinalIgnoreCase))
@@ -255,30 +250,7 @@ public sealed class AuthorizationController : Controller
                     // Успешная верификация нового устройства -> добавляем его в доверенные сессии!
                     if (!string.IsNullOrEmpty(deviceId))
                     {
-                        var session = await _db.UserDeviceSessions
-                            .FirstOrDefaultAsync(s => s.UserId == user.Id && s.DeviceId == deviceId);
-
-                        if (session == null)
-                        {
-                            session = new UserDeviceSession
-                            {
-                                UserId = user.Id,
-                                DeviceId = deviceId,
-                                DeviceName = string.IsNullOrEmpty(deviceName) ? "Веб-браузер" : deviceName,
-                                IpAddress = clientIp,
-                                CreatedAt = DateTime.UtcNow,
-                                LastActiveAt = DateTime.UtcNow
-                            };
-                            _db.UserDeviceSessions.Add(session);
-                        }
-                        else
-                        {
-                            session.LastActiveAt = DateTime.UtcNow;
-                            session.IpAddress = clientIp;
-                            if (!string.IsNullOrEmpty(deviceName)) session.DeviceName = deviceName;
-                        }
-
-                        await _db.SaveChangesAsync();
+                        await RecordDeviceLoginAsync(user.Id, deviceId, deviceName, clientIp);
                         _logger.LogInformation("Registered new trusted device {DeviceId} for user {UserId}", deviceId, user.Id);
                     }
                 }
@@ -288,30 +260,7 @@ public sealed class AuthorizationController : Controller
                 // Если 2FA не включена, фиксируем вход устройства для отображения сессий в профиле
                 if (!string.IsNullOrEmpty(deviceId))
                 {
-                    var session = await _db.UserDeviceSessions
-                        .FirstOrDefaultAsync(s => s.UserId == user.Id && s.DeviceId == deviceId);
-
-                    if (session == null)
-                    {
-                        session = new UserDeviceSession
-                        {
-                            UserId = user.Id,
-                            DeviceId = deviceId,
-                            DeviceName = string.IsNullOrEmpty(deviceName) ? "Веб-браузер" : deviceName,
-                            IpAddress = clientIp,
-                            CreatedAt = DateTime.UtcNow,
-                            LastActiveAt = DateTime.UtcNow
-                        };
-                        _db.UserDeviceSessions.Add(session);
-                    }
-                    else
-                    {
-                        session.LastActiveAt = DateTime.UtcNow;
-                        session.IpAddress = clientIp;
-                        if (!string.IsNullOrEmpty(deviceName)) session.DeviceName = deviceName;
-                    }
-
-                    await _db.SaveChangesAsync();
+                    await RecordDeviceLoginAsync(user.Id, deviceId, deviceName, clientIp);
                 }
             }
 
@@ -517,54 +466,10 @@ public sealed class AuthorizationController : Controller
             return BadRequest(new { error = "Пользователь не найден." });
         }
 
-        if (string.Equals(dto.TargetMethod, "Email", StringComparison.OrdinalIgnoreCase))
+        return BadRequest(new
         {
-            challenge.PreferredMethod = "Email";
-            if (!_memoryCache.TryGetValue($"2fa_login_email_code_{user.Id}", out string? _))
-            {
-                var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-                _memoryCache.Set($"2fa_login_email_code_{user.Id}", code, TimeSpan.FromMinutes(10));
-
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        await _emailSender.SendTwoFactorCodeAsync(
-                            user.Email!,
-                            user.DisplayName ?? user.UserName ?? "Инженер",
-                            code);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to send 2FA email code for user {UserId}", user.Id);
-                    }
-                });
-            }
-
-            return Ok(new
-            {
-                two_factor_method = "Email",
-                masked_email = MaskEmail(user.Email),
-                message = "Способ подтверждения изменён на Email. Код отправлен на почту."
-            });
-        }
-        else if (string.Equals(dto.TargetMethod, "Authenticator", StringComparison.OrdinalIgnoreCase))
-        {
-            var hasAuthenticator = !string.IsNullOrEmpty(await _userManager.GetAuthenticatorKeyAsync(user));
-            if (!hasAuthenticator)
-            {
-                return BadRequest(new { error = "Приложение-аутентификатор не настроено для этой учётной записи." });
-            }
-
-            challenge.PreferredMethod = "Authenticator";
-            return Ok(new
-            {
-                two_factor_method = "Authenticator",
-                message = "Способ подтверждения изменён на приложение-аутентификатор."
-            });
-        }
-
-        return BadRequest(new { error = "Неподдерживаемый метод двухфакторной аутентификации." });
+            error = "Смена метода двухфакторной аутентификации во время входа запрещена правилами безопасности. Подтверждение должно выполняться способом, установленным в настройках безопасности учётной записи."
+        });
     }
 
     private static string MaskEmail(string? email)
@@ -576,6 +481,61 @@ public sealed class AuthorizationController : Controller
         var domain = parts[1];
         var maskedName = name.Length <= 2 ? name[0] + "***" : name[0] + "***" + name[^1];
         return $"{maskedName}@{domain}";
+    }
+
+    private async Task RecordDeviceLoginAsync(string userId, string? deviceId, string? deviceName, string? clientIp)
+    {
+        if (string.IsNullOrEmpty(deviceId))
+            return;
+
+        var allSessions = await _db.UserDeviceSessions
+            .Where(s => s.UserId == userId)
+            .ToListAsync();
+
+        var session = allSessions.FirstOrDefault(s => s.DeviceId == deviceId);
+        if (session == null)
+        {
+            session = new UserDeviceSession
+            {
+                UserId = userId,
+                DeviceId = deviceId,
+                DeviceName = string.IsNullOrEmpty(deviceName) ? "Веб-браузер" : deviceName,
+                IpAddress = clientIp,
+                CreatedAt = DateTime.UtcNow,
+                LastActiveAt = DateTime.UtcNow,
+                LoginCount = 1,
+                IsPrimary = false
+            };
+            _db.UserDeviceSessions.Add(session);
+            allSessions.Add(session);
+        }
+        else
+        {
+            session.LastActiveAt = DateTime.UtcNow;
+            session.IpAddress = clientIp;
+            session.LoginCount += 1;
+            if (!string.IsNullOrEmpty(deviceName) && deviceName != "Веб-браузер")
+            {
+                session.DeviceName = deviceName;
+            }
+        }
+
+        // Пересчитываем основное устройство: сессия с максимальным числом успешных входов,
+        // а при равенстве — последняя активная сессия.
+        var primarySession = allSessions
+            .OrderByDescending(s => s.LoginCount)
+            .ThenByDescending(s => s.LastActiveAt)
+            .FirstOrDefault();
+
+        if (primarySession != null)
+        {
+            foreach (var s in allSessions)
+            {
+                s.IsPrimary = ReferenceEquals(s, primarySession);
+            }
+        }
+
+        await _db.SaveChangesAsync();
     }
 
     private string GetClientIpAddress()
