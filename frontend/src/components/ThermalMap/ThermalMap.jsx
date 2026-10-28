@@ -14,6 +14,7 @@ import {
   FireOutlined,
 } from '@ant-design/icons';
 import './ThermalMap.css';
+import ThermalMap3D from './ThermalMap3D';
 
 const { Text } = Typography;
 
@@ -1839,177 +1840,131 @@ export default function ThermalMap({
         </div>
       )}
 
-      {/* 3D Панель управления (отображается только в режиме 3D) */}
-      {viewMode === '3d' && (
-        <div className="thermal-3d-toolbar animate-fade-in">
-          <div className="thermal-3d-slider-group">
-            <SlidersOutlined style={{ color: '#fa8c16' }} />
-            <Text type="secondary" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>
-              Срез корпуса: <b>{clipping}%</b>
-            </Text>
-            <Slider
-              min={0}
-              max={100}
-              value={clipping}
-              onChange={setClipping}
-              style={{ width: 130, margin: '0 8px' }}
-            />
-          </div>
+      {/* Отображение: 3D Цифровой двойник (Three.js PBR) или 2D-полотно */}
+      {viewMode === '3d' ? (
+        <ThermalMap3D
+          furnaceType={furnaceType}
+          data={data}
+          inputData={inputData}
+          sensors={sensors}
+          activeSensorId={activeSensorId}
+          onSelectSensor={onSelectSensor}
+          fourierProgress={timeProgress / 100}
+          height={540}
+        />
+      ) : (
+        /* Интерактивное полотно 2D-карты */
+        <div
+          className="thermal-map-canvas-wrapper cursor-crosshair"
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseLeave}
+          onClick={handleCanvasClick}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <canvas
+            ref={canvasRef}
+            width={960}
+            height={520}
+            className="thermal-map-canvas"
+          />
 
-          <Space wrap>
-            <Checkbox
-              checked={autoRotate}
-              onChange={(e) => setAutoRotate(e.target.checked)}
+          {/* Тултип-инспектор */}
+          {hoverInfo && (
+            <div
+              className="thermal-map-tooltip"
+              style={{
+                left: `${Math.min(hoverInfo.x, 720)}px`,
+                top: `${Math.min(hoverInfo.y, 400)}px`,
+              }}
             >
-              Авто-вращение
-            </Checkbox>
-            <Checkbox
-              checked={showThermalGrid}
-              onChange={(e) => setShowThermalGrid(e.target.checked)}
-            >
-              Объёмные изотермы
-            </Checkbox>
-            <Checkbox
-              checked={wireframe}
-              onChange={(e) => setWireframe(e.target.checked)}
-            >
-              Каркас
-            </Checkbox>
-            <Button
-              size="small"
-              icon={<ReloadOutlined />}
-              onClick={resetCamera}
-            >
-              Сброс камеры
-            </Button>
-          </Space>
+              {hoverInfo.isSensor && hoverInfo.sensor ? (
+                <div>
+                  <div className="tt-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span>{hoverInfo.sensor.icon || '🌡️'}</span>
+                      <strong style={{ color: '#ffffff' }}>{hoverInfo.sensor.name}</strong>
+                    </span>
+                    <Tag
+                      color={
+                        hoverInfo.sensor.status === 'alert'
+                          ? 'error'
+                          : hoverInfo.sensor.status === 'warning'
+                          ? 'warning'
+                          : 'success'
+                      }
+                      style={{ fontSize: 10, lineHeight: '16px', padding: '0 4px', margin: 0 }}
+                    >
+                      {hoverInfo.sensor.status === 'alert'
+                        ? 'Авария'
+                        : hoverInfo.sensor.status === 'warning'
+                        ? 'Внимание'
+                        : 'Норма'}
+                    </Tag>
+                  </div>
+                  <div className="tt-temp">
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 10,
+                        height: 10,
+                        borderRadius: '50%',
+                        background:
+                          hoverInfo.sensor.status === 'alert'
+                            ? '#ef4444'
+                            : hoverInfo.sensor.status === 'warning'
+                            ? '#f59e0b'
+                            : '#10b981',
+                      }}
+                    />
+                    {hoverInfo.sensor.value} {hoverInfo.sensor.unit}
+                  </div>
+                  <div className="tt-zone" style={{ color: '#38bdf8', fontSize: 11 }}>
+                    📍 {hoverInfo.sensor.zone}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4, lineHeight: 1.3 }}>
+                    {hoverInfo.sensor.role}
+                  </div>
+                  {hoverInfo.sensor.device ? (
+                    <div style={{ fontSize: 11, color: '#52c41a', marginTop: 6, fontWeight: 500 }}>
+                      ● Подключен IoT-прибор: {hoverInfo.sensor.device.name}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 11, color: '#fa8c16', marginTop: 6 }}>
+                      ◌ Виртуальная точка (эмуляция SCADA)
+                    </div>
+                  )}
+                  {onSelectSensor && (
+                    <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 6, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 4 }}>
+                      👆 Нажмите для перехода к параметрам датчика
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <div className="tt-header">
+                    Инспектор теплового поля (x: {(hoverInfo.u * p.length).toFixed(1)} м, y: {(hoverInfo.v * p.height).toFixed(1)} м)
+                  </div>
+                  <div className="tt-temp">
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 10,
+                        height: 10,
+                        borderRadius: '50%',
+                        background: getTemperatureColor(hoverInfo.temp, p.tMin, p.tMax),
+                      }}
+                    />
+                    {hoverInfo.temp.toFixed(1)} °C
+                  </div>
+                  <div className="tt-zone">{hoverInfo.zone}</div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
-
-      {/* Интерактивное полотно карты */}
-      <div
-        className={`thermal-map-canvas-wrapper ${
-          viewMode === '3d' ? (isDraggingRef.current ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-crosshair'
-        }`}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
-        onWheel={handleWheel}
-        onClick={handleCanvasClick}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <canvas
-          ref={canvasRef}
-          width={960}
-          height={520}
-          className="thermal-map-canvas"
-        />
-
-        {/* 3D Подсказка по навигации */}
-        {viewMode === '3d' && (
-          <div className="thermal-3d-hint-badge">
-            <EyeOutlined style={{ color: '#38bdf8' }} />
-            <span>ЛКМ: Вращение в 3D | Колёсико: Масштаб | Shift + ЛКМ: Панорамирование | Клик по датчику: выбор</span>
-          </div>
-        )}
-
-        {/* Тултип-инспектор */}
-        {hoverInfo && (
-          <div
-            className="thermal-map-tooltip"
-            style={{
-              left: `${Math.min(hoverInfo.x, 720)}px`,
-              top: `${Math.min(hoverInfo.y, 400)}px`,
-            }}
-          >
-            {hoverInfo.isSensor && hoverInfo.sensor ? (
-              <div>
-                <div className="tt-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span>{hoverInfo.sensor.icon || '🌡️'}</span>
-                    <strong style={{ color: '#ffffff' }}>{hoverInfo.sensor.name}</strong>
-                  </span>
-                  <Tag
-                    color={
-                      hoverInfo.sensor.status === 'alert'
-                        ? 'error'
-                        : hoverInfo.sensor.status === 'warning'
-                        ? 'warning'
-                        : 'success'
-                    }
-                    style={{ fontSize: 10, lineHeight: '16px', padding: '0 4px', margin: 0 }}
-                  >
-                    {hoverInfo.sensor.status === 'alert'
-                      ? 'Авария'
-                      : hoverInfo.sensor.status === 'warning'
-                      ? 'Внимание'
-                      : 'Норма'}
-                  </Tag>
-                </div>
-                <div className="tt-temp">
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      width: 10,
-                      height: 10,
-                      borderRadius: '50%',
-                      background:
-                        hoverInfo.sensor.status === 'alert'
-                          ? '#ef4444'
-                          : hoverInfo.sensor.status === 'warning'
-                          ? '#f59e0b'
-                          : '#10b981',
-                    }}
-                  />
-                  {hoverInfo.sensor.value} {hoverInfo.sensor.unit}
-                </div>
-                <div className="tt-zone" style={{ color: '#38bdf8', fontSize: 11 }}>
-                  📍 {hoverInfo.sensor.zone}
-                </div>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4, lineHeight: 1.3 }}>
-                  {hoverInfo.sensor.role}
-                </div>
-                {hoverInfo.sensor.device ? (
-                  <div style={{ fontSize: 11, color: '#52c41a', marginTop: 6, fontWeight: 500 }}>
-                    ● Подключен IoT-прибор: {hoverInfo.sensor.device.name}
-                  </div>
-                ) : (
-                  <div style={{ fontSize: 11, color: '#fa8c16', marginTop: 6 }}>
-                    ◌ Виртуальная точка (эмуляция SCADA)
-                  </div>
-                )}
-                {onSelectSensor && (
-                  <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 6, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 4 }}>
-                    👆 Нажмите для перехода к параметрам датчика
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div>
-                <div className="tt-header">
-                  {hoverInfo.is3D
-                    ? 'Инспектор 3D-узла'
-                    : `Инспектор теплового поля (x: ${(hoverInfo.u * p.length).toFixed(1)} м, y: ${(hoverInfo.v * p.height).toFixed(1)} м)`}
-                </div>
-                <div className="tt-temp">
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      width: 10,
-                      height: 10,
-                      borderRadius: '50%',
-                      background: getTemperatureColor(hoverInfo.temp, p.tMin, p.tMax),
-                    }}
-                  />
-                  {hoverInfo.temp.toFixed(1)} °C
-                </div>
-                <div className="tt-zone">{hoverInfo.zone}</div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
 
       {/* Градиентная шкала (Legend / Colorbar) */}
       <div className="thermal-map-legend">
@@ -2075,3 +2030,6 @@ export default function ThermalMap({
     </div>
   );
 }
+
+export { ThermalMap3D };
+

@@ -1,0 +1,386 @@
+/* =========================================================================
+   ThermalMap3D.css — 3D Цифровой двойник промышленных печей (Three.js PBR)
+   Dark Industrial Cyber-Metallurgy Theme
+   ========================================================================= */
+
+.thermal-3d-root {
+  position: relative;
+  width: 100%;
+  min-height: 540px;
+  background: #0b1120;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #1e293b;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.thermal-3d-canvas-container {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 480px;
+  cursor: grab;
+  outline: none;
+}
+
+.thermal-3d-canvas-container:active,
+.thermal-3d-canvas-container.is-dragging {
+  cursor: grabbing;
+}
+
+.thermal-3d-canvas-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* -------------------------------------------------------------------------
+   HUD: Верхняя навигационная панель и инспектор узлов
+   ------------------------------------------------------------------------- */
+.thermal-3d-hud-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.thermal-3d-compass-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #94a3b8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+
+.thermal-3d-compass-badge strong {
+  color: #f8fafc;
+}
+
+.thermal-3d-reset-btn {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #f59e0b;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.thermal-3d-reset-btn:hover {
+  background: #334155;
+  color: #fbbf24;
+  border-color: #f59e0b;
+}
+
+.thermal-3d-hover-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(10, 15, 29, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  padding: 6px 14px;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  pointer-events: auto;
+  animation: fadeInBadge 0.2s ease-out;
+}
+
+@keyframes fadeInBadge {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.thermal-3d-hover-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+  flex-shrink: 0;
+}
+
+.thermal-3d-hover-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.thermal-3d-hover-temp {
+  font-size: 13px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: #f59e0b;
+}
+
+/* -------------------------------------------------------------------------
+   HUD: Нижняя шкала Turbo / Thermal PBR
+   ------------------------------------------------------------------------- */
+.thermal-3d-hud-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid #1e293b;
+  padding: 8px 14px;
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.thermal-3d-scale-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.thermal-3d-scale-gradient-wrap {
+  flex: 1;
+  min-width: 200px;
+  max-width: 480px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.thermal-3d-scale-gradient {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  border: 1px solid #334155;
+  background: linear-gradient(
+    90deg,
+    #0f172a 0%,
+    #1e3a8a 14%,
+    #06b6d4 28%,
+    #10b981 45%,
+    #eab308 62%,
+    #f97316 78%,
+    #ef4444 90%,
+    #fef08a 100%
+  );
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.thermal-3d-scale-ticks {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+
+.thermal-3d-scale-values {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.thermal-3d-val-item {
+  color: #94a3b8;
+}
+
+.thermal-3d-val-item strong {
+  margin-left: 4px;
+}
+
+/* -------------------------------------------------------------------------
+   3D IoT Sensor Pins
+   ------------------------------------------------------------------------- */
+.thermal-3d-pins-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 10;
+}
+
+.thermal-3d-pin-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.thermal-3d-pin-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.9);
+  color: #f1f5f9;
+  border: 1px solid rgba(71, 85, 105, 0.85);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+}
+
+.thermal-3d-pin-btn:hover {
+  transform: scale(1.06);
+  border-color: rgba(245, 158, 11, 0.8);
+  background: rgba(15, 23, 42, 0.98);
+}
+
+.thermal-3d-pin-btn.is-active {
+  background: rgba(15, 23, 42, 0.98);
+  border-color: #f59e0b;
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 8px 16px rgba(0, 0, 0, 0.6);
+  z-index: 30;
+}
+
+.thermal-3d-pin-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.thermal-3d-pin-pulse {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  animation: pinPulse 1.8s infinite;
+  opacity: 0.75;
+}
+
+@keyframes pinPulse {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+.thermal-3d-pin-val {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.thermal-3d-pin-tooltip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  width: 220px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(10, 15, 29, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(10px);
+  text-align: left;
+  z-index: 40;
+  pointer-events: auto;
+}
+
+.thermal-3d-pin-tt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.thermal-3d-pin-tt-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: #f59e0b;
+}
+
+.thermal-3d-pin-tt-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+
+.thermal-3d-pin-tt-zone {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.thermal-3d-pin-tt-footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid #1e293b;
+}
+
+.thermal-3d-pin-tt-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* -------------------------------------------------------------------------
+   Интерактивная панель управления (Инспектор 3D-модели)
+   ------------------------------------------------------------------------- */
+.thermal-3d-controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #0f172a;
+  border-bottom: 1px solid #1e293b;
+}
+
+.thermal-3d-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.thermal-3d-control-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.thermal-3d-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
