@@ -339,7 +339,7 @@ export default function ConveyorResultsView({ data, inputData, onBack }) {
               <Segmented
                 options={[
                   { label: 'Таблица и график', value: 'grid' },
-                  { label: 'Диаграмма Санки', value: 'sankey' },
+                  { label: 'Диаграмма Санкея', value: 'sankey' },
                   { label: '🌡️ Тепловая карта', value: 'thermal-map' },
                 ]}
                 value={viewMode}

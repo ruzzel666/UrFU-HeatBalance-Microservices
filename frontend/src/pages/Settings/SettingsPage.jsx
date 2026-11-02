@@ -52,7 +52,9 @@ import {
   SafetyOutlined,
   DisconnectOutlined,
   CrownOutlined,
+  CloudDownloadOutlined,
 } from '@ant-design/icons';
+import ExportAllCalculationsButton from '../../components/ExportAllCalculationsButton';
 import { useTheme } from '../../App';
 import { useUnits } from '../../context/UnitsContext';
 import { DIMENSIONS, PRESETS } from '../../utils/unitRegistry';
@@ -1677,6 +1679,73 @@ export default function SettingsPage() {
                           );
                         })
                       )}
+                    </div>
+                  </Card>
+                </Col>
+
+                {/* ========================================================================= */}
+                {/* КАРТОЧКА: ВЫГРУЗКА ВСЕХ РАСЧЁТОВ АККАУНТА (ГЛАВНАЯ + IOT)                 */}
+                {/* ========================================================================= */}
+                <Col xs={24}>
+                  <Card
+                    title={
+                      <Space>
+                        <CloudDownloadOutlined style={{ color: 'var(--color-primary)' }} />
+                        <span>Экспорт всех расчётов аккаунта</span>
+                        <Tag color="volcano">Единый архив</Tag>
+                      </Space>
+                    }
+                    className="settings-card settings-card-responsive-head"
+                    extra={
+                      <ExportAllCalculationsButton
+                        scope="all"
+                        buttonText="Выгрузить все расчёты аккаунта"
+                        type="primary"
+                        size="middle"
+                        id="btn-export-all-account-settings"
+                      />
+                    }
+                  >
+                    <div style={{ padding: '4px 0' }}>
+                      <Typography.Paragraph style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
+                        Выгрузка консолидированного реестра всех расчётов, совершённых с вашего аккаунта во всех разделах платформы:
+                        технологических расчётов сушильных печей (камерных, конвейерных, электрических и барабанных) с главной страницы,
+                        а также телеметрических и групповых расчётов промышленной IoT-панели.
+                      </Typography.Paragraph>
+                      <div
+                        style={{
+                          background: 'rgba(15, 23, 42, 0.4)',
+                          border: '1px solid var(--border-color)',
+                          borderRadius: 8,
+                          padding: '16px 20px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: 16,
+                        }}
+                      >
+                        <div>
+                          <Typography.Text strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: 6 }}>
+                            Доступные форматы отчётов:
+                          </Typography.Text>
+                          <Space wrap size={[8, 8]}>
+                            <Tag color="red">📄 PDF (.pdf)</Tag>
+                            <Tag color="green">📊 Excel (.xlsx)</Tag>
+                            <Tag color="blue">🌐 HTML (.html)</Tag>
+                            <Tag color="geekblue">📑 CSV (.csv)</Tag>
+                            <Tag color="purple">⚙️ XML (.xml)</Tag>
+                            <Tag color="orange">💻 JSON (.json)</Tag>
+                          </Space>
+                        </div>
+                        <ExportAllCalculationsButton
+                          scope="all"
+                          buttonText="Выбрать формат и выгрузить"
+                          type="primary"
+                          size="large"
+                          id="btn-export-all-account-large"
+                        />
+                      </div>
                     </div>
                   </Card>
                 </Col>

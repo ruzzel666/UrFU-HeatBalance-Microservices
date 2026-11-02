@@ -65,6 +65,7 @@ import {
   getGroupHistory
 } from '../../api/iotApi';
 import { getDatasets } from '../../api/datasetApi';
+import ExportAllCalculationsButton from '../../components/ExportAllCalculationsButton';
 import ResultsView from '../ChamberFurnace/ResultsView';
 import ConveyorResultsView from '../ConveyorFurnace/ConveyorResultsView';
 import ElectricResultsView from '../ElectricFurnace/ElectricResultsView';
@@ -1079,7 +1080,7 @@ export default function IoTPanel() {
             Интеграция промышленных контроллеров и сбор телеметрии с датчиков печей в реальном времени.
           </Paragraph>
         </div>
-        <Space>
+        <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={() => { loadDevices(); loadGroups(); }}>Обновить данные</Button>
           <Button 
             icon={<ClusterOutlined />}
@@ -1094,6 +1095,13 @@ export default function IoTPanel() {
           >
             Зарегистрировать прибор
           </Button>
+          <ExportAllCalculationsButton
+            scope="iot"
+            data={monitoringLogs}
+            buttonText="Выгрузить расчёты IoT"
+            type="default"
+            id="btn-export-iot-header"
+          />
         </Space>
       </div>
 
@@ -1457,7 +1465,17 @@ export default function IoTPanel() {
 
                 {/* History Table */}
                 <div style={{ marginTop: 28 }}>
-                  <Title level={5}>Журнал расчётов оборудования</Title>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
+                    <Title level={5} style={{ margin: 0 }}>Журнал расчётов оборудования</Title>
+                    <ExportAllCalculationsButton
+                      scope="iot"
+                      data={monitoringLogs}
+                      buttonText="Выгрузить расчёты IoT"
+                      type="primary"
+                      size="middle"
+                      id="btn-export-iot-monitoring"
+                    />
+                  </div>
                   <Table
                     dataSource={monitoringLogs}
                     loading={monitoringLoading}

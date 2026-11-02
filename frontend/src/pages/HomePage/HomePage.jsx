@@ -18,6 +18,7 @@ import {
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { getDatasets, deleteDataset } from '../../api/datasetApi';
+import ExportAllCalculationsButton from '../../components/ExportAllCalculationsButton';
 import './HomePage.css';
 
 const { Title, Paragraph, Text } = Typography;
@@ -522,17 +523,27 @@ export default function HomePage() {
             </div>
           }
           extra={
-            <Tooltip title="Сбросить размеры всех столбцов до значений по умолчанию">
-              <Button
-                size="small"
-                type="text"
-                icon={<ReloadOutlined />}
-                onClick={resetColumnWidths}
-                style={{ color: 'var(--text-secondary)', fontSize: 12 }}
-              >
-                Сбросить ширину
-              </Button>
-            </Tooltip>
+            <Space wrap align="center">
+              <ExportAllCalculationsButton
+                scope="main"
+                data={variants}
+                buttonText="Выгрузить все расчёты"
+                type="primary"
+                size="middle"
+                id="btn-export-main-calculations"
+              />
+              <Tooltip title="Сбросить размеры всех столбцов до значений по умолчанию">
+                <Button
+                  size="middle"
+                  type="default"
+                  icon={<ReloadOutlined />}
+                  onClick={resetColumnWidths}
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Сбросить ширину
+                </Button>
+              </Tooltip>
+            </Space>
           }
           bordered={false}
           styles={{ body: { padding: '12px 24px 24px 24px' } }}
