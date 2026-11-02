@@ -193,6 +193,9 @@ export default function SettingsPage() {
     try {
       const data = await getProfile();
       setProfile(data);
+      localStorage.setItem('email_confirmed', data.emailConfirmed ? 'true' : 'false');
+      localStorage.setItem('two_factor_enabled', data.twoFactorEnabled ? 'true' : 'false');
+      window.dispatchEvent(new Event('profile_updated'));
       profileForm.setFieldsValue({
         displayName: data.displayName || '',
       });
@@ -299,6 +302,8 @@ export default function SettingsPage() {
       const res = await verifyEmailCode(verificationCode.trim());
       message.success(res.message || 'Почтовый адрес успешно подтверждён!');
       setProfile((prev) => ({ ...prev, emailConfirmed: true }));
+      localStorage.setItem('email_confirmed', 'true');
+      window.dispatchEvent(new Event('profile_updated'));
       setShowCodeInput(false);
       setVerificationCode('');
     } catch (err) {
@@ -349,6 +354,8 @@ export default function SettingsPage() {
         twoFactorEnabled: true,
         preferredTwoFactorMethod: 'Email',
       }));
+      localStorage.setItem('two_factor_enabled', 'true');
+      window.dispatchEvent(new Event('profile_updated'));
       setEmail2FaVisible(false);
       setEmail2FaCodeInput('');
     } catch (err) {
@@ -390,6 +397,8 @@ export default function SettingsPage() {
         preferredTwoFactorMethod: 'Authenticator',
         hasAuthenticator: true,
       }));
+      localStorage.setItem('two_factor_enabled', 'true');
+      window.dispatchEvent(new Event('profile_updated'));
       setAuthSetupModalVisible(false);
       setAuthCodeInput('');
     } catch (err) {
@@ -432,6 +441,8 @@ export default function SettingsPage() {
         ...prev,
         twoFactorEnabled: false,
       }));
+      localStorage.setItem('two_factor_enabled', 'false');
+      window.dispatchEvent(new Event('profile_updated'));
       setDisable2FaModalVisible(false);
       setDisablePasswordInput('');
     } catch (err) {

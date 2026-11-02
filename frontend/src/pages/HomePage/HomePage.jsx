@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Typography, Card, Row, Col, Tag, Space, Table, Button, message, Tooltip } from 'antd';
+import { Typography, Card, Row, Col, Tag, Space, Table, Button, message, Tooltip, Input, Select } from 'antd';
 import {
   FireOutlined,
   ExperimentOutlined,
@@ -15,6 +15,9 @@ import {
   ExportOutlined,
   ReloadOutlined,
   ColumnWidthOutlined,
+  SearchOutlined,
+  FilterOutlined,
+  CloseCircleOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { getDatasets, deleteDataset } from '../../api/datasetApi';
@@ -95,13 +98,13 @@ function ResizableHeaderCell(props) {
 
 const DEFAULT_COLUMN_WIDTHS = {
   calculationType: 180,
-  name: 200,
-  comment: 380,
+  name: 220,
+  comment: 420,
   createdAt: 170,
-  actions: 310,
+  actions: 120,
 };
 
-const STORAGE_KEY = 'heatbalance_homepage_table_col_widths_v1';
+const STORAGE_KEY = 'heatbalance_homepage_table_col_widths_v2';
 
 const furnaceTypes = [
   {
@@ -176,6 +179,49 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Фильтрация и поиск
+  const [searchText, setSearchText] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+
+  const filteredVariants = useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return variants.filter((item) => {
+      // Фильтр по типу агрегата
+      if (typeFilter !== 'all' && Number(typeFilter) !== item.calculationType) {
+        return false;
+      }
+
+      // Полнотекстовый поиск по названию или комментарию
+      if (query) {
+        const nameMatch = (item.name || '').toLowerCase().includes(query);
+        const commentMatch = (item.comment || '').toLowerCase().includes(query);
+
+        let typeName = 'сушильный барабан';
+        if (item.calculationType === 1) typeName = 'конвейерная печь';
+        else if (item.calculationType === 2) typeName = 'камерная печь';
+        else if (item.calculationType === 3) typeName = 'электрическая печь';
+        const typeMatch = typeName.includes(query);
+
+        const dateMatch = item.createdAt
+          ? new Date(item.createdAt).toLocaleString('ru-RU').toLowerCase().includes(query)
+          : false;
+
+        if (!nameMatch && !commentMatch && !typeMatch && !dateMatch) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [variants, searchText, typeFilter]);
+
+  const isFiltered = searchText.trim() !== '' || typeFilter !== 'all';
+
+  const handleResetFilters = () => {
+    setSearchText('');
+    setTypeFilter('all');
+  };
 
   // Регулируемая ширина столбцов с сохранением в localStorage
   const [colWidths, setColWidths] = useState(() => {
@@ -304,6 +350,7 @@ export default function HomePage() {
         key: 'calculationType',
         width: colWidths.calculationType,
         minWidth: 130,
+        sorter: (a, b) => (a.calculationType || 0) - (b.calculationType || 0),
         render: (type) => {
           let color = 'blue';
           let label = 'Сушильный барабан';
@@ -330,6 +377,7 @@ export default function HomePage() {
         key: 'name',
         width: colWidths.name,
         minWidth: 140,
+        sorter: (a, b) => (a.name || '').localeCompare(b.name || ''),
         render: (text) => <Text strong style={{ whiteSpace: 'nowrap' }}>{text}</Text>,
       },
       {
@@ -338,6 +386,7 @@ export default function HomePage() {
         key: 'comment',
         width: colWidths.comment,
         minWidth: 160,
+        sorter: (a, b) => (a.comment || '').localeCompare(b.comment || ''),
         render: (text) => text ? (
           <div style={{ wordBreak: 'break-word', whiteSpace: 'normal', maxWidth: '100%', lineHeight: '1.45' }}>
             <Text type="secondary">{text}</Text>
@@ -352,6 +401,8 @@ export default function HomePage() {
         key: 'createdAt',
         width: colWidths.createdAt,
         minWidth: 130,
+        sorter: (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0),
+        defaultSortOrder: 'descend',
         render: (date) => (
           <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
             {new Date(date).toLocaleString('ru-RU', {
@@ -368,38 +419,41 @@ export default function HomePage() {
         title: 'Действия',
         key: 'actions',
         width: colWidths.actions,
-        minWidth: 220,
+        minWidth: 110,
         render: (_, record) => (
           <Space size="small">
-            <Button
-              type="primary"
-              ghost
-              icon={<FolderOpenOutlined />}
-              onClick={() => handleOpen(record)}
-              className="variant-action-btn"
-            >
-              Открыть
-            </Button>
-            <Button
-              type="primary"
-              ghost
-              icon={<EditOutlined />}
-              onClick={() => handleEdit(record)}
-              className="variant-action-btn"
-              style={{ borderColor: '#52c41a', color: '#52c41a' }}
-            >
-              Изменить
-            </Button>
-            <Button
-              type="primary"
-              danger
-              ghost
-              icon={<DeleteOutlined />}
-              onClick={() => handleDelete(record.id)}
-              className="variant-action-btn"
-            >
-              Удалить
-            </Button>
+            <Tooltip title="Открыть расчёт" placement="top">
+              <Button
+                type="primary"
+                ghost
+                icon={<FolderOpenOutlined />}
+                onClick={() => handleOpen(record)}
+                className="variant-action-btn"
+                aria-label="Открыть расчёт"
+              />
+            </Tooltip>
+            <Tooltip title="Изменить параметры" placement="top">
+              <Button
+                type="primary"
+                ghost
+                icon={<EditOutlined />}
+                onClick={() => handleEdit(record)}
+                className="variant-action-btn"
+                style={{ borderColor: '#52c41a', color: '#52c41a' }}
+                aria-label="Изменить параметры"
+              />
+            </Tooltip>
+            <Tooltip title="Удалить расчёт" placement="top">
+              <Button
+                type="primary"
+                danger
+                ghost
+                icon={<DeleteOutlined />}
+                onClick={() => handleDelete(record.id)}
+                className="variant-action-btn"
+                aria-label="Удалить расчёт"
+              />
+            </Tooltip>
           </Space>
         ),
       },
@@ -526,8 +580,8 @@ export default function HomePage() {
             <Space wrap align="center">
               <ExportAllCalculationsButton
                 scope="main"
-                data={variants}
-                buttonText="Выгрузить все расчёты"
+                data={filteredVariants}
+                buttonText={isFiltered ? `Выгрузить найденные (${filteredVariants.length})` : "Выгрузить все расчёты"}
                 type="primary"
                 size="middle"
                 id="btn-export-main-calculations"
@@ -548,6 +602,67 @@ export default function HomePage() {
           bordered={false}
           styles={{ body: { padding: '12px 24px 24px 24px' } }}
         >
+          {/* Панель поиска и фильтрации */}
+          <div
+            className="variants-filter-toolbar"
+            style={{
+              marginBottom: 16,
+              display: 'flex',
+              gap: 12,
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Space wrap size="middle" style={{ flex: 1 }}>
+              <Input
+                placeholder="Поиск по названию или комментарию..."
+                prefix={<SearchOutlined style={{ color: 'var(--text-secondary)' }} />}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                allowClear
+                style={{ width: 320, maxWidth: '100%' }}
+              />
+              <Select
+                value={typeFilter}
+                onChange={setTypeFilter}
+                style={{ width: 220 }}
+                options={[
+                  { value: 'all', label: 'Все типы агрегатов' },
+                  { value: 1, label: '🟢 Конвейерная печь' },
+                  { value: 2, label: '🟠 Камерная печь' },
+                  { value: 3, label: '🟣 Электрическая печь' },
+                  { value: 4, label: '🔵 Сушильный барабан' },
+                ]}
+              />
+              {isFiltered && (
+                <Button
+                  icon={<CloseCircleOutlined />}
+                  onClick={handleResetFilters}
+                  type="dashed"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Сбросить фильтры
+                </Button>
+              )}
+            </Space>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {isFiltered ? (
+                <Tag
+                  color="orange"
+                  style={{ margin: 0, padding: '3px 10px', fontSize: 13, borderRadius: 6 }}
+                >
+                  Найдено: <b>{filteredVariants.length}</b> из {variants.length}
+                </Tag>
+              ) : (
+                <Text type="secondary" style={{ fontSize: 13 }}>
+                  Всего расчётов: <b>{variants.length}</b>
+                </Text>
+              )}
+            </div>
+          </div>
+
           <Table
             components={{
               header: {
@@ -555,13 +670,18 @@ export default function HomePage() {
               },
             }}
             columns={columns}
-            dataSource={variants}
+            dataSource={filteredVariants}
             rowKey="id"
             loading={loading}
-            pagination={{ pageSize: 10 }}
+            pagination={{
+              pageSize: 25,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '25', '50', '100'],
+              showTotal: (total, range) => `${range[0]}-${range[1]} из ${total} расчётов`,
+            }}
             scroll={{ x: totalScrollX }}
             className="variants-table"
-            locale={{ emptyText: 'У вас пока нет сохранённых расчётов' }}
+            locale={{ emptyText: isFiltered ? 'По вашему запросу ничего не найдено' : 'У вас пока нет сохранённых расчётов' }}
           />
         </Card>
       </section>

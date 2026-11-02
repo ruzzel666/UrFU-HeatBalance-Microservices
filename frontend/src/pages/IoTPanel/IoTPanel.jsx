@@ -1480,7 +1480,12 @@ export default function IoTPanel() {
                     dataSource={monitoringLogs}
                     loading={monitoringLoading}
                     rowKey="id"
-                    pagination={{ pageSize: 5 }}
+                    pagination={{
+                      pageSize: 25,
+                      showSizeChanger: true,
+                      pageSizeOptions: ['10', '25', '50', '100'],
+                      showTotal: (total, range) => `${range[0]}-${range[1]} из ${total} расчётов`,
+                    }}
                     scroll={{ x: 'max-content' }}
                     columns={[
                       {
@@ -2053,7 +2058,12 @@ export default function IoTPanel() {
             dataSource={groupHistoryLogs}
             loading={groupHistoryLoading}
             rowKey="id"
-            pagination={{ pageSize: 5 }}
+            pagination={{
+              pageSize: 25,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '25', '50', '100'],
+              showTotal: (total, range) => `${range[0]}-${range[1]} из ${total} расчётов`,
+            }}
             columns={[
               {
                 title: 'Время расчёта',

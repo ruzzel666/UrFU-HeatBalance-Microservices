@@ -34,5 +34,6 @@ app.MapGet("/", () => Results.Ok(new
     }
 }));
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", service = "gateway", timestamp = DateTime.UtcNow }));
 app.Run();
 

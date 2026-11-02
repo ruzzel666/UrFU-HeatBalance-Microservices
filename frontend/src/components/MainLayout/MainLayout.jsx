@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Layout, Menu, Typography, Button, Drawer, Tag, message } from 'antd';
+import { useState, useEffect, useCallback } from 'react';
+import { Layout, Menu, Typography, Button, Drawer, Tag, message, Tooltip } from 'antd';
 import {
   HomeOutlined,
   FireOutlined,
@@ -15,9 +15,14 @@ import {
   FundOutlined,
   BookOutlined,
   ExportOutlined,
+  LockOutlined,
+  WarningOutlined,
+  DisconnectOutlined,
+  SyncOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
+import { getProfile } from '../../api/profileApi';
 import './MainLayout.css';
 
 const { Header, Sider, Content, Footer } = Layout;
@@ -34,6 +39,110 @@ export default function MainLayout() {
   const location = useLocation();
 
   const { themeName, setThemeName } = useTheme();
+
+  // Статус профиля и здоровья сетевого соединения/микросервисов
+  const [profileStatus, setProfileStatus] = useState({
+    loading: true,
+    emailConfirmed: localStorage.getItem('email_confirmed') === 'true',
+    twoFactorEnabled: localStorage.getItem('two_factor_enabled') === 'true',
+  });
+
+  const [networkHealth, setNetworkHealth] = useState({
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    serviceStatus: 'healthy', // 'healthy' | 'degraded' | 'error'
+    latency: null,
+    lastChecked: null,
+  });
+
+  const checkHealthAndProfile = useCallback(async (manual = false) => {
+    if (!navigator.onLine) {
+      setNetworkHealth((prev) => ({ ...prev, isOnline: false }));
+      if (manual) message.warning('Нет подключения к интернету');
+      return;
+    }
+
+    const token = localStorage.getItem('auth_token');
+    const startTime = Date.now();
+
+    try {
+      if (token) {
+        const data = await getProfile();
+        const latency = Date.now() - startTime;
+        const confirmed = !!data.emailConfirmed;
+        const twoFa = !!data.twoFactorEnabled;
+
+        setProfileStatus({
+          loading: false,
+          emailConfirmed: confirmed,
+          twoFactorEnabled: twoFa,
+        });
+        localStorage.setItem('email_confirmed', confirmed ? 'true' : 'false');
+        localStorage.setItem('two_factor_enabled', twoFa ? 'true' : 'false');
+
+        setNetworkHealth({
+          isOnline: true,
+          serviceStatus: latency > 3000 ? 'degraded' : 'healthy',
+          latency,
+          lastChecked: new Date(),
+        });
+        if (manual) message.success(`Микросервисы работают штатно (${latency} мс)`);
+      } else {
+        setNetworkHealth({
+          isOnline: true,
+          serviceStatus: 'healthy',
+          latency: null,
+          lastChecked: new Date(),
+        });
+      }
+    } catch (err) {
+      const isNetError = !err.response || err.code === 'ERR_NETWORK' || err.message?.includes('Network Error');
+      setNetworkHealth({
+        isOnline: !isNetError,
+        serviceStatus: 'error',
+        latency: null,
+        lastChecked: new Date(),
+      });
+      if (manual) message.error('Сервер расчётов недоступен. Проверьте соединение.');
+    }
+  }, []);
+
+  useEffect(() => {
+    checkHealthAndProfile();
+
+    // Периодическая проверка здоровья раз в 45 секунд
+    const intervalTimer = setInterval(() => {
+      checkHealthAndProfile();
+    }, 45000);
+
+    const handleProfileUpdate = () => checkHealthAndProfile();
+    const handleOnline = () => {
+      setNetworkHealth((prev) => ({ ...prev, isOnline: true }));
+      checkHealthAndProfile();
+    };
+    const handleOffline = () => setNetworkHealth((prev) => ({ ...prev, isOnline: false }));
+    const handleApiHealthChanged = (e) => {
+      if (e.detail?.status === 'healthy') {
+        setNetworkHealth((prev) => ({ ...prev, isOnline: true, serviceStatus: 'healthy' }));
+      } else if (e.detail?.status === 'error') {
+        setNetworkHealth((prev) => ({ ...prev, serviceStatus: 'error' }));
+      }
+    };
+
+    window.addEventListener('profile_updated', handleProfileUpdate);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('api_health_changed', handleApiHealthChanged);
+    window.addEventListener('focus', checkHealthAndProfile);
+
+    return () => {
+      clearInterval(intervalTimer);
+      window.removeEventListener('profile_updated', handleProfileUpdate);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('api_health_changed', handleApiHealthChanged);
+      window.removeEventListener('focus', checkHealthAndProfile);
+    };
+  }, [checkHealthAndProfile]);
 
   useEffect(() => {
     const token = localStorage.getItem('auth_token');
@@ -334,10 +443,74 @@ export default function MainLayout() {
                 Привет, <strong>{localStorage.getItem('username')}</strong>
               </Text>
             )}
-            <div className="header-badge">
-              <span className="badge-dot" />
-              <Text className="badge-text">Система расчётов</Text>
-            </div>
+            {/* Комплексный индикатор: Здоровье микросервисов + Статус защиты аккаунта */}
+            {(() => {
+              let badgeClass = 'status-verified';
+              let badgeTitle = 'Все микросервисы онлайн · Email подтверждён';
+              let badgeText = 'Система расчётов';
+              let badgeIcon = null;
+              let handleClick = () => navigate('/settings');
+
+              // 1. Приоритет: Проблемы сетевого соединения (Офлайн)
+              if (!networkHealth.isOnline) {
+                badgeClass = 'status-offline';
+                badgeTitle = 'Нет подключения к интернету. Нажмите для повторной проверки.';
+                badgeText = 'Офлайн';
+                badgeIcon = <DisconnectOutlined style={{ fontSize: 13, color: '#ff4d4f' }} />;
+                handleClick = () => checkHealthAndProfile(true);
+              } 
+              // 2. Приоритет: Сбой микросервисов расчёта
+              else if (networkHealth.serviceStatus === 'error') {
+                badgeClass = 'status-error';
+                badgeTitle = 'Внимание: Сервер расчётов временно недоступен. Нажмите для повторного подключения.';
+                badgeText = 'Сбой микросервисов';
+                badgeIcon = <ApiOutlined style={{ fontSize: 13, color: '#ff4d4f' }} />;
+                handleClick = () => checkHealthAndProfile(true);
+              } 
+              // 3. Приоритет: Повышенная задержка ответа микросервисов
+              else if (networkHealth.serviceStatus === 'degraded') {
+                badgeClass = 'status-degraded';
+                badgeTitle = `Повышенная задержка микросервисов (${networkHealth.latency} мс). Расчёты могут выполняться дольше.`;
+                badgeText = 'Задержка API';
+                badgeIcon = <WarningOutlined style={{ fontSize: 13, color: '#fa8c16' }} />;
+                handleClick = () => checkHealthAndProfile(true);
+              } 
+              // 4. Всё в порядке! Отображаем статус аккаунта и уровень безопасности
+              else if (!profileStatus.emailConfirmed) {
+                badgeClass = 'status-warning';
+                badgeTitle = 'Микросервисы онлайн · Внимание: Email не подтверждён! Нажмите для перехода в настройки';
+                badgeText = 'Подтвердите Email';
+                badgeIcon = <WarningOutlined style={{ fontSize: 13, color: '#faad14' }} />;
+                handleClick = () => navigate('/settings');
+              } else if (profileStatus.twoFactorEnabled) {
+                const pingText = networkHealth.latency ? `(${networkHealth.latency} мс)` : 'онлайн';
+                badgeClass = 'status-protected';
+                badgeTitle = `Микросервисы ${pingText} · Максимальная защита (2FA активна)`;
+                badgeText = 'Максимальная защита';
+                badgeIcon = <LockOutlined style={{ fontSize: 13, color: '#1890ff' }} />;
+                handleClick = () => navigate('/settings');
+              } else {
+                const pingText = networkHealth.latency ? `(${networkHealth.latency} мс)` : 'онлайн';
+                badgeTitle = `Все микросервисы ${pingText} · Email подтверждён (Рекомендуется включить 2FA)`;
+                handleClick = () => navigate('/settings');
+              }
+
+              return (
+                <Tooltip title={badgeTitle} placement="bottom">
+                  <div 
+                    className={`header-badge ${badgeClass}`} 
+                    onClick={handleClick}
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <span className="badge-dot" />
+                    {badgeIcon}
+                    <Text className="badge-text">{badgeText}</Text>
+                  </div>
+                </Tooltip>
+              );
+            })()}
             <Button
               type="text"
               danger

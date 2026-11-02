@@ -8,3 +8,12 @@ certificate*
 
 # SSL Certificates (Secrets)
 nginx/ssl/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+generate_expert_system.py
+
+# Expert Systems & Excel Workbooks
+*.xlsm
+*.xlsx

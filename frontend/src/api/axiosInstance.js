@@ -39,15 +39,29 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-/* ===== Response Interceptor: обработка ошибок ===== */
+/* ===== Response Interceptor: обработка ошибок и мониторинг здоровья сервисов ===== */
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    try {
+      window.dispatchEvent(new CustomEvent('api_health_changed', { detail: { status: 'healthy' } }));
+    } catch (e) {}
+    return response;
+  },
   (error) => {
     const { response } = error;
 
     if (!response) {
+      try {
+        window.dispatchEvent(new CustomEvent('api_health_changed', { detail: { status: 'error', reason: 'network' } }));
+      } catch (e) {}
       message.error('Ошибка сети: сервер недоступен. Проверьте подключение.');
       return Promise.reject(error);
+    }
+
+    if (response.status >= 500) {
+      try {
+        window.dispatchEvent(new CustomEvent('api_health_changed', { detail: { status: 'error', code: response.status } }));
+      } catch (e) {}
     }
 
     switch (response.status) {
