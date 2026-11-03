@@ -26,129 +26,79 @@ import {
 
 const FORMAT_ITEMS = [
   {
-    key: 'header-zip',
-    type: 'group',
-    label: 'Пакетный архив (ZIP с отдельными файлами по папкам)',
-    children: [
-      {
-        key: 'zip-pdf',
-        icon: <FileZipOutlined style={{ color: '#e03131', fontSize: '15px' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Архив отчётов PDF (.zip)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Индивидуальные бланки по каждому расчёту в папках агрегатов + сводный реестр
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'zip-excel',
-        icon: <FileZipOutlined style={{ color: '#2b8a3e', fontSize: '15px' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Архив таблиц Excel (.zip)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Отдельная книга .xlsx по каждому расчёту + сводная таблица
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'zip-csv',
-        icon: <FileZipOutlined style={{ color: '#1971c2', fontSize: '15px' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Архив данных CSV (.zip)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Файлы таблиц данных .csv по всем агрегатам в папках
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'zip-xml',
-        icon: <FileZipOutlined style={{ color: '#9c36b5', fontSize: '15px' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Архив моделей XML (.zip)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Структурированные XML-схемы расчётов для АСУ ТП
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'zip-json',
-        icon: <FileZipOutlined style={{ color: '#f08c00', fontSize: '15px' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Архив моделей JSON (.zip)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Полные JSON-модели каждого расчёта для разработчиков
-            </div>
-          </div>
-        ),
-      },
-    ],
+    key: 'excel',
+    icon: <FileExcelOutlined style={{ color: '#2b8a3e', fontSize: '15px' }} />,
+    label: (
+      <div>
+        <div style={{ fontWeight: 600 }}>Таблица Excel (.xlsx)</div>
+        <div style={{ fontSize: '11px', color: '#888' }}>
+          Сводный реестр расчётов со статистикой по агрегатам
+        </div>
+      </div>
+    ),
+  },
+  {
+    key: 'pdf',
+    icon: <FilePdfOutlined style={{ color: '#e03131', fontSize: '15px' }} />,
+    label: (
+      <div>
+        <div style={{ fontWeight: 600 }}>Печатная ведомость PDF (.pdf)</div>
+        <div style={{ fontSize: '11px', color: '#888' }}>
+          Официальный бланк А4 (Альбомная) для печати и сохранения
+        </div>
+      </div>
+    ),
+  },
+  {
+    key: 'csv',
+    icon: <FileTextOutlined style={{ color: '#1971c2', fontSize: '15px' }} />,
+    label: (
+      <div>
+        <div style={{ fontWeight: 600 }}>Таблица данных CSV (.csv)</div>
+        <div style={{ fontSize: '11px', color: '#888' }}>
+          Сводный реестр с UTF-8 BOM для Excel и Python
+        </div>
+      </div>
+    ),
+  },
+  {
+    key: 'xml',
+    icon: <CodeOutlined style={{ color: '#9c36b5', fontSize: '15px' }} />,
+    label: (
+      <div>
+        <div style={{ fontWeight: 600 }}>Сводный XML (.xml)</div>
+        <div style={{ fontSize: '11px', color: '#888' }}>
+          Иерархическая XML-схема реестра расчётов для АСУ ТП и ERP
+        </div>
+      </div>
+    ),
+  },
+  {
+    key: 'json',
+    icon: <FileTextOutlined style={{ color: '#f08c00', fontSize: '15px' }} />,
+    label: (
+      <div>
+        <div style={{ fontWeight: 600 }}>Машиночитаемый JSON (.json)</div>
+        <div style={{ fontSize: '11px', color: '#888' }}>
+          Полная база расчётов со всеми исходными параметрами
+        </div>
+      </div>
+    ),
   },
   {
     type: 'divider',
   },
   {
-    key: 'header-single',
-    type: 'group',
-    label: 'Сводные ведомости (один файл со всеми расчётами)',
-    children: [
-      {
-        key: 'excel',
-        icon: <FileExcelOutlined style={{ color: '#2b8a3e' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Сводная таблица Excel (.xlsx)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Единый реестр со всеми расчётами и статьями баланса
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'csv',
-        icon: <FileTextOutlined style={{ color: '#1971c2' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Сводная таблица CSV (.csv)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Единая таблица с UTF-8 BOM для быстрого анализа
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'html',
-        icon: <GlobalOutlined style={{ color: '#0284c7' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Интерактивный HTML (.html)</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Веб-отчёт с KPI-карточками и кнопкой печати
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'pdf',
-        icon: <FilePdfOutlined style={{ color: '#e03131' }} />,
-        label: (
-          <div>
-            <div style={{ fontWeight: 600 }}>Печатная ведомость PDF</div>
-            <div style={{ fontSize: '11px', color: '#888' }}>
-              Единый печатный бланк А4 со сводной таблицей
-            </div>
-          </div>
-        ),
-      },
-    ],
+    key: 'html',
+    icon: <GlobalOutlined style={{ color: '#0284c7', fontSize: '15px' }} />,
+    label: (
+      <div>
+        <div style={{ fontWeight: 600 }}>Интерактивный HTML (.html)</div>
+        <div style={{ fontSize: '11px', color: '#888' }}>
+          Автономная веб-страница реестра с KPI-карточками
+        </div>
+      </div>
+    ),
   },
 ];
 
@@ -174,9 +124,30 @@ function getUsername() {
 }
 
 /**
+ * Формирование краткой инженерной сводки технологических параметров для реестра.
+ */
+function formatInputSummary(type, input) {
+  if (!input || typeof input !== 'object') return '';
+  const parts = [];
+
+  if (input.dryMaterialMass != null) parts.push(`Gс.м = ${input.dryMaterialMass} кг`);
+  else if (input.materialMass != null) parts.push(`Gм = ${input.materialMass} кг`);
+
+  if (input.initialMoisture != null && input.finalMoisture != null) {
+    parts.push(`W = ${input.initialMoisture}% → ${input.finalMoisture}%`);
+  }
+
+  if (input.airTemperature != null) parts.push(`tвозд = ${input.airTemperature}°C`);
+  if (input.agentInletTemp != null) parts.push(`tаг.вх = ${input.agentInletTemp}°C`);
+  if (input.agentOutletTemp != null) parts.push(`tаг.вых = ${input.agentOutletTemp}°C`);
+  if (input.recirculateTemp != null) parts.push(`tрец = ${input.recirculateTemp}°C`);
+  if (input.airFlowCoefficient != null) parts.push(`α = ${input.airFlowCoefficient}`);
+
+  return parts.join(', ');
+}
+
+/**
  * Нормализация основных технологических расчётов (Datasets / Runs).
- * Автоматически рассчитывает тепловой баланс по сохранённым входным данным,
- * если для варианта отсутствует готовый результат запуска в RunService.
  */
 async function loadMainCalculations(preloadedVariants = null) {
   let datasets = preloadedVariants;
@@ -202,64 +173,57 @@ async function loadMainCalculations(preloadedVariants = null) {
     // Игнорируем в случае изоляции сервиса запусков
   }
 
-  const items = await Promise.all(
-    (datasets || []).map(async (d) => {
-      let parsedInput = null;
+  const items = (datasets || []).map((d) => {
+    let parsedInput = null;
+    try {
+      parsedInput = typeof d.inputJson === 'string' ? JSON.parse(d.inputJson) : d.inputJson;
+    } catch {
+      parsedInput = null;
+    }
+
+    let parsedResult = null;
+    const run = runsMap[d.id];
+    if (run?.resultJson) {
       try {
-        parsedInput = typeof d.inputJson === 'string' ? JSON.parse(d.inputJson) : d.inputJson;
+        parsedResult = typeof run.resultJson === 'string' ? JSON.parse(run.resultJson) : run.resultJson;
       } catch {
-        parsedInput = null;
+        parsedResult = null;
       }
+    }
 
-      let parsedResult = null;
-      const run = runsMap[d.id];
-      if (run?.resultJson) {
-        try {
-          parsedResult = typeof run.resultJson === 'string' ? JSON.parse(run.resultJson) : run.resultJson;
-        } catch {
-          parsedResult = null;
-        }
+    if (!parsedResult && d.results) {
+      parsedResult = d.results;
+    }
+
+    const metrics = extractMetricsFromResult(parsedResult);
+
+    // Дополняем примечание сводкой входных параметров, если КПД не рассчитан
+    let commentText = d.comment || '';
+    if (parsedInput) {
+      const inputSummary = formatInputSummary(d.calculationType, parsedInput);
+      if (inputSummary) {
+        commentText = commentText ? `${commentText} [${inputSummary}]` : inputSummary;
       }
+    }
 
-      // Если результата расчёта нет в базе данных runs, вычисляем его на лету
-      if (!parsedResult && parsedInput) {
-        try {
-          const type = Number(d.calculationType);
-          if (type === 1) {
-            parsedResult = await calculateConveyor(parsedInput);
-          } else if (type === 2) {
-            parsedResult = await calculateChamberFurnace(parsedInput);
-          } else if (type === 3) {
-            parsedResult = await calculateElectric(parsedInput);
-          } else if (type === 4) {
-            parsedResult = await calculateDrumDryer(parsedInput);
-          }
-        } catch (calcErr) {
-          console.warn(`Не удалось рассчитать параметры для варианта ${d.id}:`, calcErr);
-        }
-      }
-
-      const metrics = extractMetricsFromResult(parsedResult);
-
-      return {
-        id: d.id,
-        source: 'main',
-        sourceLabel: 'Основной расчёт',
-        targetName: d.name || 'Вариант расчёта',
-        furnaceType: Number(d.calculationType),
-        furnaceLabel: getFurnaceName(d.calculationType),
-        timestamp: d.createdAt || d.updatedAt || new Date().toISOString(),
-        status: 'Сохранён',
-        comment: d.comment || '',
-        efficiency: metrics.efficiency,
-        totalInputKJPerHour: metrics.totalInputKJPerHour,
-        usefulHeatKJPerHour: metrics.usefulHeatKJPerHour,
-        lossesKJPerHour: metrics.lossesKJPerHour,
-        inputParameters: parsedInput,
-        results: parsedResult,
-      };
-    })
-  );
+    return {
+      id: d.id,
+      source: 'main',
+      sourceLabel: 'Основной расчёт',
+      targetName: d.name || 'Вариант расчёта',
+      furnaceType: Number(d.calculationType),
+      furnaceLabel: getFurnaceName(d.calculationType),
+      timestamp: d.createdAt || d.updatedAt || new Date().toISOString(),
+      status: 'Сохранён',
+      comment: commentText,
+      efficiency: metrics.efficiency,
+      totalInputKJPerHour: metrics.totalInputKJPerHour,
+      usefulHeatKJPerHour: metrics.usefulHeatKJPerHour,
+      lossesKJPerHour: metrics.lossesKJPerHour,
+      inputParameters: parsedInput,
+      results: parsedResult,
+    };
+  });
 
   return items;
 }
@@ -419,10 +383,10 @@ export default function ExportAllCalculationsButton({
   const defaultText =
     buttonText ||
     (scope === 'main'
-      ? 'Выгрузить все расчёты (ZIP)'
+      ? 'Выгрузить все расчёты'
       : scope === 'iot'
-      ? 'Выгрузить расчёты IoT (ZIP)'
-      : 'Выгрузить архив расчётов (ZIP)');
+      ? 'Выгрузить расчёты IoT'
+      : 'Выгрузить реестр расчётов');
 
   const defaultTitle =
     scope === 'main'
@@ -433,11 +397,11 @@ export default function ExportAllCalculationsButton({
 
   const handleExport = async ({ key: format }) => {
     setLoading(true);
-    const isZip = format.startsWith('zip-');
     const formatName = format.toUpperCase();
-    const loadingText = isZip
-      ? `Формирование ZIP-архива расчётов (${format.replace('zip-', '').toUpperCase()})...`
-      : `Формирование отчёта (${formatName})...`;
+    const loadingText =
+      format === 'pdf'
+        ? 'Подготовка печатной ведомости PDF...'
+        : `Формирование реестра расчётов (${formatName})...`;
 
     const hideLoadingMsg = message.loading(loadingText, 0);
 
@@ -473,12 +437,10 @@ export default function ExportAllCalculationsButton({
         meta: { username },
       });
 
-      if (isZip) {
-        message.success(`ZIP-архив с ${items.length} файлами расчётов и сводным реестром успешно скачан!`);
-      } else if (format === 'pdf') {
-        message.success('Окно печати PDF успешно подготовлено!');
+      if (format === 'pdf') {
+        message.success('Печатная ведомость PDF открыта для печати / сохранения!');
       } else {
-        message.success(`Отчёт (${formatName}) успешно сформирован и скачан!`);
+        message.success(`Сводный реестр (${formatName}) успешно сформирован и скачан!`);
       }
     } catch (err) {
       console.error('Ошибка экспорта расчётов:', err);

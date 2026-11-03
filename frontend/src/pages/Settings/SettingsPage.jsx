@@ -1703,7 +1703,7 @@ export default function SettingsPage() {
                       <Space>
                         <CloudDownloadOutlined style={{ color: 'var(--color-primary)' }} />
                         <span>Экспорт всех расчётов аккаунта</span>
-                        <Tag color="volcano">Единый архив</Tag>
+                        <Tag color="volcano">Сводный реестр</Tag>
                       </Space>
                     }
                     className="settings-card settings-card-responsive-head"

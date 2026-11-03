@@ -381,7 +381,7 @@ export function exportToJson(items, scope, title, meta) {
   const summary = computeSummary(items);
   const data = {
     system: 'UrFU HeatBalance - Платформа расчёта тепловых балансов сушильных печей',
-    version: '1.5',
+    version: '1.6',
     exportScope: scope,
     title: title || 'Экспорт расчётов теплового баланса',
     exportedAt: new Date().toISOString(),
@@ -585,7 +585,7 @@ export function exportToExcel(items, scope, title, meta) {
 export function exportToXml(items, scope, title, meta) {
   const summary = computeSummary(items);
   let xml = `<?xml version="1.0" encoding="utf-8"?>
-<HeatBalanceBatchReport system="UrFU HeatBalance" version="1.5" exportScope="${escapeXml(scope)}" generatedAt="${new Date().toISOString()}">
+<HeatBalanceBatchReport system="UrFU HeatBalance" version="1.6" exportScope="${escapeXml(scope)}" generatedAt="${new Date().toISOString()}">
   <Metadata>
     <Title>${escapeXml(title || 'Экспорт расчётов теплового баланса')}</Title>
     <Account>${escapeXml(meta?.username || 'user')}</Account>
@@ -913,7 +913,7 @@ function escapeXml(unsafe) {
  */
 export async function exportBatchCalculations({
   items = [],
-  format = 'zip-pdf',
+  format = 'excel',
   scope = 'all',
   title = '',
   meta = {},
@@ -924,7 +924,7 @@ export async function exportBatchCalculations({
 
   const normalizedFormat = format.toLowerCase();
 
-  // Режимы архивации ZIP с отдельными файлами
+  // Режимы архивации ZIP с отдельными файлами (если вызываются)
   if (normalizedFormat.startsWith('zip-')) {
     const subFormat = normalizedFormat.replace('zip-', '');
     return await exportZipArchive({
@@ -958,13 +958,8 @@ export async function exportBatchCalculations({
       exportToPdf(items, scope, title, meta);
       break;
     default:
-      // По умолчанию - архив PDF
-      return await exportZipArchive({
-        items,
-        format: 'pdf',
-        scope,
-        title,
-        meta,
-      });
+      // По умолчанию - таблица Excel
+      exportToExcel(items, scope, title, meta);
+      break;
   }
 }
