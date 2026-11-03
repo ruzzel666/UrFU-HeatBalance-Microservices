@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import axiosInstance, { getUseMocks } from './axiosInstance';
 
 /**
@@ -91,13 +92,24 @@ function generateMockBlob(format, datasetName, calculationType, result) {
     }
     case 'excel':
     case 'xlsx': {
-      const tsvContent =
-        '\uFEFFПараметр\tЗначение\n' +
-        `UrFU HeatBalance\tОтчёт\n` +
-        `Вариант\t${datasetName || 'Расчёт'}\n` +
-        `КПД\t${((result?.efficiency || 0.65) * 100).toFixed(2)}%\n`;
+      const effVal = ((result?.efficiency || 0.65) * 100).toFixed(2);
+      const rows = [
+        ['UrFU HeatBalance — Теплотехнический отчёт'],
+        ['Параметр', 'Значение'],
+        ['Комплекс', 'UrFU HeatBalance'],
+        ['Вариант', datasetName || 'Расчёт'],
+        ['КПД (%)', Number(effVal)],
+        ['Подвод энергии (кДж/ч)', result?.totalInputKJPerHour || 1500000],
+        ['Полезное тепло (кДж/ч)', result?.usefulHeatKJPerHour || 975000],
+        ['Потери тепла (кДж/ч)', result?.lossesKJPerHour || 525000],
+      ];
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 30 }, { wch: 25 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'Отчёт');
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       return {
-        blob: new Blob([tsvContent], {
+        blob: new Blob([wbout], {
           type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         }),
         filename: `heat-balance-${safeName}-${timestamp}.xlsx`,
@@ -186,6 +198,61 @@ export async function exportReportDirect(payload) {
 
   const extension = format === 'excel' ? 'xlsx' : format;
   const defaultFilename = `heat-balance-${format}-${Date.now()}.${extension}`;
+  const filename = extractFilename(response.headers['content-disposition'], defaultFilename);
+
+  downloadBlob(response.data, filename);
+}
+
+/**
+ * Пакетный экспорт множества расчётов в виде ZIP-архива через микросервис ReportService.
+ *
+ * @param {object} payload
+ * @param {string} payload.format - 'pdf' | 'excel' | 'csv' | 'xml' | 'json'
+ * @param {string} [payload.archiveName] - имя архива
+ * @param {boolean} [payload.includeSummaryRegistry=true] - включить ли 00_Сводный_реестр_расчётов.xlsx
+ * @param {boolean} [payload.groupByFurnaceType=true] - группировать по подпапкам агрегатов
+ * @param {Array} payload.items - массив расчётов
+ */
+export async function exportBatchArchiveApi(payload) {
+  const {
+    format = 'pdf',
+    archiveName = 'heatbalance-calculations',
+    includeSummaryRegistry = true,
+    groupByFurnaceType = true,
+    items = [],
+  } = payload;
+
+  if (getUseMocks()) {
+    throw new Error('MOCK_MODE');
+  }
+
+  const response = await axiosInstance.post(
+    '/reports/batch-archive',
+    {
+      format,
+      archiveName,
+      includeSummaryRegistry,
+      groupByFurnaceType,
+      items: items.map((it) => ({
+        datasetName: it.targetName || it.name || 'Расчёт',
+        calculationType: it.furnaceTypeCode || it.furnaceType || 1,
+        result: it.results,
+        inputParameters: it.inputParameters,
+        rawInputJson: typeof it.inputParameters === 'string' ? it.inputParameters : JSON.stringify(it.inputParameters || {}),
+        comment: it.comment || '',
+        executedAt: it.timestamp || new Date().toISOString(),
+        sourceLabel: it.sourceLabel || it.source,
+        folder: it.furnaceLabel || null,
+      })),
+    },
+    {
+      responseType: 'blob',
+      timeout: 180000,
+    }
+  );
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const defaultFilename = `${archiveName}-${timestamp}.zip`;
   const filename = extractFilename(response.headers['content-disposition'], defaultFilename);
 
   downloadBlob(response.data, filename);

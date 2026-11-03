@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Text.Json;
+using ClosedXML.Excel;
 using HeatBalance.Contracts;
 using HeatBalance.Math;
 using HeatBalance.ReportService.Models;
@@ -138,6 +140,216 @@ public sealed class ReportsController : ControllerBase
             _logger.LogError(ex, "Ошибка при прямом формировании отчёта");
             return StatusCode(500, new { error = "Не удалось сгенерировать отчёт." });
         }
+    }
+
+    /// <summary>
+    /// Пакетный экспорт множества расчётов в единый ZIP-архив с индивидуальными файлами отчётов,
+    /// разложенными по папкам типов агрегатов, и со сводным реестром расчётов.
+    /// </summary>
+    [HttpPost("batch-archive")]
+    [Authorize(Policy = AuthPolicies.ReportsGenerate)]
+    public async Task<IActionResult> ExportBatchArchive([FromBody] BatchReportArchiveRequest request, CancellationToken ct)
+    {
+        if (request.Items == null || request.Items.Count == 0)
+        {
+            return BadRequest(new { error = "Список расчётов для архивации пуст." });
+        }
+
+        try
+        {
+            var exporter = _exporterFactory.GetExporter(request.Format);
+            using var memoryStream = new MemoryStream();
+
+            using (var archive = new ZipArchive(memoryStream, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                // 1. Сводный реестр в корне архива (00_Сводный_реестр_расчётов.xlsx)
+                if (request.IncludeSummaryRegistry)
+                {
+                    try
+                    {
+                        var summaryExcelBytes = GenerateSummaryRegistryExcel(request.Items);
+                        var summaryEntry = archive.CreateEntry("00_Сводный_реестр_расчётов.xlsx", CompressionLevel.Optimal);
+                        using var sStream = summaryEntry.Open();
+                        await sStream.WriteAsync(summaryExcelBytes, ct);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Не удалось сформировать 00_Сводный_реестр_расчётов.xlsx для архива");
+                    }
+                }
+
+                // 2. Индивидуальные отчёты расчётов в подпапках агрегатов
+                var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < request.Items.Count; i++)
+                {
+                    var item = request.Items[i];
+                    if (item.Result is null) continue;
+
+                    var executedDate = DateTimeOffset.TryParse(item.ExecutedAt, out var parsedDate)
+                        ? parsedDate
+                        : DateTimeOffset.UtcNow;
+
+                    var model = new ReportDataModel
+                    {
+                        DatasetName = string.IsNullOrWhiteSpace(item.DatasetName) ? $"Расчёт_{i + 1}" : item.DatasetName,
+                        CalculationType = item.CalculationType,
+                        Comment = item.Comment,
+                        ExecutedAt = executedDate,
+                        OwnerId = User.Identity?.Name,
+                        Result = item.Result,
+                        InputParameters = item.InputParameters,
+                        RawInputJson = item.RawInputJson,
+                        ChartImages = item.ChartImages
+                    };
+
+                    byte[] fileBytes;
+                    try
+                    {
+                        fileBytes = exporter.Generate(model);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Не удалось сгенерировать отчёт для '{Name}'", model.DatasetName);
+                        continue;
+                    }
+
+                    // Подпапка по типу агрегата (или разделу)
+                    string folder = "";
+                    if (request.GroupByFurnaceType)
+                    {
+                        folder = !string.IsNullOrWhiteSpace(item.Folder)
+                            ? item.Folder.Trim()
+                            : item.CalculationType switch
+                            {
+                                CalculationType.ConveyorKiln => "Конвейерные печи",
+                                CalculationType.ChamberKiln => "Камерные печи",
+                                CalculationType.ElectricKiln => "Электрические печи",
+                                CalculationType.DrumDryer => "Сушильные барабаны",
+                                _ => "Печи общего назначения"
+                            };
+                        folder = SanitizeName(folder) + "/";
+                    }
+
+                    // Шаблон имени файла: Вариант_Дата.расширение (Вариант Б)
+                    var safeName = SanitizeName(model.DatasetName);
+                    var dateStr = executedDate.ToString("yyyy-MM-dd");
+                    var baseName = $"{safeName}_{dateStr}";
+                    var fullEntryPath = $"{folder}{baseName}{exporter.FileExtension}";
+
+                    int counter = 2;
+                    while (usedPaths.Contains(fullEntryPath))
+                    {
+                        fullEntryPath = $"{folder}{baseName}_({counter}){exporter.FileExtension}";
+                        counter++;
+                    }
+                    usedPaths.Add(fullEntryPath);
+
+                    var entry = archive.CreateEntry(fullEntryPath, CompressionLevel.Optimal);
+                    using var entryStream = entry.Open();
+                    await entryStream.WriteAsync(fileBytes, ct);
+                }
+            }
+
+            memoryStream.Seek(0, SeekOrigin.Begin);
+            var safeArchiveName = SanitizeName(request.ArchiveName ?? "heatbalance-calculations");
+            var zipFileName = $"{safeArchiveName}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip";
+
+            return File(memoryStream.ToArray(), "application/zip", zipFileName);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при формировании ZIP-архива расчётов");
+            return StatusCode(500, new { error = "Не удалось сгенерировать ZIP-архив расчётов." });
+        }
+    }
+
+    private static string SanitizeName(string? name, string fallback = "Расчёт")
+    {
+        if (string.IsNullOrWhiteSpace(name)) return fallback;
+        var invalid = Path.GetInvalidFileNameChars();
+        var chars = name.Select(c => invalid.Contains(c) || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' ? '_' : c);
+        var clean = string.Concat(chars).Trim();
+        return string.IsNullOrWhiteSpace(clean) ? fallback : clean;
+    }
+
+    private static byte[] GenerateSummaryRegistryExcel(List<BatchReportItemRequest> items)
+    {
+        using var workbook = new XLWorkbook();
+        var ws = workbook.Worksheets.Add("Реестр расчётов");
+        ws.ShowGridLines = true;
+
+        // Заголовок
+        ws.Cell("A1").Value = "UrFU HeatBalance — Сводная ведомость расчётов теплового баланса";
+        ws.Cell("A1").Style.Font.Bold = true;
+        ws.Cell("A1").Style.Font.FontSize = 14;
+        ws.Cell("A1").Style.Font.FontColor = XLColor.FromHtml("#e8590c");
+
+        ws.Cell("A2").Value = $"Выгружено: {DateTime.Now:yyyy-MM-dd HH:mm:ss} | Всего расчётов в архиве: {items.Count}";
+        ws.Cell("A2").Style.Font.Italic = true;
+        ws.Cell("A2").Style.Font.FontColor = XLColor.Gray;
+
+        // Шапка таблицы
+        int startRow = 4;
+        string[] headers = {
+            "№", "Раздел / Папка", "Наименование расчёта", "Тип агрегата",
+            "Дата расчёта", "КПД (%)", "Подвод тепла (кДж/ч)", "Полезное тепло (кДж/ч)",
+            "Потери тепла (кДж/ч)", "Комментарий / Примечания"
+        };
+
+        for (int c = 0; c < headers.Length; c++)
+        {
+            var cell = ws.Cell(startRow, c + 1);
+            cell.Value = headers[c];
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        }
+
+        int curRow = startRow + 1;
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            var res = item.Result;
+            double eff = 0;
+            if (res != null)
+            {
+                eff = res.Efficiency <= 1.0 ? res.Efficiency * 100.0 : res.Efficiency;
+            }
+
+            double totalInput = res?.TotalInputKJPerHour ?? 0;
+            double useful = res?.UsefulHeatKJPerHour ?? 0;
+            double losses = res?.LossesKJPerHour ?? 0;
+
+            ws.Cell(curRow, 1).Value = i + 1;
+            ws.Cell(curRow, 2).Value = item.SourceLabel ?? item.CalculationType.ToDisplayNameRu();
+            ws.Cell(curRow, 3).Value = item.DatasetName ?? $"Расчёт {i + 1}";
+            ws.Cell(curRow, 4).Value = item.CalculationType.ToDisplayNameRu();
+            ws.Cell(curRow, 5).Value = item.ExecutedAt ?? DateTime.UtcNow.ToString("yyyy-MM-dd");
+            ws.Cell(curRow, 6).Value = System.Math.Round(eff, 2);
+            ws.Cell(curRow, 7).Value = System.Math.Round(totalInput);
+            ws.Cell(curRow, 8).Value = System.Math.Round(useful);
+            ws.Cell(curRow, 9).Value = System.Math.Round(losses);
+            ws.Cell(curRow, 10).Value = item.Comment ?? "";
+
+            if (i % 2 == 1)
+            {
+                ws.Range(curRow, 1, curRow, 10).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
+            }
+
+            curRow++;
+        }
+
+        ws.Columns().AdjustToContents();
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return ms.ToArray();
     }
 
     private async Task<ReportDataModel> LoadReportModelAsync(Guid runId, string token, CancellationToken ct)

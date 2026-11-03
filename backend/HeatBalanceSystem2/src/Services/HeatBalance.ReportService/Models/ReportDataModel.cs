@@ -70,3 +70,26 @@ public sealed class DirectReportRequest
     public Dictionary<string, string>? ChartImages { get; init; }
     public string? Comment { get; init; }
 }
+
+public sealed class BatchReportItemRequest
+{
+    public string? DatasetName { get; init; }
+    public CalculationType CalculationType { get; init; }
+    public HeatBalanceResult Result { get; init; } = default!;
+    public JsonElement? InputParameters { get; init; }
+    public string? RawInputJson { get; init; }
+    public Dictionary<string, string>? ChartImages { get; init; }
+    public string? Comment { get; init; }
+    public string? ExecutedAt { get; init; }
+    public string? SourceLabel { get; init; }
+    public string? Folder { get; init; }
+}
+
+public sealed class BatchReportArchiveRequest
+{
+    public string Format { get; init; } = "pdf"; // pdf, excel, csv, xml, json
+    public string ArchiveName { get; init; } = "heatbalance-calculations";
+    public bool IncludeSummaryRegistry { get; init; } = true;
+    public bool GroupByFurnaceType { get; init; } = true;
+    public List<BatchReportItemRequest> Items { get; init; } = new();
+}
