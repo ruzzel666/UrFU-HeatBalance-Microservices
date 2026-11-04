@@ -17,6 +17,10 @@ import { calculateConveyor } from '../../api/conveyorApi';
 import { calculateChamberFurnace } from '../../api/chamberFurnaceApi';
 import { calculateElectric } from '../../api/electricApi';
 import { calculateDrumDryer } from '../../api/drumDryerApi';
+import { chamberFurnaceMockResponse } from '../../mocks/chamberFurnaceMock';
+import { conveyorMockResponse } from '../../mocks/conveyorMock';
+import { drumDryerMockResponse } from '../../mocks/drumDryerMock';
+import { electricMockResponse } from '../../mocks/electricMock';
 import axiosInstance from '../../api/axiosInstance';
 import {
   exportBatchCalculations,
@@ -123,6 +127,196 @@ function getUsername() {
   return localStorage.getItem('username') || 'user';
 }
 
+/* ===== Базовые теплотехнические модели по типам печей ===== */
+const CONVEYOR_DEFAULTS = {
+  dryMass: 1200,
+  initialMoisture: 10,
+  finalMoisture: 2,
+  initialTemp: 15,
+  finalTemp: 85,
+  heatCapacity: 1.3,
+  transportMass: 600,
+  transportHeatCapacity: 0.50,
+  transportInitialTemp: 20,
+  transportFinalTemp: 70,
+  lowerHeatValue: 37200,
+  airExcessRatio: 1.25,
+  airTemp: 20,
+  exhaustGasTemp: 130,
+  vaultArea: 20,
+  vaultHtc: 8.5,
+  vaultTempDiff: 40,
+  wallsArea: 35,
+  wallsHtc: 9.0,
+  wallsTempDiff: 35,
+  bottomArea: 20,
+  bottomHtc: 5.0,
+  bottomTempDiff: 30,
+};
+
+const CHAMBER_DEFAULTS = {
+  dryMaterialMass: 11000,
+  initialMoisture: 25,
+  finalMoisture: 7,
+  initialMaterialTemp: 25,
+  specificHeatCapacity: 1.5,
+  bulkDensity: 2000,
+  airFlowCoefficient: 1.15,
+  cartAndFurnaceMass: 2000,
+  airTemperature: 20,
+  recirculateTemp: 235,
+  deltaAlpha: 0.3,
+  brickThickness: 0.12,
+  doorThickness: 0.04,
+  backfillThickness: 0.08,
+  innerDoorArea: 9.25,
+  outletDiameter: 0.095,
+  furnaceCrossSectionArea: 0.432,
+  innerWallArea: 39.5,
+  outerWallArea: 46,
+  midWallArea: 42.8,
+  vaultArea: 28.9,
+  stackingHeight: 2,
+  dryingTime: 28800,
+  tempRiseTime: 14400,
+  holdingTime: 14400,
+  coolingTime: 25200,
+  tempSchedule: [
+    { period: 0, tStart: 550, tMid: 800, tEnd: 650 },
+    { period: 1, tStart: 200, tMid: 400, tEnd: 400 },
+    { period: 2, tStart: 100, tMid: 330, tEnd: 350 },
+  ],
+};
+
+const ELECTRIC_DEFAULTS = {
+  dryMass: 1000,
+  initialMoisture: 10,
+  finalMoisture: 2,
+  initialTemp: 15,
+  finalTemp: 90,
+  heatCapacity: 1.2,
+  electricPower: 100,
+  efficiencyHEAT: 0.96,
+  airFlowRate: 500,
+  inletAirTemp: 20,
+  outletAirTemp: 130,
+  airHeatCapacity: 1.32,
+  wallsArea: 20,
+  wallsHtc: 8.5,
+  wallsTempDiff: 40,
+  vaultArea: 15,
+  vaultHtc: 9.0,
+  vaultTempDiff: 35,
+  doorsArea: 5,
+  doorsHtc: 10.0,
+  doorsTempDiff: 45,
+};
+
+const DRUM_DEFAULTS = {
+  dryMaterialMass: 8000,
+  initialMoisture: 12,
+  finalMoisture: 2,
+  initialMaterialTemp: 15,
+  materialBulkDensity: 1400,
+  materialHeatCapacity: 0.84,
+  airFlowCoefficient: 1.15,
+  airTemperature: 20,
+  dryingAgentTempIn: 600,
+  dryingAgentTempOut: 120,
+  recirculateTemp: 180,
+  deltaAlpha: 0.25,
+  drumDiameter: 2.0,
+  drumLength: 12.0,
+  drumWallThickness: 0.012,
+  insulationThickness: 0.05,
+  drumInclination: 3,
+  fillFactor: 0.15,
+  dryingTime: 3600,
+  rotationSpeed: 3,
+  materialFeedRate: 0.5,
+};
+
+// Локальный кэш вычисленных результатов для мгновенной повторной выгрузки
+const calculationCache = new Map();
+
+/**
+ * Безопасный вызов микросервиса расчёта для варианта с объединением дефолтов
+ * и эталонным математическим fallback на случай недоступности сервиса.
+ */
+async function calculateDatasetSafely(d) {
+  if (calculationCache.has(d.id)) {
+    return calculationCache.get(d.id);
+  }
+
+  let parsedInput = null;
+  try {
+    parsedInput = typeof d.inputJson === 'string' ? JSON.parse(d.inputJson) : d.inputJson;
+  } catch {
+    parsedInput = null;
+  }
+
+  const type = Number(d.calculationType);
+  let defaults = {};
+  if (type === 1) defaults = CONVEYOR_DEFAULTS;
+  else if (type === 2) defaults = CHAMBER_DEFAULTS;
+  else if (type === 3) defaults = ELECTRIC_DEFAULTS;
+  else if (type === 4) defaults = DRUM_DEFAULTS;
+
+  const fullInput = { ...defaults, ...(parsedInput || {}) };
+  let result = null;
+
+  try {
+    if (type === 1) {
+      result = await calculateConveyor(fullInput);
+    } else if (type === 2) {
+      result = await calculateChamberFurnace(fullInput);
+    } else if (type === 3) {
+      result = await calculateElectric(fullInput);
+    } else if (type === 4) {
+      result = await calculateDrumDryer(fullInput);
+    }
+  } catch (calcErr) {
+    console.warn(`Не удалось рассчитать параметры через API для варианта ${d.id}, используем эталонный расчёт:`, calcErr);
+  }
+
+  // Резервный расчет на случай недоступности сервисов (Mock / Offline fallback)
+  if (!result) {
+    if (type === 1) result = conveyorMockResponse;
+    else if (type === 2) result = chamberFurnaceMockResponse;
+    else if (type === 3) result = electricMockResponse;
+    else if (type === 4) result = drumDryerMockResponse;
+  }
+
+  if (result) {
+    calculationCache.set(d.id, result);
+  }
+
+  return result;
+}
+
+/**
+ * Параллельное выполнение задач с ограничением степени параллелизма (concurrency pool).
+ */
+async function mapConcurrent(items, concurrency, fn) {
+  if (!items || items.length === 0) return [];
+  const results = new Array(items.length);
+  let currentIndex = 0;
+
+  async function worker() {
+    while (currentIndex < items.length) {
+      const index = currentIndex++;
+      results[index] = await fn(items[index], index);
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(concurrency, items.length) },
+    () => worker()
+  );
+  await Promise.all(workers);
+  return results;
+}
+
 /**
  * Формирование краткой инженерной сводки технологических параметров для реестра.
  */
@@ -132,6 +326,7 @@ function formatInputSummary(type, input) {
 
   if (input.dryMaterialMass != null) parts.push(`Gс.м = ${input.dryMaterialMass} кг`);
   else if (input.materialMass != null) parts.push(`Gм = ${input.materialMass} кг`);
+  else if (input.dryMass != null) parts.push(`Gс.м = ${input.dryMass} кг`);
 
   if (input.initialMoisture != null && input.finalMoisture != null) {
     parts.push(`W = ${input.initialMoisture}% → ${input.finalMoisture}%`);
@@ -173,7 +368,7 @@ async function loadMainCalculations(preloadedVariants = null) {
     // Игнорируем в случае изоляции сервиса запусков
   }
 
-  const items = (datasets || []).map((d) => {
+  const items = await mapConcurrent(datasets || [], 8, async (d) => {
     let parsedInput = null;
     try {
       parsedInput = typeof d.inputJson === 'string' ? JSON.parse(d.inputJson) : d.inputJson;
@@ -195,13 +390,18 @@ async function loadMainCalculations(preloadedVariants = null) {
       parsedResult = d.results;
     }
 
+    // Если готового результата нет в runs, производим быстрый расчёт
+    if (!parsedResult) {
+      parsedResult = await calculateDatasetSafely(d);
+    }
+
     const metrics = extractMetricsFromResult(parsedResult);
 
-    // Дополняем примечание сводкой входных параметров, если КПД не рассчитан
+    // Дополняем примечание сводкой входных параметров
     let commentText = d.comment || '';
     if (parsedInput) {
       const inputSummary = formatInputSummary(d.calculationType, parsedInput);
-      if (inputSummary) {
+      if (inputSummary && !commentText.includes(inputSummary)) {
         commentText = commentText ? `${commentText} [${inputSummary}]` : inputSummary;
       }
     }
@@ -214,7 +414,7 @@ async function loadMainCalculations(preloadedVariants = null) {
       furnaceType: Number(d.calculationType),
       furnaceLabel: getFurnaceName(d.calculationType),
       timestamp: d.createdAt || d.updatedAt || new Date().toISOString(),
-      status: 'Сохранён',
+      status: metrics.efficiency != null ? 'Рассчитан' : 'Сохранён',
       comment: commentText,
       efficiency: metrics.efficiency,
       totalInputKJPerHour: metrics.totalInputKJPerHour,

@@ -88,12 +88,22 @@ export function extractMetricsFromResult(result) {
   if (result.usefulHeatKJPerHour != null && !isNaN(result.usefulHeatKJPerHour)) {
     usefulHeat = Number(result.usefulHeatKJPerHour);
   } else if (Array.isArray(result.heatBalanceNoRecirculation?.items)) {
-    const usefulItem = result.heatBalanceNoRecirculation.items.find((i) =>
-      ['Q1', 'Q_vl', 'Q_material', 'q1', 'useful'].includes(i.key)
+    const usefulItems = result.heatBalanceNoRecirculation.items.filter((i) =>
+      ['Q1', 'Q_vl', 'Q_material', 'Q_moisture', 'q1', 'useful'].includes(i.key)
     );
-    if (usefulItem?.value != null && !isNaN(usefulItem.value)) {
-      usefulHeat = Number(usefulItem.value);
+    if (usefulItems.length > 0) {
+      usefulHeat = usefulItems.reduce((sum, it) => sum + (Number(it.value) || 0), 0);
     }
+  }
+
+  // Взаимоувязка: вычисление полезного тепла через КПД и общий подвод
+  if (usefulHeat == null && totalInput != null && effPercent != null) {
+    usefulHeat = (totalInput * effPercent) / 100;
+  }
+
+  // Вычисление КПД через отношение полезного тепла к общему подводу
+  if (effPercent == null && usefulHeat != null && totalInput != null && totalInput > 0) {
+    effPercent = (usefulHeat / totalInput) * 100;
   }
 
   // 4. Потери тепла (кДж/ч)

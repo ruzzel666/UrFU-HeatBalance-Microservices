@@ -1706,16 +1706,7 @@ export default function SettingsPage() {
                         <Tag color="volcano">Сводный реестр</Tag>
                       </Space>
                     }
-                    className="settings-card settings-card-responsive-head"
-                    extra={
-                      <ExportAllCalculationsButton
-                        scope="all"
-                        buttonText="Выгрузить все расчёты аккаунта"
-                        type="primary"
-                        size="middle"
-                        id="btn-export-all-account-settings"
-                      />
-                    }
+                    className="settings-card"
                   >
                     <div style={{ padding: '4px 0' }}>
                       <Typography.Paragraph style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
@@ -1725,7 +1716,7 @@ export default function SettingsPage() {
                       </Typography.Paragraph>
                       <div
                         style={{
-                          background: 'rgba(15, 23, 42, 0.4)',
+                          background: 'transparent',
                           border: '1px solid var(--border-color)',
                           borderRadius: 8,
                           padding: '16px 20px',
@@ -1751,7 +1742,7 @@ export default function SettingsPage() {
                         </div>
                         <ExportAllCalculationsButton
                           scope="all"
-                          buttonText="Выбрать формат и выгрузить"
+                          buttonText="Выгрузить все расчёты аккаунта"
                           type="primary"
                           size="large"
                           id="btn-export-all-account-large"
