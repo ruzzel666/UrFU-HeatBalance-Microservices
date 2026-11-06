@@ -12,27 +12,52 @@ public enum DryerUnitType
 
 public sealed class ConveyorMaterialParameters
 {
+    [Range(0.01, 1000000.0)]
     public double DryMass { get; set; } = 1000;
+
+    [Range(0.0, 100.0)]
     public double InitialMoisture { get; set; } = 10;
+
+    [Range(0.0, 100.0)]
     public double FinalMoisture { get; set; } = 2;
+
+    [Range(-50.0, 1500.0)]
     public double InitialTemp { get; set; } = 15;
+
+    [Range(-50.0, 1500.0)]
     public double FinalTemp { get; set; } = 90;
+
+    [Range(0.01, 50.0)]
     public double HeatCapacity { get; set; } = 1.2;
 }
 
 public sealed class ConveyorTransportParameters
 {
+    [Range(0.0, 1000000.0)]
     public double TransportMass { get; set; } = 500;
+
+    [Range(0.01, 50.0)]
     public double TransportHeatCapacity { get; set; } = 0.48; // steel
+
+    [Range(-50.0, 1500.0)]
     public double TransportInitialTemp { get; set; } = 20;
+
+    [Range(-50.0, 1500.0)]
     public double TransportFinalTemp { get; set; } = 75;
 }
 
 public sealed class ConveyorCombustionParameters
 {
+    [Range(100.0, 200000.0)]
     public double LowerHeatValue { get; set; } = 37222; // kJ/m3 (natural gas)
+
+    [Range(0.5, 10.0)]
     public double AirExcessRatio { get; set; } = 1.2;
+
+    [Range(-50.0, 1000.0)]
     public double AirTemp { get; set; } = 20;
+
+    [Range(0.0, 1500.0)]
     public double ExhaustGasTemp { get; set; } = 140;
 }
 
@@ -113,54 +138,122 @@ public sealed class ChamberKilnInput
     public double FuelMassFlowKgPerHour { get; set; }
 
     // React detailed form properties
+    [Range(0.0, 1000000.0)]
     public double DryMaterialMass { get; set; } = 0;
+
+    [Range(0.0, 100.0)]
     public double InitialMoisture { get; set; } = 0;
+
+    [Range(0.0, 100.0)]
     public double FinalMoisture { get; set; } = 0;
+
+    [Range(-50.0, 1500.0)]
     public double InitialMaterialTemp { get; set; } = 0;
+
+    [Range(0.5, 10.0)]
     public double AirFlowCoefficient { get; set; } = 1.15;
+
+    [Range(0.0, 1000000.0)]
     public double CartAndFurnaceMass { get; set; } = 2000;
+
+    [Range(-50.0, 1000.0)]
     public double AirTemperature { get; set; } = 20;
+
+    [Range(-50.0, 1000.0)]
     public double RecirculateTemp { get; set; } = 230;
+
+    [Range(0.0, 5.0)]
     public double DeltaAlpha { get; set; } = 0.3;
+
+    [Range(0.001, 10.0)]
     public double BrickThickness { get; set; } = 0.12;
+
+    [Range(0.001, 10.0)]
     public double DoorThickness { get; set; } = 0.04;
+
+    [Range(0.001, 10.0)]
     public double BackfillThickness { get; set; } = 0.08;
+
+    [Range(0.001, 10000.0)]
     public double InnerDoorArea { get; set; } = 9.25;
+
+    [Range(0.001, 50.0)]
     public double OutletDiameter { get; set; } = 0.095;
+
+    [Range(0.001, 10000.0)]
     public double FurnaceCrossSectionArea { get; set; } = 0.432;
+
+    [Range(0.001, 10000.0)]
     public double InnerWallArea { get; set; } = 39.5;
+
+    [Range(0.001, 10000.0)]
     public double OuterWallArea { get; set; } = 46;
+
+    [Range(0.001, 10000.0)]
     public double MidWallArea { get; set; } = 42.8;
+
+    [Range(0.001, 10000.0)]
     public double VaultArea { get; set; } = 28.9;
+
+    [Range(0.01, 50.0)]
     public double StackingHeight { get; set; } = 2;
+
+    [Range(1.0, 10000000.0)]
     public double DryingTime { get; set; } = 28800;
+
+    [Range(1.0, 10000000.0)]
     public double TempRiseTime { get; set; } = 14400;
+
+    [Range(1.0, 10000000.0)]
     public double HoldingTime { get; set; } = 14400;
+
+    [Range(1.0, 10000000.0)]
     public double CoolingTime { get; set; } = 25200;
     public List<TempScheduleItem> TempSchedule { get; set; } = new();
 }
 
 public sealed class ElectricMaterialParameters
 {
+    [Range(0.01, 1000000.0)]
     public double DryMass { get; set; } = 1000;
+
+    [Range(0.0, 100.0)]
     public double InitialMoisture { get; set; } = 10;
+
+    [Range(0.0, 100.0)]
     public double FinalMoisture { get; set; } = 2;
+
+    [Range(-50.0, 1500.0)]
     public double InitialTemp { get; set; } = 15;
+
+    [Range(-50.0, 1500.0)]
     public double FinalTemp { get; set; } = 90;
+
+    [Range(0.01, 50.0)]
     public double HeatCapacity { get; set; } = 1.2;
 }
 
 public sealed class ElectricalParameters
 {
+    [Range(0.01, 100000.0)]
     public double ElectricPower { get; set; } = 100;
+
+    [Range(0.01, 1.0)]
     public double EfficiencyHEAT { get; set; } = 0.96;
 }
 
 public sealed class ElectricVentilationParameters
 {
+    [Range(0.0, 100000.0)]
     public double AirFlowRate { get; set; } = 500;
+
+    [Range(-50.0, 1000.0)]
     public double InletAirTemp { get; set; } = 20;
+
+    [Range(-50.0, 1000.0)]
     public double OutletAirTemp { get; set; } = 130;
+
+    [Range(0.01, 50.0)]
     public double AirHeatCapacity { get; set; } = 1.32;
 }
 
@@ -229,26 +322,67 @@ public sealed class DrumDryerInput
     public double FuelMassFlowKgPerHour { get; set; }
 
     // React detailed form properties
+    [Range(0.0, 1000000.0)]
     public double DryMaterialMass { get; set; } = 0;
+
+    [Range(0.0, 100.0)]
     public double InitialMoisture { get; set; } = 0;
+
+    [Range(0.0, 100.0)]
     public double FinalMoisture { get; set; } = 0;
+
+    [Range(-50.0, 1500.0)]
     public double InitialMaterialTemp { get; set; } = 15;
+
+    [Range(1.0, 100000.0)]
     public double MaterialBulkDensity { get; set; } = 1400;
+
+    [Range(0.01, 50.0)]
     public double MaterialHeatCapacity { get; set; } = 0.84;
+
+    [Range(0.5, 10.0)]
     public double AirFlowCoefficient { get; set; } = 1.15;
+
+    [Range(-50.0, 1000.0)]
     public double AirTemperature { get; set; } = 20;
+
+    [Range(0.0, 2000.0)]
     public double DryingAgentTempIn { get; set; } = 600;
+
+    [Range(0.0, 2000.0)]
     public double DryingAgentTempOut { get; set; } = 120;
+
+    [Range(-50.0, 1000.0)]
     public double RecirculateTemp { get; set; } = 180;
+
+    [Range(0.0, 5.0)]
     public double DeltaAlpha { get; set; } = 0.25;
+
+    [Range(0.1, 50.0)]
     public double DrumDiameter { get; set; } = 2.0;
+
+    [Range(0.1, 200.0)]
     public double DrumLength { get; set; } = 12.0;
+
+    [Range(0.001, 1.0)]
     public double DrumWallThickness { get; set; } = 0.012;
+
+    [Range(0.0, 2.0)]
     public double InsulationThickness { get; set; } = 0.05;
+
+    [Range(0.0, 45.0)]
     public double DrumInclination { get; set; } = 3;
+
+    [Range(0.01, 1.0)]
     public double FillFactor { get; set; } = 0.15;
+
+    [Range(1.0, 10000000.0)]
     public double DryingTime { get; set; } = 3600;
+
+    [Range(0.01, 1000.0)]
     public double RotationSpeed { get; set; } = 3;
+
+    [Range(0.0, 100000.0)]
     public double MaterialFeedRate { get; set; } = 0.5;
 }
 

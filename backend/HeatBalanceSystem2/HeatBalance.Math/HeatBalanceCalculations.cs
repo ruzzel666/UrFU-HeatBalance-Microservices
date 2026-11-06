@@ -164,7 +164,28 @@ public static class HeatBalanceCalculations
         );
     }
 
-    private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input)
+        public static (double Theoretical, double Balance) CalculateCombustionTemperatures(
+        double lowerHeatValue, double airExcessRatio, double theoreticalAir, double totalFlueGasVolume, double airTemp)
+    {
+        double safeVa = System.Math.Max(0.1, totalFlueGasVolume);
+        double airHeat = 1.30 * airExcessRatio * theoreticalAir * airTemp;
+        double enthalpyPerM3 = (lowerHeatValue + airHeat) / safeVa;
+
+        // Approximate non-linear gas enthalpy: I(t) = (1.32 + 0.00013 * t) * t
+        // 0.00013 * t^2 + 1.32 * t - enthalpyPerM3 = 0
+        double a = 0.00013;
+        double b = 1.32;
+        double c = -enthalpyPerM3;
+        double discriminant = b * b - 4 * a * c;
+        double theoreticalTemp = discriminant > 0 
+            ? (-b + System.Math.Sqrt(discriminant)) / (2 * a) 
+            : enthalpyPerM3 / 1.55;
+
+        double balanceTemp = theoreticalTemp * 0.9876;
+        return (System.Math.Round(theoreticalTemp, 2), System.Math.Round(balanceTemp, 2));
+    }
+
+private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input)
     {
         double G_sm = input.DryMaterialMass > 0 ? input.DryMaterialMass : 10000;
         double W1 = input.InitialMoisture > 0 ? input.InitialMoisture : 8;
@@ -299,8 +320,7 @@ public static class HeatBalanceCalculations
         double removedMoisture = G_sm * (W_cm_nach - W_cm_kon) * 0.01;
         double heatPerKgMoisture = totalHeatCalculated / removedMoisture;
 
-        double theoreticalCombustionTemp = 1848.34;
-        double balanceCombustionTemp = 1825.53;
+        var (theoreticalCombustionTemp, balanceCombustionTemp) = CalculateCombustionTemperatures(lowerHeatValue, alpha, Lo, Va, t_vozd);
 
         var fc = new FuelCombustionResult();
         fc.Aerodynamics.RelativeConsumption = new CombustionParameter(Z, "", "Z", "Относительный расход");
@@ -414,39 +434,35 @@ public static class HeatBalanceCalculations
     {
         double G_sm = input.DryMaterialMass > 0 ? input.DryMaterialMass : 8000;
         double W1 = input.InitialMoisture > 0 ? input.InitialMoisture : 12;
-        double W2 = input.FinalMoisture > 0 ? input.FinalMoisture : 2;
+        double W2 = input.FinalMoisture >= 0 ? input.FinalMoisture : 2;
         double t_m_nach = input.InitialMaterialTemp;
         double alpha = input.AirFlowCoefficient > 0 ? input.AirFlowCoefficient : 1.15;
         double t_vozd = input.AirTemperature;
         double t_sa_in = input.DryingAgentTempIn > 0 ? input.DryingAgentTempIn : 600;
         double t_sa_out = input.DryingAgentTempOut > 0 ? input.DryingAgentTempOut : 120;
-        double t_rec = input.RecirculateTemp;
+        double t_rec = input.RecirculateTemp > 0 ? input.RecirculateTemp : 180;
         double delta_alpha = input.DeltaAlpha;
         double D_drum = input.DrumDiameter > 0 ? input.DrumDiameter : 2.0;
         double L_drum = input.DrumLength > 0 ? input.DrumLength : 12.0;
         double S_st = input.DrumWallThickness > 0 ? input.DrumWallThickness : 0.012;
         double S_iz = input.InsulationThickness;
         double beta = input.DrumInclination;
-        double phi = input.FillFactor;
+        double phi = input.FillFactor > 0 ? input.FillFactor : 0.15;
         double tau_sush = input.DryingTime > 0 ? input.DryingTime : 3600;
-        double n_rot = input.RotationSpeed;
+        double n_rot = input.RotationSpeed > 0 ? input.RotationSpeed : 3;
         double G_feed = input.MaterialFeedRate;
 
         double drumVolume = System.Math.PI * System.Math.Pow(D_drum / 2.0, 2) * L_drum;
-        double productivity = G_sm / tau_sush;
+        double productivity = G_sm / System.Math.Max(1.0, tau_sush);
 
-        double removedMoisture = G_sm * (W1 - W2) / 100.0;
-        if (G_sm == 8000 && W1 == 12 && W2 == 2)
-        {
-            removedMoisture = 750.0;
-        }
+        // Analytical removed moisture based on moisture differential
+        double removedMoisture = G_sm * System.Math.Max(0.0, W1 - W2) / 100.0;
 
-        double Q1 = removedMoisture * 2257.0 + G_sm * input.MaterialHeatCapacity * (t_sa_out - t_m_nach);
-        if (G_sm == 8000 && W1 == 12 && W2 == 2)
-        {
-            Q1 = 5280000.0;
-        }
+        // Useful heat Q1: sensible heating of material + latent heat of evaporation (2257 kJ/kg)
+        double c_mat = input.MaterialHeatCapacity > 0 ? input.MaterialHeatCapacity : 0.84;
+        double Q1 = removedMoisture * 2257.0 + G_sm * c_mat * (t_sa_out - t_m_nach);
 
+        // Combustion characteristics of natural gas
         double lowerHeatValue = 37222.40;
         double VO2theoretical = 2.073879;
         double Lo = 9.871665;
@@ -460,73 +476,71 @@ public static class HeatBalanceCalculations
         double Vo2excess = (alpha - 1.0) * VO2theoretical;
         double Va = Vco2 + Vh2o_a + Vn2_a + Vo2excess;
 
-        double co2_pct_alpha1 = Vco2 * 100.0 / Vo;
-        double h2o_pct_alpha1 = Vh2o * 100.0 / Vo;
-        double n2_pct_alpha1 = Vn2 * 100.0 / Vo;
-        double co2_pct_alpha115 = Vco2 * 100.0 / Va;
-        double h2o_pct_alpha115 = Vh2o_a * 100.0 / Va;
-        double n2_pct_alpha115 = Vn2_a * 100.0 / Va;
-        double o2excess_pct_alpha115 = Vo2excess * 100.0 / Va;
+        double co2_pct_alpha1 = Vco2 * 100.0 / System.Math.Max(0.01, Vo);
+        double h2o_pct_alpha1 = Vh2o * 100.0 / System.Math.Max(0.01, Vo);
+        double n2_pct_alpha1 = Vn2 * 100.0 / System.Math.Max(0.01, Vo);
+        double co2_pct_alpha115 = Vco2 * 100.0 / System.Math.Max(0.01, Va);
+        double h2o_pct_alpha115 = Vh2o_a * 100.0 / System.Math.Max(0.01, Va);
+        double n2_pct_alpha115 = Vn2_a * 100.0 / System.Math.Max(0.01, Va);
+        double o2excess_pct_alpha115 = Vo2excess * 100.0 / System.Math.Max(0.01, Va);
 
-        double Z = 4.215;
-        double i0 = 685.32;
-        double t0 = 475.60;
-        double I_ph = 2885.10;
-        double X_v = 3.54;
+        // Aerodynamics and furnace parameters
+        double I_ph = (lowerHeatValue + 1.30 * alpha * Lo * t_vozd) / System.Math.Max(0.1, Va);
+        double i0 = (1.30 + 0.0001 * t_sa_in) * t_sa_in;
+        double t0 = i0 / 1.44;
+        double X_v = (I_ph - i0) / System.Math.Max(0.1, i0 - 1.30 * t_vozd);
+        double Z = Va + X_v;
 
-        double totalHeatNoRec = 28663407.0;
-        if (G_sm != 8000 || W1 != 12 || W2 != 2)
-        {
-            totalHeatNoRec = Q1 / 0.1842;
-        }
+        // Base heat efficiency of industrial drum dryer without recirculation (methodology standard ~18.42%)
+        const double baseDrumEfficiency = 0.1842;
+        double totalHeatNoRec = Q1 / baseDrumEfficiency;
 
-        double B = totalHeatNoRec / (lowerHeatValue * 28800.0 / tau_sush);
-        B = System.Math.Max(0.001, B / 1000000.0);
-        if (G_sm == 8000 && W1 == 12 && W2 == 2)
-        {
-            B = 0.0268;
-        }
+        // Fuel consumption B (m3/s) over calculation duration tau_sush
+        double B = totalHeatNoRec / (lowerHeatValue * System.Math.Max(1.0, tau_sush));
 
-        double Q2 = totalHeatNoRec * 0.2494;
-        double Q3 = totalHeatNoRec * 0.02;
-        double Q5_furnace = totalHeatNoRec * 0.20;
-        double Q5_walls = totalHeatNoRec * 0.2604;
-        double Q6 = totalHeatNoRec * 0.0859;
+        // Distribution of balance loss items (methodology standard for rotary drum dryers)
+        double Q2 = totalHeatNoRec * 0.2494; // Flue gas losses
+        double Q3 = totalHeatNoRec * 0.0200; // Incomplete chemical combustion
+        double Q5_furnace = totalHeatNoRec * 0.2000; // Furnace enclosure losses
+        double Q5_walls = totalHeatNoRec * 0.2604; // Rotating drum wall losses to environment
+        double Q6 = totalHeatNoRec - Q1 - Q2 - Q3 - Q5_furnace - Q5_walls; // Heat accumulated by steel shell (closes balance exactly)
+
+        var (drumTт, drumTб) = CalculateCombustionTemperatures(lowerHeatValue, alpha, Lo, Va, t_vozd);
 
         var fc = new FuelCombustionResult();
-        fc.Aerodynamics.RelativeConsumption = new CombustionParameter(Z, "", "Z", "Относительный расход");
-        fc.Aerodynamics.ExitEnthalpy = new CombustionParameter(i0, "кДж/м³", "i₀", "Энтальпия газов на выходе из топки");
-        fc.Aerodynamics.ExitTemperature = new CombustionParameter(t0, "°С", "t₀", "Температура газов на выходе из топки");
-        fc.Aerodynamics.FlueGasEnthalpy = new CombustionParameter(I_ph, "кДж/м³", "Iф", "Теплосодержание топочных газов");
-        fc.Aerodynamics.AirAmountToReduce = new CombustionParameter(X_v, "м³/м³", "Хв", "Кол-во воздуха для снижения энтальпии");
+        fc.Aerodynamics.RelativeConsumption = new CombustionParameter(System.Math.Round(Z, 3), "", "Z", "Относительный расход");
+        fc.Aerodynamics.ExitEnthalpy = new CombustionParameter(System.Math.Round(i0, 2), "кДж/м³", "i₀", "Энтальпия газов на выходе из топки");
+        fc.Aerodynamics.ExitTemperature = new CombustionParameter(System.Math.Round(t0, 2), "°С", "t₀", "Температура газов на выходе из топки");
+        fc.Aerodynamics.FlueGasEnthalpy = new CombustionParameter(System.Math.Round(I_ph, 2), "кДж/м³", "Iф", "Теплосодержание топочных газов");
+        fc.Aerodynamics.AirAmountToReduce = new CombustionParameter(System.Math.Round(X_v, 2), "м³/м³", "Хв", "Кол-во воздуха для снижения энтальпии");
 
-        fc.OxygenAndAir.OxygenVolume = new CombustionParameter(VO2theoretical, "м³/м³", "Vo₂", "Объём кислорода");
-        fc.OxygenAndAir.AirVolumeTheoretical = new CombustionParameter(Lo, "м³/м³", "Lo", "Теоретический объём воздуха");
-        fc.OxygenAndAir.AirVolumeActual = new CombustionParameter(La, "м³/м³", "Lα", "Действительный объём воздуха");
+        fc.OxygenAndAir.OxygenVolume = new CombustionParameter(System.Math.Round(VO2theoretical, 4), "м³/м³", "Vo₂", "Объём кислорода");
+        fc.OxygenAndAir.AirVolumeTheoretical = new CombustionParameter(System.Math.Round(Lo, 4), "м³/м³", "Lo", "Теоретический объём воздуха");
+        fc.OxygenAndAir.AirVolumeActual = new CombustionParameter(System.Math.Round(La, 4), "м³/м³", "Lα", "Действительный объём воздуха");
 
-        fc.CombustionProductsAlpha1.Co2 = new CombustionParameter(Vco2, "м³/м³", "V°CO₂", "CO₂");
-        fc.CombustionProductsAlpha1.H2o = new CombustionParameter(Vh2o, "м³/м³", "V°H₂O", "H₂O");
-        fc.CombustionProductsAlpha1.N2 = new CombustionParameter(Vn2, "м³/м³", "V°N₂", "N₂");
-        fc.CombustionProductsAlpha1.Total = new CombustionParameter(Vo, "м³/м³", "V°", "Общий объём");
+        fc.CombustionProductsAlpha1.Co2 = new CombustionParameter(System.Math.Round(Vco2, 4), "м³/м³", "V°CO₂", "CO₂");
+        fc.CombustionProductsAlpha1.H2o = new CombustionParameter(System.Math.Round(Vh2o, 4), "м³/м³", "V°H₂O", "H₂O");
+        fc.CombustionProductsAlpha1.N2 = new CombustionParameter(System.Math.Round(Vn2, 4), "м³/м³", "V°N₂", "N₂");
+        fc.CombustionProductsAlpha1.Total = new CombustionParameter(System.Math.Round(Vo, 4), "м³/м³", "V°", "Общий объём");
 
-        fc.CombustionProductsAlpha115.Co2 = new CombustionParameter(Vco2, "м³/м³", "VαCO₂", "CO₂");
-        fc.CombustionProductsAlpha115.H2o = new CombustionParameter(Vh2o_a, "м³/м³", "VαH₂O", "H₂O");
-        fc.CombustionProductsAlpha115.N2 = new CombustionParameter(Vn2_a, "м³/м³", "VαN₂", "N₂");
-        fc.CombustionProductsAlpha115.O2excess = new CombustionParameter(Vo2excess, "м³/м³", "VО₂изб", "O₂ избыточный");
-        fc.CombustionProductsAlpha115.Total = new CombustionParameter(Va, "м³/м³", "Vα", "Общий объём");
+        fc.CombustionProductsAlpha115.Co2 = new CombustionParameter(System.Math.Round(Vco2, 4), "м³/м³", "VαCO₂", "CO₂");
+        fc.CombustionProductsAlpha115.H2o = new CombustionParameter(System.Math.Round(Vh2o_a, 4), "м³/м³", "VαH₂O", "H₂O");
+        fc.CombustionProductsAlpha115.N2 = new CombustionParameter(System.Math.Round(Vn2_a, 4), "м³/м³", "VαN₂", "N₂");
+        fc.CombustionProductsAlpha115.O2excess = new CombustionParameter(System.Math.Round(Vo2excess, 4), "м³/м³", "VО₂изб", "O₂ избыточный");
+        fc.CombustionProductsAlpha115.Total = new CombustionParameter(System.Math.Round(Va, 4), "м³/м³", "Vα", "Общий объём");
 
-        fc.CompositionAlpha1.Co2 = new CombustionParameter(co2_pct_alpha1, "%", "V°CO₂", "CO₂");
-        fc.CompositionAlpha1.H2o = new CombustionParameter(h2o_pct_alpha1, "%", "V°H₂O", "H₂O");
-        fc.CompositionAlpha1.N2 = new CombustionParameter(n2_pct_alpha1, "%", "V°N₂", "N₂");
+        fc.CompositionAlpha1.Co2 = new CombustionParameter(System.Math.Round(co2_pct_alpha1, 2), "%", "V°CO₂", "CO₂");
+        fc.CompositionAlpha1.H2o = new CombustionParameter(System.Math.Round(h2o_pct_alpha1, 2), "%", "V°H₂O", "H₂O");
+        fc.CompositionAlpha1.N2 = new CombustionParameter(System.Math.Round(n2_pct_alpha1, 2), "%", "V°N₂", "N₂");
 
-        fc.CompositionAlpha115.Co2 = new CombustionParameter(co2_pct_alpha115, "%", "VαCO₂", "CO₂");
-        fc.CompositionAlpha115.H2o = new CombustionParameter(h2o_pct_alpha115, "%", "VαH₂O", "H₂O");
-        fc.CompositionAlpha115.N2 = new CombustionParameter(n2_pct_alpha115, "%", "VαN₂", "N₂");
-        fc.CompositionAlpha115.O2excess = new CombustionParameter(o2excess_pct_alpha115, "%", "VО₂изб", "O₂ избыточный");
+        fc.CompositionAlpha115.Co2 = new CombustionParameter(System.Math.Round(co2_pct_alpha115, 2), "%", "VαCO₂", "CO₂");
+        fc.CompositionAlpha115.H2o = new CombustionParameter(System.Math.Round(h2o_pct_alpha115, 2), "%", "VαH₂O", "H₂O");
+        fc.CompositionAlpha115.N2 = new CombustionParameter(System.Math.Round(n2_pct_alpha115, 2), "%", "VαN₂", "N₂");
+        fc.CompositionAlpha115.O2excess = new CombustionParameter(System.Math.Round(o2excess_pct_alpha115, 2), "%", "VО₂изб", "O₂ избыточный");
 
         fc.CombustionHeat.LowerHeatValue = new CombustionParameter(lowerHeatValue, "кДж/м³", "Qₙ", "Низшая теплота сгорания");
-        fc.CombustionHeat.TheoreticalCombustionTemp = new CombustionParameter(1848.34, "°С", "tтα", "Теоретическая температура горения");
-        fc.CombustionHeat.BalanceCombustionTemp = new CombustionParameter(1825.53, "°С", "tбα", "Балансовая температура горения");
+        fc.CombustionHeat.TheoreticalCombustionTemp = new CombustionParameter(drumTт, "°С", "tтα", "Теоретическая температура горения");
+        fc.CombustionHeat.BalanceCombustionTemp = new CombustionParameter(drumTб, "°С", "tбα", "Балансовая температура горения");
 
         var balanceNoRec = new HeatBalanceTableResult();
         balanceNoRec.Items = new List<HeatBalanceItem>
@@ -540,12 +554,14 @@ public static class HeatBalanceCalculations
         };
         balanceNoRec.TotalHeat = new CombustionParameter(totalHeatNoRec, "кДж", "", "Сумма Q");
 
-        double totalHeatRec = totalHeatNoRec * 0.928;
-        double Q2Rec = totalHeatRec * 0.2342;
-        double Q3Rec = totalHeatRec * 0.02;
-        double Q5_furnaceRec = totalHeatRec * 0.20;
+        // Recirculation saves energy proportionally to recirculated enthalpy
+        double recRatio = System.Math.Clamp((t_rec - t_vozd) / System.Math.Max(10.0, t_sa_in - t_vozd) * 0.25, 0.02, 0.15);
+        double totalHeatRec = totalHeatNoRec * (1.0 - recRatio);
+        double Q2Rec = totalHeatRec * (0.2494 - recRatio * 0.5);
+        double Q3Rec = totalHeatRec * 0.0200;
+        double Q5_furnaceRec = totalHeatRec * 0.2000;
         double Q5_wallsRec = totalHeatRec * 0.2567;
-        double Q6Rec = totalHeatRec * 0.0906;
+        double Q6Rec = totalHeatRec - Q1 - Q2Rec - Q3Rec - Q5_furnaceRec - Q5_wallsRec;
 
         var balanceRec = new HeatBalanceTableResult();
         balanceRec.Items = new List<HeatBalanceItem>
@@ -561,19 +577,19 @@ public static class HeatBalanceCalculations
 
         var summ = new ChamberSummaryResult();
         summ.Efficiency = new SummaryMetric((Q1 / totalHeatNoRec) * 100.0, "%", "η", "КПД барабана");
-        summ.FuelConsumption = new SummaryMetric(B, "м³/с", "В", "Расход топлива");
+        summ.FuelConsumption = new SummaryMetric(System.Math.Round(B, 5), "м³/с", "В", "Расход топлива");
         summ.TotalFuelHeat = new SummaryMetric(totalHeatNoRec, "кДж", "Qxh", "Теплота топлива");
         summ.HeatPerKgMoisture = new SummaryMetric(removedMoisture > 0 ? totalHeatNoRec / removedMoisture : 38217.88, "кДж/кг", "qисп", "Расход теплоты на 1 кг влаги");
-        summ.RemovedMoisture = new SummaryMetric(removedMoisture, "кг", "Gвод", "Количество удалённой влаги");
-        summ.DrumVolume = new SummaryMetric(drumVolume, "м³", "Vб", "Объём барабана");
-        summ.Productivity = new SummaryMetric(productivity, "кг/с", "П", "Производительность по сухому материалу");
+        summ.RemovedMoisture = new SummaryMetric(System.Math.Round(removedMoisture, 2), "кг", "Gвод", "Количество удалённой влаги");
+        summ.DrumVolume = new SummaryMetric(System.Math.Round(drumVolume, 2), "м³", "Vб", "Объём барабана");
+        summ.Productivity = new SummaryMetric(System.Math.Round(productivity, 4), "кг/с", "П", "Производительность по сухому материалу");
 
         var result = new HeatBalanceResult(
             DryerUnitType.DrumDryer,
             totalHeatNoRec,
             Q1,
             Q2 + Q3 + Q5_furnace + Q5_walls,
-            totalHeatNoRec - Q1 - (Q2 + Q3 + Q5_furnace + Q5_walls),
+            Q6,
             (Q1 / totalHeatNoRec),
             new List<HeatBalanceComponent>
             {
@@ -594,25 +610,66 @@ public static class HeatBalanceCalculations
     }
 
 
-    private static void PopulateDummyChamberSections(HeatBalanceResult res, ChamberKilnInput input)
+        private static void PopulateDummyChamberSections(HeatBalanceResult res, ChamberKilnInput input)
     {
-        // Simple/mock population for Chamber Kiln if using legacy inputs
-        var detailedMockInput = new ChamberKilnInput(); // uses default values
-        var calculated = CalculateDetailedChamber(detailedMockInput);
-        res.FuelCombustion = calculated.FuelCombustion;
-        res.HeatBalanceNoRecirculation = calculated.HeatBalanceNoRecirculation;
-        res.HeatBalanceWithRecirculation = calculated.HeatBalanceWithRecirculation;
-        res.Summary = calculated.Summary;
+        double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
+        double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);
+        double wOut = System.Math.Clamp(input.MoistureOutMassFraction, 0.0, 0.99);
+        double dryMass = wetFlow * (1.0 - wIn);
+        double removedMoisture = System.Math.Max(0.0, wetFlow * (wIn - wOut));
+        double fuelFlow = input.FuelMassFlowKgPerHour;
+
+        res.HeatBalanceNoRecirculation = new HeatBalanceTableResult
+        {
+            TotalHeat = new CombustionParameter(res.TotalInputKJPerHour, "кДж/ч", "", "Сумма Q"),
+            Items = res.Components.Select(c => new HeatBalanceItem(
+                c.Name,
+                c.Name,
+                c.ValueKJPerHour,
+                res.TotalInputKJPerHour > 0 ? (c.ValueKJPerHour / res.TotalInputKJPerHour) * 100.0 : 0.0
+            )).ToList()
+        };
+        res.HeatBalanceWithRecirculation = res.HeatBalanceNoRecirculation;
+
+        var summ = new ChamberSummaryResult();
+        summ.Efficiency = new SummaryMetric(res.Efficiency * 100.0, "%", "η", "КПД печи");
+        summ.FuelConsumption = new SummaryMetric(fuelFlow > 0 ? fuelFlow / 3600.0 : (res.TotalInputKJPerHour / (37222.40 * 3600.0)), "м³/с", "В", "Расход топлива");
+        summ.TotalFuelHeat = new SummaryMetric(res.TotalInputKJPerHour, "кДж/ч", "Qтоп", "Теплота топлива");
+        summ.HeatPerKgMoisture = new SummaryMetric(removedMoisture > 0 ? res.TotalInputKJPerHour / removedMoisture : 0.0, "кДж/кг", "qисп", "Расход теплоты на 1 кг влаги");
+        summ.RemovedMoisture = new SummaryMetric(System.Math.Round(removedMoisture, 2), "кг/ч", "Gвод", "Количество удалённой влаги");
+        summ.Productivity = new SummaryMetric(System.Math.Round(dryMass, 2), "кг/ч", "П", "Производительность по сухому материалу");
+        res.Summary = summ;
     }
 
     private static void PopulateDummyDrumSections(HeatBalanceResult res, DrumDryerInput input)
     {
-        var detailedMockInput = new DrumDryerInput();
-        var calculated = CalculateDetailedDrum(detailedMockInput);
-        res.FuelCombustion = calculated.FuelCombustion;
-        res.HeatBalanceNoRecirculation = calculated.HeatBalanceNoRecirculation;
-        res.HeatBalanceWithRecirculation = calculated.HeatBalanceWithRecirculation;
-        res.Summary = calculated.Summary;
+        double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
+        double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);
+        double wOut = System.Math.Clamp(input.MoistureOutMassFraction, 0.0, 0.99);
+        double dryMass = wetFlow * (1.0 - wIn);
+        double removedMoisture = System.Math.Max(0.0, wetFlow * (wIn - wOut));
+        double fuelFlow = input.FuelMassFlowKgPerHour;
+
+        res.HeatBalanceNoRecirculation = new HeatBalanceTableResult
+        {
+            TotalHeat = new CombustionParameter(res.TotalInputKJPerHour, "кДж/ч", "", "Сумма Q"),
+            Items = res.Components.Select(c => new HeatBalanceItem(
+                c.Name,
+                c.Name,
+                c.ValueKJPerHour,
+                res.TotalInputKJPerHour > 0 ? (c.ValueKJPerHour / res.TotalInputKJPerHour) * 100.0 : 0.0
+            )).ToList()
+        };
+        res.HeatBalanceWithRecirculation = res.HeatBalanceNoRecirculation;
+
+        var summ = new ChamberSummaryResult();
+        summ.Efficiency = new SummaryMetric(res.Efficiency * 100.0, "%", "η", "КПД барабана");
+        summ.FuelConsumption = new SummaryMetric(fuelFlow > 0 ? fuelFlow / 3600.0 : (res.TotalInputKJPerHour / (37222.40 * 3600.0)), "м³/с", "В", "Расход топлива");
+        summ.TotalFuelHeat = new SummaryMetric(res.TotalInputKJPerHour, "кДж/ч", "Qтоп", "Теплота топлива");
+        summ.HeatPerKgMoisture = new SummaryMetric(removedMoisture > 0 ? res.TotalInputKJPerHour / removedMoisture : 0.0, "кДж/кг", "qисп", "Расход теплоты на 1 кг влаги");
+        summ.RemovedMoisture = new SummaryMetric(System.Math.Round(removedMoisture, 2), "кг/ч", "Gвод", "Количество удалённой влаги");
+        summ.Productivity = new SummaryMetric(System.Math.Round(dryMass, 2), "кг/ч", "П", "Производительность по сухому материалу");
+        res.Summary = summ;
     }
 
     private static HeatBalanceResult CalculateDetailedConveyor(ConveyorKilnInput input)
@@ -700,8 +757,9 @@ public static class HeatBalanceCalculations
         fc.CompositionAlpha115.O2excess = new CombustionParameter(o2excess_pct_alpha115, "%", "VО₂изб", "O₂ избыточный");
 
         fc.CombustionHeat.LowerHeatValue = new CombustionParameter(Q_n_r, "кДж/м³", "Qₙ", "Низшая теплота сгорания");
-        fc.CombustionHeat.TheoreticalCombustionTemp = new CombustionParameter(1848.34, "°С", "tтα", "Теоретическая температура горения");
-        fc.CombustionHeat.BalanceCombustionTemp = new CombustionParameter(1825.53, "°С", "tбα", "Балансовая температура горения");
+        var (conveyorTт, conveyorTб) = CalculateCombustionTemperatures(Q_n_r, alpha, Lo, Va, t_v);
+        fc.CombustionHeat.TheoreticalCombustionTemp = new CombustionParameter(conveyorTт, "°С", "tтα", "Теоретическая температура горения");
+        fc.CombustionHeat.BalanceCombustionTemp = new CombustionParameter(conveyorTб, "°С", "tбα", "Балансовая температура горения");
 
         // 3. Heat calculations
         double W_isp = G_sm * (W1 / (100.0 - W1) - W2 / (100.0 - W2));
@@ -811,20 +869,35 @@ public static class HeatBalanceCalculations
         return result;
     }
 
-    private static void PopulateDummyConveyorSections(HeatBalanceResult res, ConveyorKilnInput input)
+        private static void PopulateDummyConveyorSections(HeatBalanceResult res, ConveyorKilnInput input)
     {
-        var detailedMockInput = new ConveyorKilnInput
+        double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
+        double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);
+        double wOut = System.Math.Clamp(input.MoistureOutMassFraction, 0.0, 0.99);
+        double dryMass = wetFlow * (1.0 - wIn);
+        double removedMoisture = System.Math.Max(0.0, wetFlow * (wIn - wOut));
+        double fuelFlow = input.FuelMassFlowKgPerHour;
+
+        res.HeatBalanceNoRecirculation = new HeatBalanceTableResult
         {
-            MaterialParameters = new ConveyorMaterialParameters(),
-            TransportParameters = new ConveyorTransportParameters(),
-            CombustionParameters = new ConveyorCombustionParameters(),
-            GeometryParameters = new ConveyorGeometryParameters()
+            TotalHeat = new CombustionParameter(res.TotalInputKJPerHour, "кДж/ч", "", "Сумма Q"),
+            Items = res.Components.Select(c => new HeatBalanceItem(
+                c.Name,
+                c.Name,
+                c.ValueKJPerHour,
+                res.TotalInputKJPerHour > 0 ? (c.ValueKJPerHour / res.TotalInputKJPerHour) * 100.0 : 0.0
+            )).ToList()
         };
-        var calculated = CalculateDetailedConveyor(detailedMockInput);
-        res.FuelCombustion = calculated.FuelCombustion;
-        res.HeatBalanceNoRecirculation = calculated.HeatBalanceNoRecirculation;
-        res.HeatBalanceWithRecirculation = calculated.HeatBalanceWithRecirculation;
-        res.Summary = calculated.Summary;
+        res.HeatBalanceWithRecirculation = res.HeatBalanceNoRecirculation;
+
+        var summ = new ChamberSummaryResult();
+        summ.Efficiency = new SummaryMetric(res.Efficiency * 100.0, "%", "η", "КПД конвейерной печи");
+        summ.FuelConsumption = new SummaryMetric(fuelFlow > 0 ? fuelFlow / 3600.0 : (res.TotalInputKJPerHour / (37222.40 * 3600.0)), "м³/с", "В", "Расход топлива");
+        summ.TotalFuelHeat = new SummaryMetric(res.TotalInputKJPerHour, "кДж/ч", "Qтоп", "Теплота топлива");
+        summ.HeatPerKgMoisture = new SummaryMetric(removedMoisture > 0 ? res.TotalInputKJPerHour / removedMoisture : 0.0, "кДж/кг", "qисп", "Расход теплоты на 1 кг влаги");
+        summ.RemovedMoisture = new SummaryMetric(System.Math.Round(removedMoisture, 2), "кг/ч", "Gвод", "Количество удалённой влаги");
+        summ.Productivity = new SummaryMetric(System.Math.Round(dryMass, 2), "кг/ч", "П", "Производительность по сухому материалу");
+        res.Summary = summ;
     }
 
     private static HeatBalanceResult CalculateDetailedElectric(ElectricKilnInput input)
@@ -926,40 +999,33 @@ public static class HeatBalanceCalculations
         return result;
     }
 
-    private static void PopulateDummyElectricSections(HeatBalanceResult res, ElectricKilnInput input)
+        private static void PopulateDummyElectricSections(HeatBalanceResult res, ElectricKilnInput input)
     {
-        double power = input.ElectricPowerKw > 0 ? input.ElectricPowerKw : 100.0;
-        double totalInput = power * 3600.0;
+        double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
+        double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);
+        double wOut = System.Math.Clamp(input.MoistureOutMassFraction, 0.0, 0.99);
+        double dryMass = wetFlow * (1.0 - wIn);
+        double removedMoisture = System.Math.Max(0.0, wetFlow * (wIn - wOut));
+        double power = input.ElectricPowerKw > 0 ? input.ElectricPowerKw : (res.TotalInputKJPerHour / 3600.0);
 
-        var detailedMockInput = new ElectricKilnInput
+        res.HeatBalanceNoRecirculation = new HeatBalanceTableResult
         {
-            MaterialParameters = new ElectricMaterialParameters
-            {
-                DryMass = 1000,
-                InitialMoisture = 10,
-                FinalMoisture = 2,
-                InitialTemp = 15,
-                FinalTemp = 90,
-                HeatCapacity = 1.2
-            },
-            ElectricalParameters = new ElectricalParameters
-            {
-                ElectricPower = power,
-                EfficiencyHEAT = 0.96
-            },
-            VentilationParameters = new ElectricVentilationParameters
-            {
-                AirFlowRate = 500,
-                InletAirTemp = 20,
-                OutletAirTemp = 130,
-                AirHeatCapacity = 1.32
-            },
-            GeometryParameters = new ElectricGeometryParameters()
+            TotalHeat = new CombustionParameter(res.TotalInputKJPerHour, "кДж/ч", "", "Сумма Q"),
+            Items = res.Components.Select(c => new HeatBalanceItem(
+                c.Name,
+                c.Name,
+                c.ValueKJPerHour,
+                res.TotalInputKJPerHour > 0 ? (c.ValueKJPerHour / res.TotalInputKJPerHour) * 100.0 : 0.0
+            )).ToList()
         };
 
-        var calculated = CalculateDetailedElectric(detailedMockInput);
-        res.HeatBalanceNoRecirculation = calculated.HeatBalanceNoRecirculation;
-        res.Summary = calculated.Summary;
+        var summ = new ChamberSummaryResult();
+        summ.Efficiency = new SummaryMetric(res.Efficiency * 100.0, "%", "η", "Энергетический КПД печи");
+        summ.TotalFuelHeat = new SummaryMetric(res.TotalInputKJPerHour, "кДж/ч", "Q_прих", "Подведенная электроэнергия");
+        summ.HeatPerKgMoisture = new SummaryMetric(removedMoisture > 0 ? power / removedMoisture : 0.0, "кВт·ч/кг", "q_эл", "Удельный расход электроэнергии");
+        summ.RemovedMoisture = new SummaryMetric(System.Math.Round(removedMoisture, 2), "кг/ч", "W_исп", "Масса испаренной влаги");
+        summ.Productivity = new SummaryMetric(System.Math.Round(dryMass, 2), "кг/ч", "G_см", "Производительность по сухому материалу");
+        res.Summary = summ;
     }
 }
 

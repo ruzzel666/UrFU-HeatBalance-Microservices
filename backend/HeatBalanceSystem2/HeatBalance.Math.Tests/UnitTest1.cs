@@ -242,4 +242,136 @@ public class UnitTest1
         Assert.NotNull(result.HeatBalanceWithRecirculation);
         Assert.NotNull(result.Summary);
     }
+
+    [Fact]
+    public void DrumDryer_Detailed_StandardInputs_CalculatesAnalyticalBalance()
+    {
+        var input = new DrumDryerInput
+        {
+            DryMaterialMass = 8000,
+            InitialMoisture = 12,
+            FinalMoisture = 2,
+            InitialMaterialTemp = 15,
+            MaterialBulkDensity = 1400,
+            MaterialHeatCapacity = 0.84,
+            AirFlowCoefficient = 1.15,
+            AirTemperature = 20,
+            DryingAgentTempIn = 600,
+            DryingAgentTempOut = 120,
+            RecirculateTemp = 180,
+            DeltaAlpha = 0.25,
+            DrumDiameter = 2.0,
+            DrumLength = 12.0,
+            DrumWallThickness = 0.012,
+            InsulationThickness = 0.05,
+            DrumInclination = 3,
+            FillFactor = 0.15,
+            DryingTime = 3600,
+            RotationSpeed = 3,
+            MaterialFeedRate = 0.5
+        };
+
+        var result = HeatBalanceCalculations.Calculate(input);
+
+        Assert.Equal(DryerUnitType.DrumDryer, result.UnitType);
+        Assert.NotNull(result.Summary);
+        Assert.NotNull(result.FuelCombustion);
+        Assert.NotNull(result.HeatBalanceNoRecirculation);
+        Assert.NotNull(result.HeatBalanceWithRecirculation);
+
+        // Analytical removed moisture: 8000 * (12 - 2) / 100 = 800 kg
+        Assert.Equal(800.0, result.Summary.RemovedMoisture.Value);
+
+        // Q1 = 800 * 2257 + 8000 * 0.84 * (120 - 15) = 1805600 + 705600 = 2511200 kJ
+        Assert.Equal(2511200.0, result.UsefulHeatKJPerHour);
+
+        // КПД положительный и физически адекватный
+        Assert.True(result.Efficiency > 0.10 && result.Efficiency < 0.50);
+
+        // Топливо и сумма тепла
+        Assert.True(result.TotalInputKJPerHour > result.UsefulHeatKJPerHour);
+        Assert.True(result.Summary.FuelConsumption.Value > 0);
+
+        // Сумма элементов баланса совпадает с TotalHeat
+        var sumItems = result.HeatBalanceNoRecirculation.Items.Sum(x => x.Value);
+        Assert.InRange(sumItems, result.HeatBalanceNoRecirculation.TotalHeat.Value - 1.0, result.HeatBalanceNoRecirculation.TotalHeat.Value + 1.0);
+    }
+
+    [Fact]
+    public void DrumDryer_Detailed_DynamicInputs_ScalesAnalytically()
+    {
+        var input = new DrumDryerInput
+        {
+            DryMaterialMass = 15000,
+            InitialMoisture = 16,
+            FinalMoisture = 4,
+            InitialMaterialTemp = 10,
+            DryingAgentTempOut = 110,
+            MaterialHeatCapacity = 0.90,
+            DryingTime = 7200
+        };
+
+        var result = HeatBalanceCalculations.Calculate(input);
+
+        // Analytical removed moisture: 15000 * (16 - 4) / 100 = 1800 kg
+        Assert.Equal(1800.0, result.Summary.RemovedMoisture.Value);
+
+        // Q1 = 1800 * 2257 + 15000 * 0.90 * (110 - 10) = 4062600 + 1350000 = 5412600 kJ
+        Assert.Equal(5412600.0, result.UsefulHeatKJPerHour);
+        Assert.Equal(System.Math.Round(15000.0 / 7200.0, 4), result.Summary.Productivity.Value);
+    }
+
+    [Fact]
+    public void CombustionTemperatures_DynamicCalculation_AdaptsToExcessAir()
+    {
+        double qLow = 37222.40;
+        double theoreticalAir = 9.871665;
+        double airTemp = 20.0;
+
+        // alpha = 1.05
+        double va105 = 1.067409 + 2.033991 + 0.03 + 1.05 * 3.76 * 2.073879 + 0.05 * 2.073879;
+        var (tTheor105, tBal105) = HeatBalanceCalculations.CalculateCombustionTemperatures(qLow, 1.05, theoreticalAir, va105, airTemp);
+
+        // alpha = 1.35
+        double va135 = 1.067409 + 2.033991 + 0.03 + 1.35 * 3.76 * 2.073879 + 0.35 * 2.073879;
+        var (tTheor135, tBal135) = HeatBalanceCalculations.CalculateCombustionTemperatures(qLow, 1.35, theoreticalAir, va135, airTemp);
+
+        // Термодинамический закон: при повышении избытка воздуха температура горения снижается
+        Assert.True(tTheor105 > tTheor135);
+        Assert.True(tBal105 > tBal135);
+
+        // Ни одно из значений не должно быть жестко зашитой константой 1848.34
+        Assert.NotEqual(1848.34, tTheor105);
+        Assert.NotEqual(1848.34, tTheor135);
+    }
+
+    [Fact]
+    public void LegacyModes_PopulateCompatibilitySections_ReflectsUserInput()
+    {
+        var input = new ChamberKilnInput
+        {
+            WetMaterialMassFlowKgPerHour = 2500,
+            MoistureInMassFraction = 0.20,
+            MoistureOutMassFraction = 0.04,
+            MaterialTempInC = 15,
+            MaterialTempOutC = 95,
+            FuelLowerHeatingValueKJPerKg = 42000,
+            FuelMassFlowKgPerHour = 50,
+            HeatLossFraction = 0.15
+        };
+
+        var result = HeatBalanceCalculations.Calculate(input);
+
+        Assert.NotNull(result.Summary);
+        Assert.NotNull(result.HeatBalanceNoRecirculation);
+
+        // Влага: 2500 * (0.20 - 0.04) = 400 кг/ч
+        Assert.Equal(400.0, result.Summary.RemovedMoisture.Value);
+
+        // Сухой материал: 2500 * (1 - 0.20) = 2000 кг/ч
+        Assert.Equal(2000.0, result.Summary.Productivity.Value);
+
+        // Расход топлива в Summary соответствует входному расходу: 50 / 3600 м3/с
+        Assert.Equal(System.Math.Round(50.0 / 3600.0, 5), System.Math.Round(result.Summary.FuelConsumption.Value, 5));
+    }
 }

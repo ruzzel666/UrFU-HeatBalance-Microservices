@@ -89,6 +89,7 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
             // 5. Publish SaveRunCommand to record the calculation in RunService
             var runId = Guid.NewGuid();
             var runOwnerId = !string.IsNullOrWhiteSpace(device.OwnerId) ? device.OwnerId : dataset.OwnerId;
+            bool publishedViaBus = false;
             try
             {
                 await context.Publish(new SaveRunCommand
@@ -100,14 +101,18 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
                     OutputJson = outputJson,
                     Efficiency = efficiency
                 });
+                publishedViaBus = true;
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Could not publish SaveRunCommand via message bus.");
+                _logger.LogWarning(ex, "Could not publish SaveRunCommand via message bus. Falling back to HTTP.");
             }
 
-            // Direct HTTP save as reliable fallback
-            await _runApiClient.SaveRunAsync(device.DatasetId, runOwnerId, outputJson);
+            // Direct HTTP save ONLY as fallback when bus failed or wasn't available
+            if (!publishedViaBus)
+            {
+                await _runApiClient.SaveRunAsync(device.DatasetId, runOwnerId, outputJson);
+            }
 
             // 6. Update log status to success
             log.Status = TelemetryStatus.Success;
