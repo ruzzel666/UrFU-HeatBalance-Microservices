@@ -7,7 +7,7 @@ namespace HeatBalance.DrumDryerService.Controllers;
 
 [ApiController]
 [Route("api/v1")]
-[AllowAnonymous]
+[Authorize(Policy = AuthPolicies.DrumCalculate)]
 public sealed class CalculateController : ControllerBase
 {
     [HttpPost("calculate")]

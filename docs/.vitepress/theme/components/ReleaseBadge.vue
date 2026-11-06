@@ -45,9 +45,9 @@ onBeforeUnmount(() => {
       @click="openModal"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"
-      title="Посмотреть список изменений релиза v1.6"
+      title="Посмотреть список изменений релиза v1.6.1"
     >
-      <span class="release-tag">v1.6</span>
+      <span class="release-tag">v1.6.1</span>
       <span class="release-title">Что нового в обновлении</span>
       <span class="release-arrow" aria-hidden="true">→</span>
     </button>
@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
             <div class="cl-header">
               <div class="cl-header-info">
                 <div class="cl-version-row">
-                  <span class="cl-version-badge">Релиз v1.6</span>
+                  <span class="cl-version-badge">Релиз v1.6.1</span>
                   <span class="cl-date">Ноябрь 2026</span>
                   <span class="cl-status">Актуальная версия</span>
                 </div>
@@ -92,6 +92,42 @@ onBeforeUnmount(() => {
 
             <!-- Тело модального окна со списком обновлений -->
             <div class="cl-body">
+              <!-- Раздел: Комплексное укрепление безопасности и чистка репозитория (Релиз v1.6.1) -->
+              <div class="cl-section" style="border: 1px solid rgba(232, 89, 12, 0.45); background: rgba(232, 89, 12, 0.04); border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;">
+                <div class="cl-section-header">
+                  <span class="cl-section-icon">🛡️</span>
+                  <h3 class="cl-section-title" style="color: #e8590c;">Комплексное укрепление безопасности и оптимизация репозитория (Релиз v1.6.1)</h3>
+                </div>
+                <ul class="cl-list">
+                  <li>
+                    <strong>Изоляция конфиденциальных секретов</strong>: все реальные учетные данные (пароли к СУБД PostgreSQL, приложению SMTP Mail.ru, seed-пароль администратора и межсервисный RunService-секрет) вынесены из репозитория и конфигурационных файлов <code>appsettings.json</code> в защищенные файлы окружения <code>.env</code>. Подготовлены шаблоны <code>.env.example</code> в корне проекта и <code>frontend/.env.example</code>.
+                  </li>
+                  <li>
+                    <strong>Глубокая Git-гигиена кодовой базы</strong>: из индекса контроля версий исключено более 14 000 служебных файлов (включая неиндексируемые зависимости документации <code>docs/node_modules</code>, служебные конфигурации IDE <code>.idea</code> и локальные SQLite-базы данных <code>App_Data/*.db</code>). Число отслеживаемых файлов сокращено с 14 366 до 300, а корневой <code>.gitignore</code> приведен к стандартам промышленной разработки.
+                  </li>
+                  <li>
+                    <strong>Ликвидация анонимного сохранения расчетов и защита от спуфинга</strong>: критический эндпоинт <code>/api/v1/runs/internal-save</code> переведен под обязательную авторизацию по scope-политике <code>runs:execute</code>. Реализована строгая валидация владения: обычные пользователи больше не могут подделать параметр <code>OwnerId</code> (он принудительно извлекается из валидированного JWT-токена <code>sub</code>). Передавать кастомный <code>OwnerId</code> разрешено только доверенным machine-клиентам и системным администраторам.
+                  </li>
+                  <li>
+                    <strong>Scope-авторизация 4 расчётных микросервисов</strong>: калькуляторы камерных, конвейерных, электрических печей и сушильного барабана переведены с <code>[AllowAnonymous]</code> на соответствующие политики авторизации (<code>conveyor:calculate</code>, <code>chamber:calculate</code>, <code>electric:calculate</code>, <code>drum:calculate</code>), заложенные в сервисные контракты.
+                  </li>
+                  <li>
+                    <strong>Ужесточение CORS-политики шлюза YARP</strong>: закрыта уязвимость произвольного Origin с учетными данными (<code>SetIsOriginAllowed(_ => true) + AllowCredentials</code>). Внедрен строгий белый список доверенных доменов (<code>heatbalance.ru</code>, <code>heatbalance.online</code>) и локальных сред разработки.
+                  </li>
+                  <li>
+                    <strong>Строгая валидация эмитента JWT-токенов (Issuer Validation)</strong>: в <code>JwtAuthExtensions</code> включена проверка доверенных эмитентов токенов (<code>ValidateIssuer = true</code>) для предотвращения межсайтовой подделки токенов авторизации.
+                  </li>
+                  <li>
+                    <strong>Защита от перебора паролей и брутфорса 2FA</strong>: включена блокировка учетных записей при повторных ошибках авторизации (<code>lockoutOnFailure: true</code>). Для двухфакторной аутентификации внедрен лимит в 5 попыток ввода кода: при его превышении сессия немедленно аннулируется, кэш очищается, а в Identity вызывается <code>AccessFailedAsync</code>.
+                  </li>
+                  <li>
+                    <strong>Маскирование токенов датчиков IoT</strong>: в контроллере устройств исключена утечка <code>AccessToken</code> при административном аудите чужих установок (токен маскируется звёздочками <code>******</code> и доступен только создателю устройства).
+                  </li>
+                  <li>
+                    <strong>Модернизация CI/CD и хранилища очередей</strong>: сборочный пайплайн GitHub Actions обновлен на .NET 10 SDK, а в Docker Compose добавлен постоянный именованный том <code>rabbitmq_data</code> для персистентности очередей телеметрии.
+                  </li>
+                </ul>
+              </div>
               <!-- Раздел 1: Тепловые карты печей в 2D и 3D -->
               <div class="cl-section">
                 <div class="cl-section-header">

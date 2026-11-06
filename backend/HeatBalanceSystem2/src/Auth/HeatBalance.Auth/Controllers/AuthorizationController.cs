@@ -115,7 +115,7 @@ public sealed class AuthorizationController : Controller
                 return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
             }
 
-            var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password!, lockoutOnFailure: false);
+            var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password!, lockoutOnFailure: true);
             if (!result.Succeeded)
             {
                 var properties = new AuthenticationProperties(new Dictionary<string, string?>
@@ -236,10 +236,23 @@ public sealed class AuthorizationController : Controller
 
                     if (!isCodeValid)
                     {
+                        storedChallenge.FailedAttempts++;
+                        if (storedChallenge.FailedAttempts >= 5)
+                        {
+                            _memoryCache.Remove($"2fa_login_challenge_{twoFactorToken}");
+                            _memoryCache.Remove($"2fa_login_email_code_{user.Id}");
+                            await _userManager.AccessFailedAsync(user);
+                            return BadRequest(new
+                            {
+                                error = "invalid_grant",
+                                error_description = "Превышено максимальное количество попыток ввода кода двухфакторной аутентификации (5). Сессия аннулирована, войдите снова."
+                            });
+                        }
+
                         return BadRequest(new
                         {
                             error = "invalid_grant",
-                            error_description = "Неверный код двухфакторной аутентификации. Проверьте введённые данные."
+                            error_description = $"Неверный код двухфакторной аутентификации. Осталось попыток: {5 - storedChallenge.FailedAttempts}."
                         });
                     }
 
@@ -558,6 +571,7 @@ public sealed class TwoFactorLoginChallenge
     public required string UserId { get; set; }
     public DateTime CreatedAt { get; set; }
     public required string PreferredMethod { get; set; }
+    public int FailedAttempts { get; set; } = 0;
 }
 
 public sealed class ResendTwoFactorEmailDto

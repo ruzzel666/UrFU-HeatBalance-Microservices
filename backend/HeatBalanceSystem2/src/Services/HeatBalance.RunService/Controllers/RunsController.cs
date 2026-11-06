@@ -168,14 +168,22 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpPost("internal-save")]
-    [AllowAnonymous]
+    [Authorize(Policy = AuthPolicies.RunsExecute)]
     public async Task<ActionResult<CalculationRunDto>> SaveInternal([FromBody] SaveInternalRunDto dto, CancellationToken ct)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var isMachine = string.IsNullOrEmpty(userId);
+        var isAdmin = User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin);
+
+        var ownerId = (!isMachine && !isAdmin) 
+            ? (userId ?? "anonymous") 
+            : (!string.IsNullOrWhiteSpace(dto.OwnerId) ? dto.OwnerId : (userId ?? "system"));
+
         var run = new CalculationRunEntity
         {
             Id = Guid.NewGuid(),
             InputDataSetId = dto.DatasetId,
-            OwnerId = !string.IsNullOrWhiteSpace(dto.OwnerId) ? dto.OwnerId : "system",
+            OwnerId = ownerId,
             ExecutedAt = DateTimeOffset.UtcNow,
             ResultJson = dto.OutputJson ?? "{}",
             Notes = dto.Notes ?? "IoT Automated Run"

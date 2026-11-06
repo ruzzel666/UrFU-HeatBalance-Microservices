@@ -7,7 +7,7 @@ namespace HeatBalance.ConveyorKilnService.Controllers;
 
 [ApiController]
 [Route("api/v1")]
-[AllowAnonymous]
+[Authorize(Policy = AuthPolicies.ConveyorCalculate)]
 public sealed class CalculateController : ControllerBase
 {
     [HttpPost("calculate")]

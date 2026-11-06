@@ -35,6 +35,14 @@ public sealed class DevicesController : ControllerBase
         }
 
         var devices = (await query.ToListAsync(ct)).OrderByDescending(x => x.CreatedAt).ToList();
+        // Mask AccessToken for non-owner inspection (e.g. when admin views all devices)
+        foreach (var d in devices)
+        {
+            if (d.OwnerId != userId)
+            {
+                d.AccessToken = "******";
+            }
+        }
         return Ok(devices);
     }
 

@@ -5,8 +5,8 @@ services:
     image: postgres:15-alpine
     container_name: heatbalance-db
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=hb_secure_pass_2026
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
       - POSTGRES_DB=heat_balance_auth
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -22,6 +22,8 @@ services:
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: heatbalance-rabbitmq
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
@@ -43,7 +45,7 @@ services:
     container_name: heatbalance-auth
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=postgres;Password=hb_secure_pass_2026
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
       - Services__Auth=http://auth:8080
       - Services__Gateway=http://gateway:8080
       - Services__DatasetService=http://dataset:8080
@@ -55,13 +57,16 @@ services:
       - Services__DrumDryer=http://drum:8080
       - Services__IoTService=http://iot:8080
       - Services__AnalyticsService=http://analytics:8080
-      - Email__SmtpHost=smtp.mail.ru
-      - Email__SmtpPort=465
-      - Email__SenderEmail=gnz29042003@mail.ru
-      - Email__SenderName=UrFU HeatBalance
-      - Email__Username=gnz29042003@mail.ru
-      - Email__Password=HegvOTN0dOSgcikcXtFB
-      - Email__EnableSsl=true
+      - Email__SmtpHost=${SMTP_HOST:-smtp.mail.ru}
+      - Email__SmtpPort=${SMTP_PORT:-465}
+      - Email__SenderEmail=${SMTP_SENDER_EMAIL:-gnz29042003@mail.ru}
+      - Email__SenderName=${SMTP_SENDER_NAME:-UrFU HeatBalance}
+      - Email__Username=${SMTP_USERNAME:-gnz29042003@mail.ru}
+      - Email__Password=${SMTP_PASSWORD:-}
+      - Email__EnableSsl=${SMTP_ENABLE_SSL:-true}
+      - Seed__AdminEmail=${ADMIN_SEED_EMAIL:-admin@example.com}
+      - Seed__AdminPassword=${ADMIN_SEED_PASSWORD:-Admin123$}
+      - Clients__RunService__Secret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
     ports:
       - "127.0.0.1:5001:8080"
     depends_on:
@@ -77,7 +82,7 @@ services:
     container_name: heatbalance-dataset
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=postgres;Password=hb_secure_pass_2026
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
       - Auth__Authority=http://auth:8080
       - ConnectionStrings__Redis=redis:6379
       - MessageBroker__Host=rabbitmq
@@ -161,6 +166,7 @@ services:
     environment:
       - Auth__Authority=http://auth:8080
       - MessageBroker__Host=rabbitmq
+      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
     ports:
       - "127.0.0.1:5200:8080"
     depends_on:
@@ -190,9 +196,10 @@ services:
     container_name: heatbalance-iot
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_iot;Username=postgres;Password=hb_secure_pass_2026
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_iot;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
       - Auth__Authority=http://auth:8080
       - MessageBroker__Host=rabbitmq
+      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
       - Services__Dataset=http://dataset:8080
       - Services__Furnaces__conveyor=http://conveyor:8080
       - Services__Furnaces__chamber=http://chamber:8080
@@ -219,6 +226,7 @@ services:
       - Services__IoTService=http://iot:8080
       - Services__DatasetService=http://dataset:8080
       - Auth__Authority=http://auth:8080
+      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
     ports:
       - "127.0.0.1:5007:8080"
     depends_on:
@@ -264,3 +272,4 @@ services:
 
 volumes:
   pgdata:
+  rabbitmq_data:

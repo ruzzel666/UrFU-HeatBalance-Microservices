@@ -179,7 +179,7 @@ public static class OpenIddictSeed
         await EnsureClientAsync(manager, new OpenIddictApplicationDescriptor
         {
             ClientId = AuthConstants.RunServiceClientId,
-            ClientSecret = AuthConstants.RunServiceClientSecret,
+            ClientSecret = config["Clients:RunService:Secret"] ?? AuthConstants.RunServiceClientSecret,
             ClientType = ClientTypes.Confidential,
             DisplayName = "HeatBalance Run Service",
             Permissions =

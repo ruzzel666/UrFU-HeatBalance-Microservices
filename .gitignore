@@ -1,19 +1,60 @@
-# SSH Keys & Private Certificates
+# .NET build and user artifacts
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Databases & local persistent storage
+App_Data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Node & Frontend dependencies / build artifacts
+node_modules/
+*/node_modules/
+docs/node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+dist/
+.vite/
+.vitepress/dist/
+.vitepress/cache/
+
+# Environment variables & local secrets
+.env
+.env.local
+.env.*.local
+frontend/.env
+frontend/.env.local
+!frontend/.env.example
+!.env.example
+
+# SSH Keys, Certificates & Secrets
 *.pem
 heatbalance.pem
 *.key
 *.csr
 *.der
 certificate*
-
-# SSL Certificates (Secrets)
 nginx/ssl/
+
+# IDE & Editor configurations
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
 
 # Python artifacts
 __pycache__/
 *.py[cod]
 generate_expert_system.py
-
-# Expert Systems & Excel Workbooks
-*.xlsm
-*.xlsx

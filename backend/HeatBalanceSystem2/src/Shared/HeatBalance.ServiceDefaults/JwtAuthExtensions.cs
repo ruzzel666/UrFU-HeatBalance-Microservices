@@ -18,8 +18,20 @@ public static class JwtAuthExtensions
             {
                 options.Authority = authority;
                 options.RequireHttpsMetadata = false;
+                options.TokenValidationParameters.ValidateIssuer = true;
+                options.TokenValidationParameters.ValidIssuers = new[]
+                {
+                    authority.TrimEnd('/'),
+                    "https://heatbalance.ru",
+                    "https://heatbalance.ru/",
+                    "http://auth:8080",
+                    "http://auth:8080/",
+                    "http://localhost:5001",
+                    "http://localhost:5001/",
+                    "http://127.0.0.1:5001",
+                    "http://127.0.0.1:5001/"
+                };
                 options.TokenValidationParameters.ValidateAudience = false;
-                options.TokenValidationParameters.ValidateIssuer = false;
                 options.TokenValidationParameters.NameClaimType = "sub";
                 options.TokenValidationParameters.RoleClaimType = "role";
             });

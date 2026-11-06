@@ -7,7 +7,7 @@ namespace HeatBalance.ChamberKilnService.Controllers;
 
 [ApiController]
 [Route("api/v1")]
-[AllowAnonymous]
+[Authorize(Policy = AuthPolicies.ChamberCalculate)]
 public sealed class CalculateController : ControllerBase
 {
     [HttpPost("calculate")]

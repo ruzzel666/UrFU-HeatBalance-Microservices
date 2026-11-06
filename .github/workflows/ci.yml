@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-backend:
-    name: Build & Test Backend (.NET 9)
+    name: Build & Test Backend (.NET 10)
     runs-on: ubuntu-latest
 
     steps:
@@ -18,7 +18,7 @@ jobs:
     - name: Setup .NET Core SDK
       uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: '9.0.x'
+        dotnet-version: '10.0.x'
 
     - name: Restore dependencies
       run: dotnet restore backend/HeatBalanceSystem2/HeatBalanceSystem.sln
