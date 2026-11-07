@@ -82,9 +82,10 @@ pipeline {
                 expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
             }
             steps {
-                echo 'Copying Nginx configuration to permanent location...'
+                echo 'Copying configuration files to permanent location...'
                 sh 'mkdir -p /var/lib/jenkins/app-config/nginx'
                 sh 'cp -rf nginx/nginx.conf /var/lib/jenkins/app-config/nginx/nginx.conf'
+                sh 'cp -f docker-compose.yml /var/lib/jenkins/app-config/docker-compose.yml'
                 
                 echo 'Ensuring environment configuration (.env)...'
                 sh '''

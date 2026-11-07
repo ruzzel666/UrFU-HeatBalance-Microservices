@@ -175,8 +175,12 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ConveyorKilnService/Dockerfile
     container_name: heatbalance-conveyor
+    environment:
+      - Auth__Authority=http://auth:8080
     ports:
       - "127.0.0.1:5101:8080"
+    depends_on:
+      - auth
     restart: unless-stopped
 
   chamber:
@@ -185,8 +189,12 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ChamberKilnService/Dockerfile
     container_name: heatbalance-chamber
+    environment:
+      - Auth__Authority=http://auth:8080
     ports:
       - "127.0.0.1:5102:8080"
+    depends_on:
+      - auth
     restart: unless-stopped
 
   electric:
@@ -195,8 +203,12 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ElectricKilnService/Dockerfile
     container_name: heatbalance-electric
+    environment:
+      - Auth__Authority=http://auth:8080
     ports:
       - "127.0.0.1:5103:8080"
+    depends_on:
+      - auth
     restart: unless-stopped
 
   drum:
@@ -205,8 +217,12 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.DrumDryerService/Dockerfile
     container_name: heatbalance-drum
+    environment:
+      - Auth__Authority=http://auth:8080
     ports:
       - "127.0.0.1:5104:8080"
+    depends_on:
+      - auth
     restart: unless-stopped
 
   run-service:
@@ -219,6 +235,11 @@ services:
       - Auth__Authority=http://auth:8080
       - MessageBroker__Host=rabbitmq
       - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
+      - Services__Dataset=http://dataset:8080
+      - Services__Furnaces__conveyor=http://conveyor:8080
+      - Services__Furnaces__chamber=http://chamber:8080
+      - Services__Furnaces__electric=http://electric:8080
+      - Services__Furnaces__drum=http://drum:8080
     ports:
       - "127.0.0.1:5200:8080"
     depends_on:
@@ -236,6 +257,9 @@ services:
     container_name: heatbalance-report
     environment:
       - Auth__Authority=http://auth:8080
+      - Services__Runs=http://run-service:8080
+      - Services__RunService=http://run-service:8080
+      - Services__Dataset=http://dataset:8080
     ports:
       - "127.0.0.1:5300:8080"
     depends_on:
@@ -255,6 +279,8 @@ services:
       - MessageBroker__Host=rabbitmq
       - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
       - Services__Dataset=http://dataset:8080
+      - Services__Runs=http://run-service:8080
+      - Services__RunService=http://run-service:8080
       - Services__Furnaces__conveyor=http://conveyor:8080
       - Services__Furnaces__chamber=http://chamber:8080
       - Services__Furnaces__electric=http://electric:8080
