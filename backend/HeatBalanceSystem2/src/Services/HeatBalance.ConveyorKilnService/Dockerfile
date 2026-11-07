@@ -23,4 +23,5 @@ RUN dotnet publish "HeatBalance.ConveyorKilnService.csproj" -c $BUILD_CONFIGURAT
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+USER app
 ENTRYPOINT ["dotnet", "HeatBalance.ConveyorKilnService.dll"]

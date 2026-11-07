@@ -23,4 +23,5 @@ RUN dotnet publish "HeatBalance.IoTService.csproj" -c $BUILD_CONFIGURATION -o /a
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+USER app
 ENTRYPOINT ["dotnet", "HeatBalance.IoTService.dll"]

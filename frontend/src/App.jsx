@@ -3,18 +3,29 @@ import { ConfigProvider, theme } from 'antd';
 import ruRU from 'antd/locale/ru_RU';
 import { createContext, useContext, useState, useEffect } from 'react';
 import MainLayout from './components/MainLayout/MainLayout';
-import HomePage from './pages/HomePage/HomePage';
-import ChamberFurnacePage from './pages/ChamberFurnace/ChamberFurnacePage';
-import ConveyorFurnacePage from './pages/ConveyorFurnace/ConveyorFurnacePage';
-import DrumDryerPage from './pages/DrumDryer/DrumDryerPage';
-import ElectricFurnacePage from './pages/ElectricFurnace/ElectricFurnacePage';
-import LoginPage from './pages/Login/LoginPage';
-import RegisterPage from './pages/Register/RegisterPage';
+import { lazy, Suspense } from 'react';
+import { Spin } from 'antd';
 import ProtectedRoute from './components/ProtectedRoute';
-import AdminPanel from './pages/AdminPanel/AdminPanel';
-import SettingsPage from './pages/Settings/SettingsPage';
-import IoTPanel from './pages/IoTPanel/IoTPanel';
 import { UnitsProvider } from './context/UnitsContext';
+
+// Dynamic code-splitting with React.lazy
+const HomePage = lazy(() => import('./pages/HomePage/HomePage'));
+const ChamberFurnacePage = lazy(() => import('./pages/ChamberFurnace/ChamberFurnacePage'));
+const ConveyorFurnacePage = lazy(() => import('./pages/ConveyorFurnace/ConveyorFurnacePage'));
+const DrumDryerPage = lazy(() => import('./pages/DrumDryer/DrumDryerPage'));
+const ElectricFurnacePage = lazy(() => import('./pages/ElectricFurnace/ElectricFurnacePage'));
+const LoginPage = lazy(() => import('./pages/Login/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/Register/RegisterPage'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel/AdminPanel'));
+const SettingsPage = lazy(() => import('./pages/Settings/SettingsPage'));
+const IoTPanel = lazy(() => import('./pages/IoTPanel/IoTPanel'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage/AnalyticsPage'));
+
+const PageLoader = () => (
+  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+    <Spin size="large" tip="Загрузка модуля..." />
+  </div>
+);
 
 export const ThemeContext = createContext({
   themeName: 'light',
@@ -97,7 +108,7 @@ const getAppTheme = (themeName) => {
   };
 };
 
-import AnalyticsPage from './pages/AnalyticsPage/AnalyticsPage';
+
 
 export default function App() {
   const [themeName, setThemeName] = useState(() => {
@@ -119,26 +130,28 @@ export default function App() {
     <ThemeContext.Provider value={{ themeName, setThemeName: handleThemeChange }}>
       <UnitsProvider>
         <ConfigProvider theme={getAppTheme(themeName)} locale={ruRU}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            
-            <Route element={
-              <ProtectedRoute>
-                <MainLayout />
-              </ProtectedRoute>
-            }>
-              <Route index element={<HomePage />} />
-              <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
-              <Route path="conveyor-furnace" element={<ConveyorFurnacePage />} />
-              <Route path="electric-furnace" element={<ElectricFurnacePage />} />
-              <Route path="drum-dryer" element={<DrumDryerPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="admin" element={<AdminPanel />} />
-              <Route path="iot" element={<IoTPanel />} />
-              <Route path="analytics" element={<AnalyticsPage />} />
-            </Route>
-          </Routes>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              
+              <Route element={
+                <ProtectedRoute>
+                  <MainLayout />
+                </ProtectedRoute>
+              }>
+                <Route index element={<HomePage />} />
+                <Route path="chamber-furnace" element={<ChamberFurnacePage />} />
+                <Route path="conveyor-furnace" element={<ConveyorFurnacePage />} />
+                <Route path="electric-furnace" element={<ElectricFurnacePage />} />
+                <Route path="drum-dryer" element={<DrumDryerPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="admin" element={<AdminPanel />} />
+                <Route path="iot" element={<IoTPanel />} />
+                <Route path="analytics" element={<AnalyticsPage />} />
+              </Route>
+            </Routes>
+          </Suspense>
         </ConfigProvider>
       </UnitsProvider>
     </ThemeContext.Provider>

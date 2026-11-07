@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.vscode
+*.md
+*.log
+docs
+backups
+App_Data
+**/bin/
+**/obj/
+**/node_modules/
+dist/
+build/
+.env*
+!frontend/.env.example
+!.env.example

@@ -23,4 +23,5 @@ RUN dotnet publish "HeatBalance.ChamberKilnService.csproj" -c $BUILD_CONFIGURATI
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+USER app
 ENTRYPOINT ["dotnet", "HeatBalance.ChamberKilnService.dll"]
