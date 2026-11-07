@@ -45,9 +45,9 @@ onBeforeUnmount(() => {
       @click="openModal"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"
-      title="Посмотреть список изменений релиза v1.6.1"
+      title="Посмотреть список изменений релиза v1.6.2"
     >
-      <span class="release-tag">v1.6.1</span>
+      <span class="release-tag">v1.6.2</span>
       <span class="release-title">Что нового в обновлении</span>
       <span class="release-arrow" aria-hidden="true">→</span>
     </button>
@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
             <div class="cl-header">
               <div class="cl-header-info">
                 <div class="cl-version-row">
-                  <span class="cl-version-badge">Релиз v1.6.1</span>
+                  <span class="cl-version-badge">Релиз v1.6.2</span>
                   <span class="cl-date">Ноябрь 2026</span>
                   <span class="cl-status">Актуальная версия</span>
                 </div>
@@ -92,6 +92,33 @@ onBeforeUnmount(() => {
 
             <!-- Тело модального окна со списком обновлений -->
             <div class="cl-body">
+                            <!-- Раздел: Инфраструктурная надежность, автоматический бэкап и наблюдаемость (Релиз v1.6.2) -->
+              <div class="cl-section" style="border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.04); border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;">
+                <div class="cl-section-header">
+                  <span class="cl-section-icon">🚀</span>
+                  <h3 class="cl-section-title" style="color: #10b981;">Инфраструктурная надежность, автоматический бэкап и наблюдаемость (Релиз v1.6.2)</h3>
+                </div>
+                <ul class="cl-list">
+                  <li>
+                    <strong>Автоматизированное резервное копирование PostgreSQL</strong>: развернут специализированный контейнер-sidecar <code>postgres-backup</code> на базе <code>postgres:15-alpine</code> с регулярным расписанием (ежедневно), компрессией в <code>gzip</code>, сохранением в постоянный каталог <code>./backups/postgres</code> и циклической ротацией (сохраняются последние 14 дампов).
+                  </li>
+                  <li>
+                    <strong>Аварийный бэкап в CI/CD пайплайне Jenkins</strong>: в сборочный сценарий <code>Jenkinsfile</code> встроен обязательный шаг создания снапшота всех баз данных непосредственно перед перезапуском стека контейнеров (<code>docker compose down</code>), что гарантирует полную сохранность технологических данных при релизах.
+                  </li>
+                  <li>
+                    <strong>Docker Healthchecks и защита от циклических сбоев</strong>: для ключевых узлов инфраструктуры (PostgreSQL, Redis, RabbitMQ) внедрены нативные проверки работоспособности (<code>pg_isready</code>, <code>redis-cli ping</code>, <code>rabbitmq-diagnostics ping</code>). Все зависимые микросервисы переведены на запуск по условию <code>condition: service_healthy</code>, исключая аварийные падения при холодном старте.
+                  </li>
+                  <li>
+                    <strong>Глубокая наблюдаемость (Observability) и аудит доступности СУБД</strong>: эндпоинты <code>/health</code> микросервисов <code>Auth</code>, <code>DatasetService</code> и <code>IoTService</code> переведены на реальную валидацию соединения с базой через <code>CanConnectAsync()</code>. В случае потери связи с СУБД сервис честно возвращает код ошибки <code>503 Service Unavailable</code> вместо фиктивного <code>200 OK</code>.
+                  </li>
+                  <li>
+                    <strong>Двойная маршрутизация YARP Gateway (Dual Route Aliases)</strong>: конфигурация обратного прокси YARP расширена поддержкой параллельных маршрутов <code>/api/{service}/...</code> и <code>/api/v1/{service}/...</code> для всех 9 сервисов, предотвращая ошибки 404 при интеграции внешних MES-систем и сторонних клиентов.
+                  </li>
+                  <li>
+                    <strong>Синхронизация документации API и curl-примеров</strong>: актуализирована топология сетевых портов микросервисов (Auth :5001, Dataset :5100, Run :5200, Report :5300, Conveyor :5101, Chamber :5102, Electric :5103, Drum :5104, IoT :5400, Analytics :5007), а все примеры запросов в спецификациях API переведены на реальный продуктовый домен <code>heatbalance.ru</code>.
+                  </li>
+                </ul>
+              </div>
               <!-- Раздел: Комплексное укрепление безопасности и чистка репозитория (Релиз v1.6.1) -->
               <div class="cl-section" style="border: 1px solid rgba(232, 89, 12, 0.45); background: rgba(232, 89, 12, 0.04); border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;">
                 <div class="cl-section-header">

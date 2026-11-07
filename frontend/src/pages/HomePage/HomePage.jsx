@@ -476,7 +476,7 @@ export default function HomePage() {
         <div className="hero-glow" />
         <div className="hero-content">
           <Tag color="volcano" className="hero-tag">
-            v1.6.1 · Микросервисная архитектура
+            v1.6.2 · Микросервисная архитектура
           </Tag>
           <Title level={1} className="hero-title">
             Расчёт теплотехнических
