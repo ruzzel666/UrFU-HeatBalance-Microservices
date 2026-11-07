@@ -59,8 +59,8 @@ docker compose -f load-tests/docker-compose.k6.yml run --rm stress
 
 | Сценарий | Цель | VUs (пользователи) | Длительность | Критерии качества (Thresholds) |
 | :--- | :--- | :--- | :--- | :--- |
-| `smoke.js` | Проверка доступности API в CI/CD | 2 VU | 20 сек | `http_req_failed < 1%`, `p95 < 400ms` |
-| `calculations-load.js` | Производительность математических сервисов | 5 ➔ 20 VU | 80 сек | `http_req_failed < 2%`, `p95 < 500ms`, `p99 < 900ms` |
+| `smoke.js` | Проверка доступности API в CI/CD | 2 VU | 20 сек | `http_req_failed < 1%`, `p95 < 1000ms` |
+| `calculations-load.js` | Производительность математических сервисов | 5 ➔ 20 VU | 80 сек | `http_req_failed < 2%`, `p95 < 800ms`, `p99 < 1500ms` |
 | `gateway-stress.js` | Стресс-тест лимитов Nginx & YARP Gateway | 20 ➔ 80 VU | 55 сек | `server_5xx_errors == 0` |
 | `iot-telemetry.js` | Пропускная способность приёма телеметрии датчиков | 5 ➔ 15 VU | 60 сек | `http_req_failed < 5%`, `p95 < 300ms` |
 

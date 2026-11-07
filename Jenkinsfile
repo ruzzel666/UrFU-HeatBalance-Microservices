@@ -133,7 +133,7 @@ pipeline {
             }
             steps {
                 echo 'Waiting for deployed microservices to stabilize...'
-                sh 'sleep 5'
+                sh 'sleep 12'
                 
                 echo 'Running automated k6 smoke test suite against microservices stack...'
                 sh '''

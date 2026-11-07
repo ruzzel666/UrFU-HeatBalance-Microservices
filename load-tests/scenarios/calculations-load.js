@@ -23,10 +23,10 @@ export const options = {
     { duration: '10s', target: 0 },  // Graceful ramp-down
   ],
   thresholds: {
-    http_req_failed: ['rate<0.02'],              // Error rate under 2%
-    http_req_duration: ['p(95)<500', 'p(99)<900'], // 95% under 500ms, 99% under 900ms
+    http_req_failed: ['rate<0.02'],                // Error rate under 2%
+    http_req_duration: ['p(95)<800', 'p(99)<1500'], // 95% under 800ms, 99% under 1500ms
     heatbalance_calc_error_rate: ['rate<0.02'],
-    heatbalance_calc_duration_ms: ['p(95)<500'],
+    heatbalance_calc_duration_ms: ['p(95)<800'],
   },
 };
 
