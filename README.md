@@ -134,18 +134,23 @@
    git clone https://github.com/ruzzel666/UrFU-HeatBalance-Microservices.git
    cd UrFU-HeatBalance-Microservices
    ```
-2. Соберите и запустите контейнеры в фоновом режиме:
+2. Настройте файл переменных окружения:
+   ```bash
+   cp .env.example .env
+   # Задайте надежные пароли для POSTGRES_PASSWORD, ADMIN_SEED_PASSWORD, RUN_SERVICE_SECRET и SMTP
+   ```
+3. Соберите и запустите контейнеры в фоновом режиме:
    ```bash
    docker compose up --build -d
    ```
-3. Сервисы станут доступны по адресам:
+4. Сервисы станут доступны по адресам:
    * **Веб-интерфейс платформы**: [http://localhost](http://localhost) (или [http://localhost:3000](http://localhost:3000))
    * **Портал документации (VitePress)**: [http://localhost/docs](http://localhost/docs) (или [https://heatbalance.online](https://heatbalance.online))
    * **Шлюз API (YARP Gateway)**: [http://localhost:5000](http://localhost:5000)
    * **Сервер аутентификации (Auth)**: [http://localhost:5001](http://localhost:5001)
    * **RabbitMQ Management UI**: [http://localhost:15672](http://localhost:15672) *(гость: `guest` / `guest`)*
    * **Redis Cache**: `localhost:6379`
-   * **PostgreSQL СУБД**: `localhost:5432` *(пользователь: `postgres`, пароль: `hb_secure_pass_2026`)*
+   * **PostgreSQL СУБД**: `localhost:5432` *(пользователь: `postgres`, пароль: задается в `.env`)*
 
 ---
 

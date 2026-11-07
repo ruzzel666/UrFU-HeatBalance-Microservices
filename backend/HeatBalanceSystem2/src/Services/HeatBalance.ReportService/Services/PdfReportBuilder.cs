@@ -46,8 +46,13 @@ public sealed class RunApiClient
     {
         var baseUrl = _configuration["Services:Runs"] ?? "http://localhost:5200";
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAccessToken);
-        return await client.GetFromJsonAsync<CalculationRunDto>($"{baseUrl.TrimEnd('/')}/api/v1/runs/{runId}", ct)
+
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+        return await client.GetFromJsonAsync<CalculationRunDto>($"{baseUrl.TrimEnd('/')}/api/v1/runs/{runId}", linkedCts.Token)
                ?? throw new InvalidOperationException("Run not found.");
     }
 }
@@ -67,8 +72,13 @@ public sealed class DatasetApiClient
     {
         var baseUrl = _configuration["Services:Dataset"] ?? "http://localhost:5100";
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAccessToken);
-        return await client.GetFromJsonAsync<DatasetDto>($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{datasetId}", ct)
+
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+        return await client.GetFromJsonAsync<DatasetDto>($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{datasetId}", linkedCts.Token)
                ?? throw new InvalidOperationException("Dataset not found.");
     }
 }

@@ -42,17 +42,21 @@ public sealed class FurnaceCalculationClient
 
         var token = await _tokenProvider.GetTokenAsync(ct);
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
         using var content = new StringContent(inputJson, System.Text.Encoding.UTF8, "application/json");
-        var response = await client.PostAsync($"{baseUrl.TrimEnd('/')}/api/v1/calculate", content, ct);
+        var response = await client.PostAsync($"{baseUrl.TrimEnd('/')}/api/v1/calculate", content, linkedCts.Token);
         if (!response.IsSuccessStatusCode)
         {
-            var error = await response.Content.ReadAsStringAsync(ct);
+            var error = await response.Content.ReadAsStringAsync(linkedCts.Token);
             throw new InvalidOperationException($"Furnace service error ({response.StatusCode}): {error}");
         }
 
         // Return the exact JSON string
-        return await response.Content.ReadAsStringAsync(ct);
+        return await response.Content.ReadAsStringAsync(linkedCts.Token);
     }
 }

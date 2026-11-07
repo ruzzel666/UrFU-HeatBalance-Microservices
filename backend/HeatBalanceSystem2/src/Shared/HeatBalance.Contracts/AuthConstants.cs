@@ -5,7 +5,7 @@ public static class AuthConstants
     public const string ApiAudience = "heatbalance-api";
     public const string WebClientId = "heatbalance-web";
     public const string RunServiceClientId = "heatbalance-run-service";
-    public const string RunServiceClientSecret = "run-service-secret-dev";
+    public const string RunServiceClientSecret = ""; // Must be set via configuration / environment
 
     public const string AdminRole = "Admin";
 

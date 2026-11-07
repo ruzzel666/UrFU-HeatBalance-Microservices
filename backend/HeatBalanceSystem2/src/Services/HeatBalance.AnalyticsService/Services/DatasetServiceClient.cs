@@ -27,6 +27,7 @@ public sealed class DatasetServiceClient
     {
         var baseUrl = _configuration["Services:DatasetService"] ?? _configuration["Services:Dataset"] ?? "http://localhost:5100";
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         
         if (!string.IsNullOrEmpty(userToken))
         {
@@ -41,7 +42,10 @@ public sealed class DatasetServiceClient
 
         try
         {
-            var result = await client.GetFromJsonAsync<List<DatasetDto>>($"{baseUrl.TrimEnd('/')}/api/v1/datasets", ct);
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+            var result = await client.GetFromJsonAsync<List<DatasetDto>>($"{baseUrl.TrimEnd('/')}/api/v1/datasets", linkedCts.Token);
             return result ?? new List<DatasetDto>();
         }
         catch (Exception ex)

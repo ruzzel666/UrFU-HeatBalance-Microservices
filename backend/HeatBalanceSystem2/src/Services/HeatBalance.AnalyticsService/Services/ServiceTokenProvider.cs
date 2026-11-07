@@ -46,28 +46,22 @@ public sealed class ServiceTokenProvider
                     ["scope"] = string.Join(' ', AuthConstants.RunServiceScopes)
                 }), linkedCts.Token);
 
-            if (response.IsSuccessStatusCode)
-            {
-                var payload = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: linkedCts.Token);
-                if (payload != null && !string.IsNullOrEmpty(payload.AccessToken))
-                {
-                    _cachedToken = payload.AccessToken;
-                    _expiresAt = DateTimeOffset.UtcNow.AddSeconds(payload.ExpiresIn > 0 ? payload.ExpiresIn : 3600);
-                    return _cachedToken;
-                }
-            }
-            else
-            {
-                var errorBody = await response.Content.ReadAsStringAsync(linkedCts.Token);
-                _logger.LogWarning("Failed to retrieve service token from {Authority}. Status: {StatusCode}, Body: {Error}", authority, response.StatusCode, errorBody);
-            }
+            response.EnsureSuccessStatusCode();
+            var payload = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: linkedCts.Token)
+                          ?? throw new InvalidOperationException("Token response from Auth is empty.");
+
+            if (string.IsNullOrEmpty(payload.AccessToken))
+                throw new InvalidOperationException("Access token received from Auth is null or empty.");
+
+            _cachedToken = payload.AccessToken;
+            _expiresAt = DateTimeOffset.UtcNow.AddSeconds(payload.ExpiresIn > 0 ? payload.ExpiresIn : 3600);
+            return _cachedToken;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Exception while requesting service token from {Authority}", authority);
+            _logger.LogError(ex, "Failed to retrieve Analytics service token from {Authority}", authority);
+            throw;
         }
-
-        return string.Empty;
     }
 
     private sealed class TokenResponse

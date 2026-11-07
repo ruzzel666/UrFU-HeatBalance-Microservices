@@ -12,7 +12,10 @@ var connectionString = builder.Configuration.GetConnectionString("Runs")
 Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
 
 builder.Services.AddDbContext<RunDbContext>(options => options.UseSqlite(connectionString));
-builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddSingleton<ServiceTokenProvider>();
 builder.Services.AddScoped<FurnaceCalculationClient>();
 builder.Services.AddScoped<DatasetApiClient>();
@@ -47,6 +50,7 @@ builder.Services.AddMassTransit(x =>
     }
 });
 
+builder.Services.AddHealthChecks().AddCheck<RunDbHealthCheck>("database");
 builder.Services.AddHeatBalanceApiDefaults();
 builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
 
@@ -61,3 +65,16 @@ using (var scope = app.Services.CreateScope())
 app.UseHeatBalanceApiDefaults();
 app.MapGet("/", () => Results.Ok(new { service = "runs" }));
 app.Run();
+
+public class RunDbHealthCheck(RunDbContext db) : Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck
+{
+    public async Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult> CheckHealthAsync(
+        Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext context, 
+        CancellationToken cancellationToken = default)
+    {
+        var canConnect = await db.Database.CanConnectAsync(cancellationToken);
+        return canConnect 
+            ? Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("Runs DB connected") 
+            : Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("Cannot connect to runs database");
+    }
+}

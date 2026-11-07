@@ -28,6 +28,7 @@ public sealed class RunServiceClient
     {
         var baseUrl = _configuration["Services:RunService"] ?? "http://127.0.0.1:5200";
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         
         if (!string.IsNullOrEmpty(userToken))
         {
@@ -42,7 +43,10 @@ public sealed class RunServiceClient
 
         try
         {
-            var result = await client.GetFromJsonAsync<List<CalculationRunDto>>($"{baseUrl.TrimEnd('/')}/api/v1/runs", ct);
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+            var result = await client.GetFromJsonAsync<List<CalculationRunDto>>($"{baseUrl.TrimEnd('/')}/api/v1/runs", linkedCts.Token);
             return result ?? new List<CalculationRunDto>();
         }
         catch (Exception ex)

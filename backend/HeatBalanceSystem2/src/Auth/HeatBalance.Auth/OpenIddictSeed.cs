@@ -112,22 +112,37 @@ public static class OpenIddictSeed
 
         var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
         var adminEmail = config["Seed:AdminEmail"] ?? "admin@example.com";
-        var adminPassword = config["Seed:AdminPassword"] ?? "Admin123$";
+        var adminPassword = config["Seed:AdminPassword"];
 
         var adminUser = await userManager.FindByEmailAsync(adminEmail);
         if (adminUser is null)
         {
-            adminUser = new ApplicationUser
+            if (string.IsNullOrWhiteSpace(adminPassword))
             {
-                UserName = adminEmail,
-                Email = adminEmail,
-                EmailConfirmed = true,
-                DisplayName = "Administrator"
-            };
-            await userManager.CreateAsync(adminUser, adminPassword);
+                logger.LogWarning("Seed:AdminPassword is not configured. Administrator account '{Email}' will not be seeded automatically without an explicit password.", adminEmail);
+            }
+            else
+            {
+                adminUser = new ApplicationUser
+                {
+                    UserName = adminEmail,
+                    Email = adminEmail,
+                    EmailConfirmed = true,
+                    DisplayName = "Administrator"
+                };
+                var createResult = await userManager.CreateAsync(adminUser, adminPassword);
+                if (createResult.Succeeded)
+                {
+                    logger.LogInformation("Administrator account '{Email}' successfully created.", adminEmail);
+                }
+                else
+                {
+                    logger.LogError("Failed to create seed administrator: {Errors}", string.Join(", ", createResult.Errors.Select(e => e.Description)));
+                }
+            }
         }
 
-        if (!await userManager.IsInRoleAsync(adminUser, AuthConstants.AdminRole))
+        if (adminUser is not null && !await userManager.IsInRoleAsync(adminUser, AuthConstants.AdminRole))
             await userManager.AddToRoleAsync(adminUser, AuthConstants.AdminRole);
 
         var manager = provider.GetRequiredService<IOpenIddictApplicationManager>();

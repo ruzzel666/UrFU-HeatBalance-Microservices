@@ -34,7 +34,10 @@ builder.Services.AddDbContext<IoTDbContext>(options =>
 });
 
 // Configure services & HttpClients
-builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddSingleton<ServiceTokenProvider>();
 builder.Services.AddTransient<DatasetApiClient>();
 builder.Services.AddTransient<FurnaceCalculationClient>();

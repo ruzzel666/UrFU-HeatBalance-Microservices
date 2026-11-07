@@ -143,6 +143,7 @@ public sealed class IoTServiceClient
     private HttpClient CreateClient(string userToken)
     {
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         if (!string.IsNullOrEmpty(userToken))
         {
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userToken);

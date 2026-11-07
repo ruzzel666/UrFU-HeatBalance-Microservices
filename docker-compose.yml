@@ -6,7 +6,7 @@ services:
     container_name: heatbalance-db
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - POSTGRES_DB=heat_balance_auth
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -24,7 +24,7 @@ services:
     environment:
       - POSTGRES_HOST=postgres
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     volumes:
       - ./backups/postgres:/backups
     entrypoint: >
@@ -91,7 +91,7 @@ services:
     container_name: heatbalance-auth
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - Services__Auth=http://auth:8080
       - Services__Gateway=http://gateway:8080
       - Services__DatasetService=http://dataset:8080
@@ -111,8 +111,8 @@ services:
       - Email__Password=${SMTP_PASSWORD:-}
       - Email__EnableSsl=${SMTP_ENABLE_SSL:-true}
       - Seed__AdminEmail=${ADMIN_SEED_EMAIL:-admin@example.com}
-      - Seed__AdminPassword=${ADMIN_SEED_PASSWORD:-Admin123$}
-      - Clients__RunService__Secret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
+      - Seed__AdminPassword=${ADMIN_SEED_PASSWORD:?ADMIN_SEED_PASSWORD must be set in .env}
+      - Clients__RunService__Secret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
     ports:
       - "127.0.0.1:5001:8080"
     depends_on:
@@ -130,7 +130,7 @@ services:
     container_name: heatbalance-dataset
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - Auth__Authority=http://auth:8080
       - ConnectionStrings__Redis=redis:6379
       - MessageBroker__Host=rabbitmq
@@ -218,7 +218,7 @@ services:
     environment:
       - Auth__Authority=http://auth:8080
       - MessageBroker__Host=rabbitmq
-      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
+      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
     ports:
       - "127.0.0.1:5200:8080"
     depends_on:
@@ -250,10 +250,10 @@ services:
     container_name: heatbalance-iot
     environment:
       - Database__Provider=Postgres
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_iot;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_iot;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - Auth__Authority=http://auth:8080
       - MessageBroker__Host=rabbitmq
-      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
+      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
       - Services__Dataset=http://dataset:8080
       - Services__Furnaces__conveyor=http://conveyor:8080
       - Services__Furnaces__chamber=http://chamber:8080
@@ -284,7 +284,7 @@ services:
       - Services__IoTService=http://iot:8080
       - Services__DatasetService=http://dataset:8080
       - Auth__Authority=http://auth:8080
-      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:-run-service-secret-dev}
+      - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
     ports:
       - "127.0.0.1:5007:8080"
     depends_on:

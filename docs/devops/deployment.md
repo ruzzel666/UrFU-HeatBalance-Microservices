@@ -117,20 +117,36 @@ cd UrFU-HeatBalance-Microservices
 ```
 
 ### Шаг 3. Конфигурация переменных окружения (`.env`)
-Создайте файл `.env` в корневой директории репозитория:
+Скопируйте шаблон окружения и задайте надежные секреты:
 ```bash
-# База данных PostgreSQL
+cp .env.example .env
+nano .env  # или используйте другой текстовый редактор
+```
+
+Пример ключевых переменных в файле `.env`:
+```bash
+# База данных PostgreSQL (обязательно задать уникальный надежный пароль)
 POSTGRES_USER=postgres
-POSTGRES_PASSWORD=hb_secure_pass_2026
-POSTGRES_DB=heat_balance_auth
+POSTGRES_PASSWORD=your_secure_db_password_here
+
+# Начальный пароль системного администратора
+ADMIN_SEED_EMAIL=admin@example.com
+ADMIN_SEED_PASSWORD=Your_Strong_Admin_Password_123!
+
+# Секрет межсервисной аутентификации Machine-to-Machine
+RUN_SERVICE_SECRET=your_secure_m2m_token_here
+
+# Настройки SMTP-почты для отправки 2FA и уведомлений
+SMTP_HOST=smtp.mail.ru
+SMTP_PORT=465
+SMTP_USERNAME=your_email@mail.ru
+SMTP_PASSWORD=your_smtp_app_password
+SMTP_SENDER_EMAIL=your_email@mail.ru
+SMTP_ENABLE_SSL=true
 
 # Пути к конфигурациям Nginx на хосте
 NGINX_CONF_PATH=./nginx/nginx.conf
 NGINX_SSL_PATH=./nginx/ssl
-
-# Сетевые адреса и брокер
-MESSAGE_BROKER_HOST=rabbitmq
-REDIS_HOST=redis:6379
 ```
 
 ### Шаг 4. Сборка и запуск контейнеров

@@ -25,9 +25,13 @@ public sealed class DatasetApiClient
         var baseUrl = _configuration["Services:Dataset"] ?? "http://localhost:5100";
         var token = await _tokenProvider.GetTokenAsync(ct);
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        return await client.GetFromJsonAsync<DatasetDto>($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{id}", ct)
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+        return await client.GetFromJsonAsync<DatasetDto>($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{id}", linkedCts.Token)
                ?? throw new InvalidOperationException("Dataset not found.");
     }
 }

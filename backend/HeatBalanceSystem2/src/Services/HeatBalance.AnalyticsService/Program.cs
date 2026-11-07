@@ -4,7 +4,10 @@ using HeatBalance.ServiceDefaults;
 var builder = WebApplication.CreateBuilder(args);
 
 // Configure HTTP Clients & Services
-builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddSingleton<ServiceTokenProvider>();
 builder.Services.AddTransient<RunServiceClient>();
 builder.Services.AddTransient<DatasetServiceClient>();

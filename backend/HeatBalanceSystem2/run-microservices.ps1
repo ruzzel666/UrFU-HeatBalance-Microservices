@@ -73,7 +73,7 @@ Write-Host "Web UI:      http://127.0.0.1:$WebPort" -ForegroundColor White
 Write-Host "Gateway:     http://127.0.0.1:5000" -ForegroundColor White
 Write-Host "Auth/OAuth:  http://127.0.0.1:5001" -ForegroundColor White
 Write-Host "Analytics:   http://127.0.0.1:5007" -ForegroundColor White
-Write-Host "Admin:       admin@example.com / Admin123$" -ForegroundColor White
+Write-Host "Admin:       admin@example.com (пароль задается через Seed:AdminPassword в .env / appsettings)" -ForegroundColor White
 Write-Host ""
 Write-Host "Нажмите Ctrl+C для остановки всех сервисов." -ForegroundColor Yellow
 

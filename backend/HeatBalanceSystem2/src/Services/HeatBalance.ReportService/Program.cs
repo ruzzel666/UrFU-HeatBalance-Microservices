@@ -4,7 +4,10 @@ using HeatBalance.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 
 // Регистрация экспортёров отчётов и фабрики
 builder.Services.AddSingleton<IReportExporter, PdfReportExporter>();

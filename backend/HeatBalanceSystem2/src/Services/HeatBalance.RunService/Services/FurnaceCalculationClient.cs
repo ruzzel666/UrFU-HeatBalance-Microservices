@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HeatBalance.Contracts;
 using HeatBalance.Math;
+using Microsoft.Extensions.Logging;
 
 namespace HeatBalance.RunService.Services;
 
@@ -11,13 +12,18 @@ public sealed class ServiceTokenProvider
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
+    private readonly ILogger<ServiceTokenProvider> _logger;
     private string? _cachedToken;
     private DateTimeOffset _expiresAt = DateTimeOffset.MinValue;
 
-    public ServiceTokenProvider(IHttpClientFactory httpClientFactory, IConfiguration configuration)
+    public ServiceTokenProvider(
+        IHttpClientFactory httpClientFactory, 
+        IConfiguration configuration,
+        ILogger<ServiceTokenProvider> logger)
     {
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
+        _logger = logger;
     }
 
     public async Task<string> GetTokenAsync(CancellationToken ct = default)
@@ -27,22 +33,39 @@ public sealed class ServiceTokenProvider
 
         var authority = _configuration["Auth:Authority"] ?? "http://localhost:5001";
         var client = _httpClientFactory.CreateClient();
-        var response = await client.PostAsync($"{authority.TrimEnd('/')}/connect/token",
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = AuthConstants.RunServiceClientId,
-                ["client_secret"] = _configuration["Auth:RunServiceSecret"] ?? AuthConstants.RunServiceClientSecret,
-                ["scope"] = string.Join(' ', AuthConstants.RunServiceScopes)
-            }), ct);
+        client.Timeout = TimeSpan.FromSeconds(15);
 
-        response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: ct)
-                      ?? throw new InvalidOperationException("Token response is empty.");
+        try
+        {
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
 
-        _cachedToken = payload.AccessToken;
-        _expiresAt = DateTimeOffset.UtcNow.AddSeconds(payload.ExpiresIn > 0 ? payload.ExpiresIn : 3600);
-        return _cachedToken;
+            var secret = _configuration["Auth:RunServiceSecret"] 
+                         ?? _configuration["Auth__RunServiceSecret"] 
+                         ?? AuthConstants.RunServiceClientSecret;
+
+            var response = await client.PostAsync($"{authority.TrimEnd('/')}/connect/token",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["grant_type"] = "client_credentials",
+                    ["client_id"] = AuthConstants.RunServiceClientId,
+                    ["client_secret"] = secret,
+                    ["scope"] = string.Join(' ', AuthConstants.RunServiceScopes)
+                }), linkedCts.Token);
+
+            response.EnsureSuccessStatusCode();
+            var payload = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: linkedCts.Token)
+                          ?? throw new InvalidOperationException("Token response is empty.");
+
+            _cachedToken = payload.AccessToken;
+            _expiresAt = DateTimeOffset.UtcNow.AddSeconds(payload.ExpiresIn > 0 ? payload.ExpiresIn : 3600);
+            return _cachedToken;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to retrieve service token from {Authority}", authority);
+            throw;
+        }
     }
 
     private sealed class TokenResponse
@@ -65,15 +88,18 @@ public sealed class FurnaceCalculationClient
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ServiceTokenProvider _tokenProvider;
+    private readonly ILogger<FurnaceCalculationClient> _logger;
 
     public FurnaceCalculationClient(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
-        ServiceTokenProvider tokenProvider)
+        ServiceTokenProvider tokenProvider,
+        ILogger<FurnaceCalculationClient> logger)
     {
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _tokenProvider = tokenProvider;
+        _logger = logger;
     }
 
     public async Task<HeatBalanceResult> CalculateAsync(DatasetDto dataset, CancellationToken ct = default)
@@ -91,18 +117,23 @@ public sealed class FurnaceCalculationClient
 
         var token = await _tokenProvider.GetTokenAsync(ct);
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
         using var content = new StringContent(dataset.InputJson, System.Text.Encoding.UTF8, "application/json");
-        var response = await client.PostAsync($"{baseUrl.TrimEnd('/')}/api/v1/calculate", content, ct);
+        var response = await client.PostAsync($"{baseUrl.TrimEnd('/')}/api/v1/calculate", content, linkedCts.Token);
         if (!response.IsSuccessStatusCode)
         {
-            var error = await response.Content.ReadAsStringAsync(ct);
+            var error = await response.Content.ReadAsStringAsync(linkedCts.Token);
+            _logger.LogError("Furnace calculation failed ({StatusCode}): {Error}", response.StatusCode, error);
             throw new InvalidOperationException($"Furnace service error ({response.StatusCode}): {error}");
         }
 
-        return await response.Content.ReadFromJsonAsync<HeatBalanceResult>(JsonOptions, ct)
-               ?? throw new InvalidOperationException("Empty calculation result.");
+        var result = await response.Content.ReadFromJsonAsync<HeatBalanceResult>(JsonOptions, linkedCts.Token);
+        return result ?? throw new InvalidOperationException("Calculation result was null.");
     }
 }
 
@@ -126,9 +157,14 @@ public sealed class DatasetApiClient
     {
         var baseUrl = _configuration["Services:Dataset"] ?? "http://localhost:5100";
         var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAccessToken);
 
-        return await client.GetFromJsonAsync<DatasetDto>($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{id}", ct)
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+        return await client.GetFromJsonAsync<DatasetDto>($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{id}", linkedCts.Token)
                ?? throw new InvalidOperationException("Dataset not found.");
     }
 }
+
