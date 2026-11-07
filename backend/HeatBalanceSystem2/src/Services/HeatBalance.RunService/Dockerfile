@@ -23,5 +23,6 @@ RUN dotnet publish "HeatBalance.RunService.csproj" -c $BUILD_CONFIGURATION -o /a
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+RUN mkdir -p /app/App_Data && chown -R app:app /app
 USER app
 ENTRYPOINT ["dotnet", "HeatBalance.RunService.dll"]

@@ -21,5 +21,6 @@ RUN dotnet publish "HeatBalance.Auth.csproj" -c $BUILD_CONFIGURATION -o /app/pub
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+RUN mkdir -p /app/App_Data && chown -R app:app /app
 USER app
 ENTRYPOINT ["dotnet", "HeatBalance.Auth.dll"]
