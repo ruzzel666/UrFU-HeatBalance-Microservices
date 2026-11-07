@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  k6-base:
+    image: grafana/k6:latest
+    networks:
+      - heatbalance-net
+    volumes:
+      - .:/scripts:ro
+    environment:
+      - BASE_URL=${BASE_URL:-http://gateway:8080}
+      - RUN_SERVICE_SECRET=${RUN_SERVICE_SECRET:-run-service-secret-dev}
+
+  smoke:
+    extends:
+      service: k6-base
+    command: run /scripts/scenarios/smoke.js
+
+  calculations:
+    extends:
+      service: k6-base
+    command: run /scripts/scenarios/calculations-load.js
+
+  stress:
+    extends:
+      service: k6-base
+    command: run /scripts/scenarios/gateway-stress.js
+
+  iot:
+    extends:
+      service: k6-base
+    command: run /scripts/scenarios/iot-telemetry.js
+
+networks:
+  heatbalance-net:
+    name: urfu-heatbalance-microservices_default
+    external: true

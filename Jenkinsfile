@@ -126,6 +126,27 @@ pipeline {
                 }
             }
         }
+
+        stage('Smoke & Performance Check (k6)') {
+            when {
+                expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
+            }
+            steps {
+                echo 'Waiting for deployed microservices to stabilize...'
+                sh 'sleep 5'
+                
+                echo 'Running automated k6 smoke test suite against microservices stack...'
+                sh '''
+                    chmod -R a+rX load-tests
+                    docker run --rm \
+                        --network urfu-heatbalance-microservices_default \
+                        -e BASE_URL=http://gateway:8080 \
+                        -e RUN_SERVICE_SECRET="${RUN_SERVICE_SECRET:-run-service-secret-dev}" \
+                        -v "$(pwd)/load-tests:/scripts:ro" \
+                        grafana/k6:latest run /scripts/scenarios/smoke.js
+                '''
+            }
+        }
     }
 
     post {
