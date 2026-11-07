@@ -69,6 +69,7 @@ builder.Services.AddMassTransit(x =>
     }
 });
 
+builder.Services.AddHealthChecks().AddCheck<IoTDbHealthCheck>("database");
 builder.Services.AddHeatBalanceApiDefaults();
 builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
 
@@ -121,3 +122,16 @@ using (var scope = app.Services.CreateScope())
 app.UseHeatBalanceApiDefaults();
 app.MapGet("/", () => Results.Ok(new { service = "iot" }));
 app.Run();
+
+public class IoTDbHealthCheck(HeatBalance.IoTService.Data.IoTDbContext db) : Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck
+{
+    public async Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult> CheckHealthAsync(
+        Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext context, 
+        CancellationToken cancellationToken = default)
+    {
+        var canConnect = await db.Database.CanConnectAsync(cancellationToken);
+        return canConnect 
+            ? Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("IoT DB connected")
+            : Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("Cannot connect to IoT database");
+    }
+}

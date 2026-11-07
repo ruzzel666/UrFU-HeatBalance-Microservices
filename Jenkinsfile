@@ -86,6 +86,14 @@ pipeline {
                 sh 'mkdir -p /var/lib/jenkins/app-config/nginx'
                 sh 'cp -rf nginx/nginx.conf /var/lib/jenkins/app-config/nginx/nginx.conf'
                 
+                                echo 'Creating pre-deployment database backup...'
+                sh '''
+                    mkdir -p backups/postgres
+                    if docker ps -q -f name=heatbalance-db | grep -q .; then
+                        docker exec heatbalance-db pg_dumpall -U postgres | gzip > "backups/postgres/pre_deploy_$(date +%Y%m%d_%H%M%S).sql.gz" || true
+                        ls -tp backups/postgres/pre_deploy_*.sql.gz | tail -n +15 | xargs -I {} rm -- {} 2>/dev/null || true
+                    fi
+                '''
                 echo 'Deploying application stack via Docker Compose...'
                 withEnv([
                     "NGINX_CONF_PATH=/var/lib/jenkins/app-config/nginx/nginx.conf",

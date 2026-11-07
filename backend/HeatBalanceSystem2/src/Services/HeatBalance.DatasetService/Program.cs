@@ -72,6 +72,7 @@ builder.Services.AddMassTransit(x =>
     }
 });
 
+builder.Services.AddHealthChecks().AddCheck<DatasetDbHealthCheck>("database");
 builder.Services.AddHeatBalanceApiDefaults();
 builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);
 
@@ -86,3 +87,16 @@ using (var scope = app.Services.CreateScope())
 app.UseHeatBalanceApiDefaults();
 app.MapGet("/", () => Results.Ok(new { service = "datasets" }));
 app.Run();
+
+public class DatasetDbHealthCheck(DatasetDbContext db) : Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck
+{
+    public async Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult> CheckHealthAsync(
+        Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext context, 
+        CancellationToken cancellationToken = default)
+    {
+        var canConnect = await db.Database.CanConnectAsync(cancellationToken);
+        return canConnect 
+            ? Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("Datasets DB connected")
+            : Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("Cannot connect to datasets database");
+    }
+}

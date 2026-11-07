@@ -60,7 +60,7 @@ flowchart TD
 
 #### Пример cURL:
 ```bash
-curl -X POST "https://heatbalance.online/api/v1/iot/telemetry" \
+curl -X POST "https://heatbalance.ru/api/v1/iot/telemetry" \
   -H "X-Device-Token: 7f9a2b8c4d1e0f3a6b5c7d8e9f0a1b2c" \
   -H "Content-Type: application/json" \
   -d '{"dryMaterialMass": 12500.0, "initialMoisture": 14.8}'
@@ -171,7 +171,7 @@ curl -X POST "https://heatbalance.online/api/v1/iot/telemetry" \
 #### Запрос:
 ```http
 GET /api/v1/analytics/summary?scope=all&days=30 HTTP/1.1
-Host: heatbalance.online
+Host: heatbalance.ru
 Authorization: Bearer <ADMIN_JWT_TOKEN>
 ```
 

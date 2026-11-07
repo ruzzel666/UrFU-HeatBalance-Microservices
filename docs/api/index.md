@@ -11,15 +11,16 @@ flowchart TD
     end
 
     subgraph Gateway ["Периметр маршрутизации"]
-        YarpProxy["Reverse Proxy & API Gateway (YARP :443 -> :5000)<br/><code>https://heatbalance.online/api/</code>"]
+        YarpProxy["Reverse Proxy & API Gateway (YARP :443 -> :5000 / :8080)<br/><code>https://heatbalance.ru/api/</code>"]
     end
 
     subgraph Microservices ["Микросервисы бизнес-логики"]
         AuthMS["AuthService (:5001)<br/><i>OpenIddict / OAuth 2.0</i>"]
-        CalcMS["Расчётные сервисы печей (:5003–5006)<br/><i>Chamber / Conveyor / Electric / Drum</i>"]
-        DataMS["DatasetService & RunService (:5002, 5007)<br/><i>Управление датасетами и историей</i>"]
-        IoTMS["IoTService (:5009)<br/><i>Приём и слияние телеметрии</i>"]
-        AnalyticsMS["AnalyticsService (:5010)<br/><i>Предиктивная аналитика и оптимизация</i>"]
+        CalcMS["Расчётные сервисы печей (:5101–5104)<br/><i>Conveyor :5101 / Chamber :5102 / Electric :5103 / Drum :5104</i>"]
+        DataMS["DatasetService & RunService (:5100, 5200)<br/><i>Управление датасетами и историей</i>"]
+        ReportMS["ReportService (:5300)<br/><i>Генерация отчетов PDF, Excel, JSON</i>"]
+        IoTMS["IoTService (:5400)<br/><i>Приём и слияние телеметрии</i>"]
+        AnalyticsMS["AnalyticsService (:5007)<br/><i>Предиктивная аналитика и оптимизация</i>"]
     end
 
     ClientApp -->|HTTPS / TLS 1.3 / Port 443| YarpProxy
@@ -32,7 +33,7 @@ flowchart TD
 ```
 
 ### Базовые сетевые адреса:
-* **Промышленный контур (Production)**: `https://heatbalance.online/api/`
+* **Промышленный контур (Production API)**: `https://heatbalance.ru/api/` (портал документации доступен на `https://heatbalance.online`)
 * **Локальный контур разработчика (Local Dev)**: `https://localhost:5000/api/` или `http://localhost:5000/api/`
 * **Версионирование API**: все бизнес-эндпоинты платформы версионируются через префикс пути `/api/v1/...`
 
@@ -53,7 +54,7 @@ flowchart TD
 
 ```http
 POST /connect/token HTTP/1.1
-Host: heatbalance.online
+Host: heatbalance.ru
 Content-Type: application/x-www-form-urlencoded
 
 grant_type=password&username=operator@urfu.ru&password=SecurePassword2026!&scope=openid profile email roles api offline_access
@@ -80,7 +81,7 @@ grant_type=password&username=operator@urfu.ru&password=SecurePassword2026!&scope
 Декодированный токен содержит служебные идентификаторы для межсервисной изоляции пользователей:
 ```json
 {
-  "iss": "https://heatbalance.online/",
+  "iss": "https://heatbalance.ru/",
   "sub": "b2f65a12-88d3-4f91-9c3a-8b1e0f3a6b5c",
   "name": "Иванов Иван Иванович",
   "email": "operator@urfu.ru",
@@ -125,7 +126,7 @@ X-Device-Token: 7f9a2b8c4d1e0f3a6b5c7d8e9f0a1b2c
 
 ```json
 {
-  "type": "https://heatbalance.online/errors/validation-failed",
+  "type": "https://heatbalance.ru/errors/validation-failed",
   "title": "One or more validation errors occurred.",
   "status": 400,
   "detail": "Входные параметры технологического расчета выходят за физически допустимые пределы.",

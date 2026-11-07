@@ -86,7 +86,13 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapRazorPages();
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "auth" }));
+app.MapGet("/health", async (AuthDbContext db) =>
+{
+    var canConnect = await db.Database.CanConnectAsync();
+    return canConnect
+        ? Results.Ok(new { status = "Healthy", service = "auth", database = "Connected" })
+        : Results.Problem(statusCode: 503, title: "Database connection failed", detail: "Cannot connect to auth database");
+});
 
 await OpenIddictSeed.InitializeAsync(app.Services, app.Configuration, app.Logger);
 

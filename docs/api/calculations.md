@@ -100,7 +100,7 @@ flowchart TD
 
 ### 1.4. Пример cURL вызова
 ```bash
-curl -X POST "https://heatbalance.online/api/v1/chamber/calculate" \
+curl -X POST "https://heatbalance.ru/api/v1/chamber/calculate" \
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{

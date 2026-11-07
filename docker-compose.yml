@@ -10,6 +10,40 @@ services:
       - POSTGRES_DB=heat_balance_auth
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d heat_balance_auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  postgres-backup:
+    image: postgres:15-alpine
+    container_name: heatbalance-db-backup
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-hb_secure_pass_2026}
+    volumes:
+      - ./backups/postgres:/backups
+    entrypoint: >
+      /bin/sh -c '
+      echo "Starting automated Postgres backup service (daily rotation)...";
+      mkdir -p /backups;
+      while true; do
+        sleep 86400 &
+        SLEEP_PID=$$!;
+        TIMESTAMP=$$(date +%Y%m%d_%H%M%S);
+        echo "[$$TIMESTAMP] Running scheduled pg_dumpall...";
+        PGPASSWORD="$${POSTGRES_PASSWORD}" pg_dumpall -h "$${POSTGRES_HOST}" -U "$${POSTGRES_USER}" | gzip > "/backups/backup_$$TIMESTAMP.sql.gz";
+        echo "[$$TIMESTAMP] Backup complete. Rotating old backups (keeping last 14)...";
+        ls -tp /backups/backup_*.sql.gz | tail -n +15 | xargs -I {} rm -- {} 2>/dev/null || true;
+        wait $$SLEEP_PID;
+      done'
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   redis:
@@ -17,6 +51,12 @@ services:
     container_name: heatbalance-redis
     ports:
       - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     restart: unless-stopped
 
   rabbitmq:
@@ -27,6 +67,12 @@ services:
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
 
   mailpit:
@@ -70,8 +116,10 @@ services:
     ports:
       - "127.0.0.1:5001:8080"
     depends_on:
-      - postgres
-      - mailpit
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
     restart: unless-stopped
 
   dataset:
@@ -89,10 +137,14 @@ services:
     ports:
       - "127.0.0.1:5100:8080"
     depends_on:
-      - postgres
-      - auth
-      - redis
-      - rabbitmq
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth:
+        condition: service_started
     restart: unless-stopped
 
   gateway:
@@ -170,8 +222,10 @@ services:
     ports:
       - "127.0.0.1:5200:8080"
     depends_on:
-      - auth
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
+      auth:
+        condition: service_started
     restart: unless-stopped
 
   report:
@@ -208,10 +262,14 @@ services:
     ports:
       - "127.0.0.1:5400:8080"
     depends_on:
-      - postgres
-      - auth
-      - rabbitmq
-      - dataset
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth:
+        condition: service_started
+      dataset:
+        condition: service_started
     restart: unless-stopped
 
   analytics:

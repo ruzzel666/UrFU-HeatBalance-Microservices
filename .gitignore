@@ -58,3 +58,7 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 generate_expert_system.py
+
+# Database backups
+backups/
+*.sql.gz

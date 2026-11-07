@@ -32,7 +32,7 @@ flowchart TD
 #### Запрос:
 ```http
 GET /api/v1/datasets HTTP/1.1
-Host: heatbalance.online
+Host: heatbalance.ru
 Authorization: Bearer <JWT_TOKEN>
 ```
 
@@ -65,7 +65,7 @@ Authorization: Bearer <JWT_TOKEN>
 #### Запрос:
 ```http
 GET /api/v1/datasets/8c7b6a5e-4d3c-2b1a-0f9e-8d7c6b5a4a3b HTTP/1.1
-Host: heatbalance.online
+Host: heatbalance.ru
 Authorization: Bearer <JWT_TOKEN>
 ```
 
@@ -101,7 +101,7 @@ Authorization: Bearer <JWT_TOKEN>
 #### Пример запроса:
 ```http
 POST /api/v1/datasets HTTP/1.1
-Host: heatbalance.online
+Host: heatbalance.ru
 Authorization: Bearer <JWT_TOKEN>
 Content-Type: application/json
 
@@ -125,7 +125,7 @@ Content-Type: application/json
 
 ```http
 PUT /api/v1/datasets/3fa85f64-5717-4562-b3fc-2c963f66afa6 HTTP/1.1
-Host: heatbalance.online
+Host: heatbalance.ru
 Authorization: Bearer <JWT_TOKEN>
 Content-Type: application/json
 
@@ -184,7 +184,7 @@ Content-Type: application/json
 #### Запрос:
 ```http
 POST /api/v1/runs HTTP/1.1
-Host: heatbalance.online
+Host: heatbalance.ru
 Authorization: Bearer <JWT_TOKEN>
 Content-Type: application/json
 
