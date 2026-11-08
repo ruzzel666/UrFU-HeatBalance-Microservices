@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHeatBalanceSerilog("RunService");
 
 var connectionString = builder.Configuration.GetConnectionString("Runs")
                        ?? "Data Source=App_Data/runs.db";
@@ -14,8 +15,11 @@ Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App
 builder.Services.AddDbContext<RunDbContext>(options => options.UseSqlite(connectionString));
 builder.Services.AddHttpClient("", client =>
 {
-    client.Timeout = TimeSpan.FromSeconds(15);
-});
+    client.Timeout = TimeSpan.FromSeconds(30);
+}).AddHeatBalanceResilience();
+
+builder.Services.AddHttpClient("HeatBalanceResilient")
+    .AddHeatBalanceResilience();
 builder.Services.AddSingleton<ServiceTokenProvider>();
 builder.Services.AddScoped<FurnaceCalculationClient>();
 builder.Services.AddScoped<DatasetApiClient>();
@@ -59,7 +63,14 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<RunDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    try
+    {
+        await db.Database.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Run database migration skipped or already applied.");
+    }
 }
 
 app.UseHeatBalanceApiDefaults();

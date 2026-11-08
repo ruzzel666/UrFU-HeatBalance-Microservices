@@ -22,6 +22,7 @@ public sealed class AuthorizationController : Controller
     private readonly IEmailSender _emailSender;
     private readonly IMemoryCache _memoryCache;
     private readonly AuthDbContext _db;
+    private readonly IOpenIddictScopeManager _scopeManager;
     private readonly ILogger<AuthorizationController> _logger;
 
     public AuthorizationController(
@@ -30,6 +31,7 @@ public sealed class AuthorizationController : Controller
         IEmailSender emailSender,
         IMemoryCache memoryCache,
         AuthDbContext db,
+        IOpenIddictScopeManager scopeManager,
         ILogger<AuthorizationController> logger)
     {
         _userManager = userManager;
@@ -37,7 +39,22 @@ public sealed class AuthorizationController : Controller
         _emailSender = emailSender;
         _memoryCache = memoryCache;
         _db = db;
+        _scopeManager = scopeManager;
         _logger = logger;
+    }
+
+    private async Task SetIdentityResourcesAsync(ClaimsIdentity identity)
+    {
+        var resources = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { AuthConstants.ApiAudience };
+        var scopes = identity.GetScopes();
+        if (scopes.Length > 0)
+        {
+            await foreach (var resource in _scopeManager.ListResourcesAsync(scopes))
+            {
+                resources.Add(resource);
+            }
+        }
+        identity.SetResources(resources);
     }
 
     [HttpGet("~/connect/authorize")]
@@ -74,6 +91,7 @@ public sealed class AuthorizationController : Controller
         identity.SetClaims(Claims.Role, [.. roles]);
 
         identity.SetScopes(request.GetScopes());
+        await SetIdentityResourcesAsync(identity);
         identity.SetDestinations(GetDestinations);
 
         return SignIn(new ClaimsPrincipal(identity), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
@@ -96,6 +114,7 @@ public sealed class AuthorizationController : Controller
 
             identity.SetClaim(Claims.Subject, request.ClientId ?? AuthConstants.RunServiceClientId);
             identity.SetScopes(request.GetScopes());
+            await SetIdentityResourcesAsync(identity);
             identity.SetDestinations(GetDestinations);
 
             return SignIn(new ClaimsPrincipal(identity), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
@@ -290,6 +309,7 @@ public sealed class AuthorizationController : Controller
             var roles = await _userManager.GetRolesAsync(user);
             identity.SetClaims(Claims.Role, [.. roles]);
             identity.SetScopes(request.GetScopes());
+            await SetIdentityResourcesAsync(identity);
             identity.SetDestinations(GetDestinations);
 
             return SignIn(new ClaimsPrincipal(identity), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
@@ -316,6 +336,7 @@ public sealed class AuthorizationController : Controller
 
             var roles = await _userManager.GetRolesAsync(user);
             identity.SetClaims(Claims.Role, [.. roles]);
+            await SetIdentityResourcesAsync(identity);
             identity.SetDestinations(GetDestinations);
 
             return SignIn(new ClaimsPrincipal(identity), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);

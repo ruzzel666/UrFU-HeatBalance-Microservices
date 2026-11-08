@@ -32,7 +32,7 @@ public sealed class ServiceTokenProvider
             return _cachedToken;
 
         var authority = _configuration["Auth:Authority"] ?? "http://localhost:5001";
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient("HeatBalanceResilient");
         client.Timeout = TimeSpan.FromSeconds(15);
 
         try
@@ -116,7 +116,7 @@ public sealed class FurnaceCalculationClient
                       };
 
         var token = await _tokenProvider.GetTokenAsync(ct);
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient("HeatBalanceResilient");
         client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
@@ -156,7 +156,7 @@ public sealed class DatasetApiClient
     public async Task<DatasetDto> GetDatasetAsync(Guid id, string userAccessToken, CancellationToken ct = default)
     {
         var baseUrl = _configuration["Services:Dataset"] ?? "http://localhost:5100";
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient("HeatBalanceResilient");
         client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAccessToken);
 

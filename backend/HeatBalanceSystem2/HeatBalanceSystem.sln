@@ -39,6 +39,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HeatBalance.IoTService", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HeatBalance.AnalyticsService", "src\Services\HeatBalance.AnalyticsService\HeatBalance.AnalyticsService.csproj", "{2147995F-36C2-4553-B0EF-22BF2F25ED7E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HeatBalance.Services.Tests", "HeatBalance.Services.Tests\HeatBalance.Services.Tests.csproj", "{09184868-1959-44BD-9D61-AB61EFD23529}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -229,6 +231,18 @@ Global
 		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|x64.Build.0 = Release|Any CPU
 		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|x86.ActiveCfg = Release|Any CPU
 		{2147995F-36C2-4553-B0EF-22BF2F25ED7E}.Release|x86.Build.0 = Release|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Debug|x64.Build.0 = Debug|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Debug|x86.Build.0 = Debug|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Release|Any CPU.Build.0 = Release|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Release|x64.ActiveCfg = Release|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Release|x64.Build.0 = Release|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Release|x86.ActiveCfg = Release|Any CPU
+		{09184868-1959-44BD-9D61-AB61EFD23529}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

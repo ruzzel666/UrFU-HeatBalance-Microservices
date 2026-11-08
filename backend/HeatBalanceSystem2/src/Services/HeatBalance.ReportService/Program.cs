@@ -3,6 +3,7 @@ using HeatBalance.ReportService.Services.Exporters;
 using HeatBalance.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHeatBalanceSerilog("ReportService");
 
 builder.Services.AddHttpClient("", client =>
 {

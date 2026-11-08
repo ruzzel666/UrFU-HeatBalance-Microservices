@@ -1,4 +1,6 @@
+using HeatBalance.ServiceDefaults;
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHeatBalanceSerilog("Gateway");
 
 builder.Services.AddCors(options =>
 {
@@ -32,6 +34,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 
 var app = builder.Build();
+app.UseHeatBalanceSerilog();
 
 app.UseCors("CorsPolicy");
 

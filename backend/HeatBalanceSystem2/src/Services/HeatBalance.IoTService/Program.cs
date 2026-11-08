@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHeatBalanceSerilog("IoTService");
 
 // Configure DB
 var dbProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
@@ -82,7 +83,14 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<IoTDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    try
+    {
+        await db.Database.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "IoT database migration skipped or already applied.");
+    }
     
     // Add new columns if they don't exist (manual migration for EnsureCreated-based projects)
     try

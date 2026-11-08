@@ -14,7 +14,14 @@ public static class OpenIddictSeed
         var provider = scope.ServiceProvider;
 
         var db = provider.GetRequiredService<AuthDbContext>();
-        await db.Database.EnsureCreatedAsync();
+        try
+        {
+            await db.Database.MigrateAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Auth database migration skipped or already applied.");
+        }
 
         try
         {

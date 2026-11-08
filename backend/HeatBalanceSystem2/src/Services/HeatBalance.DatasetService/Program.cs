@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHeatBalanceSerilog("DatasetService");
 
 var dbProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
 var isPostgres = dbProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) || 
@@ -81,7 +82,14 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<DatasetDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    try
+    {
+        await db.Database.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Dataset database migration skipped or already applied.");
+    }
 }
 
 app.UseHeatBalanceApiDefaults();

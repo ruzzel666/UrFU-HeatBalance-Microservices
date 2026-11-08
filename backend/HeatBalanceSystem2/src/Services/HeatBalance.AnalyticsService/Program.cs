@@ -2,6 +2,7 @@ using HeatBalance.AnalyticsService.Services;
 using HeatBalance.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHeatBalanceSerilog("AnalyticsService");
 
 // Configure HTTP Clients & Services
 builder.Services.AddHttpClient("", client =>

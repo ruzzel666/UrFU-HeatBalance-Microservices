@@ -1,3 +1,4 @@
+using HeatBalance.ServiceDefaults;
 using HeatBalance.Auth;
 using HeatBalance.Contracts;
 using Microsoft.AspNetCore.Identity;
@@ -6,6 +7,7 @@ using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHeatBalanceSerilog("Auth");
 
 var dbProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
 var isPostgres = dbProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) || 

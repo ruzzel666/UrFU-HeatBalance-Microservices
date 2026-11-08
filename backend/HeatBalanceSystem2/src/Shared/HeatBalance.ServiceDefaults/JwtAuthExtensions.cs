@@ -31,7 +31,14 @@ public static class JwtAuthExtensions
                     "http://127.0.0.1:5001",
                     "http://127.0.0.1:5001/"
                 };
-                options.TokenValidationParameters.ValidateAudience = false;
+                options.TokenValidationParameters.ValidateAudience = true;
+                options.TokenValidationParameters.ValidAudience = AuthConstants.ApiAudience;
+                options.TokenValidationParameters.ValidAudiences = new[]
+                {
+                    AuthConstants.ApiAudience,
+                    "heatbalance-web",
+                    "heatbalance-run-service"
+                };
                 options.TokenValidationParameters.NameClaimType = "sub";
                 options.TokenValidationParameters.RoleClaimType = "role";
             });
@@ -65,6 +72,8 @@ public static class JwtAuthExtensions
 
     public static WebApplication UseHeatBalanceApiDefaults(this WebApplication app)
     {
+        app.UseHeatBalanceSerilog();
+
         if (app.Environment.IsDevelopment())
         {
             app.UseSwagger();
