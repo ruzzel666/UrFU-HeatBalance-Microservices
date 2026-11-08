@@ -438,13 +438,44 @@ export default function IoTPanel() {
     setLiveSensors(mapped);
   }, [thermalTarget, currentThermalGroup, currentThermalCalcType, devices, telemetryLogs]);
 
-  // Фоновый цикл поступления микроколебаний телеметрии (Live поток)
+  // Фоновый цикл поступления микроколебаний телеметрии (Live поток) с паузой при неактивной вкладке
   useEffect(() => {
     if (activeTab !== 'thermal-field' || !isLiveStreaming) return;
-    const interval = setInterval(() => {
-      setLiveSensors(prev => generatePerturbedSensors(prev));
-    }, 3500);
-    return () => clearInterval(interval);
+
+    let interval = null;
+
+    const startInterval = () => {
+      if (!interval && !document.hidden) {
+        interval = setInterval(() => {
+          if (!document.hidden) {
+            setLiveSensors((prev) => generatePerturbedSensors(prev));
+          }
+        }, 3500);
+      }
+    };
+
+    const stopInterval = () => {
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopInterval();
+      } else {
+        startInterval();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    startInterval();
+
+    return () => {
+      stopInterval();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [activeTab, isLiveStreaming]);
 
   // Обработчики симуляции SCADA
@@ -1036,7 +1067,7 @@ export default function IoTPanel() {
             </Col>
             <Col>
               <Tag icon={<HistoryOutlined />} color="default" style={{ fontSize: 13, padding: '4px 10px', borderRadius: 6 }}>
-                Дата расчёта: {new Date(resultLog.timestamp || Date.now()).toLocaleString('ru-RU')}
+                Дата расчёта: {resultLog.timestamp ? new Date(resultLog.timestamp).toLocaleString('ru-RU') : '—'}
               </Tag>
             </Col>
           </Row>

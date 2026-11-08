@@ -48,6 +48,27 @@ export default function LoginPage() {
     return () => clearInterval(timer);
   }, [resendCountdown]);
 
+  const handleSuccessfulAuth = (authData, username) => {
+    localStorage.setItem('auth_token', authData.access_token);
+    if (authData.refresh_token) {
+      localStorage.setItem('refresh_token', authData.refresh_token);
+    }
+    localStorage.setItem('username', username);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const redirectParam = urlParams.get('redirect');
+    const storedRedirect = sessionStorage.getItem('redirect_after_login');
+    const targetUrl = redirectParam || storedRedirect || '/';
+
+    try {
+      sessionStorage.removeItem('redirect_after_login');
+    } catch {
+      // Ignore if storage unavailable
+    }
+
+    navigate(targetUrl, { replace: true });
+  };
+
   const onFinishCredentials = async (values) => {
     setLoading(true);
     try {
@@ -59,7 +80,7 @@ export default function LoginPage() {
       params.append('username', values.username);
       params.append('password', values.password);
       params.append('client_id', 'heatbalance-web');
-      params.append('scope', 'openid profile email roles datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate');
+      params.append('scope', 'openid profile email roles offline_access datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate');
       params.append('device_id', getOrCreateDeviceId());
       params.append('device_name', getDeviceName());
 
@@ -70,10 +91,8 @@ export default function LoginPage() {
       });
 
       if (response.data?.access_token) {
-        localStorage.setItem('auth_token', response.data.access_token);
-        localStorage.setItem('username', values.username);
         message.success('Вход выполнен успешно!');
-        navigate('/');
+        handleSuccessfulAuth(response.data, values.username);
       } else {
         message.error('Не удалось получить токен авторизации.');
       }
@@ -120,7 +139,7 @@ export default function LoginPage() {
       params.append('username', credentials.username);
       params.append('password', credentials.password);
       params.append('client_id', 'heatbalance-web');
-      params.append('scope', 'openid profile email roles datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate');
+      params.append('scope', 'openid profile email roles offline_access datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate');
       params.append('two_factor_code', twoFactorCode.trim());
       params.append('two_factor_token', twoFactorData.token);
       params.append('two_factor_method', twoFactorData.method);
@@ -134,10 +153,8 @@ export default function LoginPage() {
       });
 
       if (response.data?.access_token) {
-        localStorage.setItem('auth_token', response.data.access_token);
-        localStorage.setItem('username', credentials.username);
         message.success('Двухфакторная проверка пройдена! Добро пожаловать.');
-        navigate('/');
+        handleSuccessfulAuth(response.data, credentials.username);
       } else {
         message.error('Не удалось получить токен авторизации.');
       }

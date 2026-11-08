@@ -21,6 +21,41 @@ const axiosInstance = axios.create({
   },
 });
 
+/* ===== Refresh Token Queue State ===== */
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
+/**
+ * Safely saves the current pathname and query into sessionStorage
+ * and triggers redirection to /login.
+ */
+export const safeRedirectToLogin = () => {
+  try {
+    const currentUrl = (window.location?.pathname || '/') + (window.location?.search || '');
+    sessionStorage.setItem('redirect_after_login', currentUrl);
+  } catch {
+    // Ignore environments with restricted storage
+  }
+  try {
+    if (typeof window !== 'undefined' && window.location) {
+      window.location.href = '/login';
+    }
+  } catch {
+    // Catch JSDOM 'Not implemented: navigation'
+  }
+};
+
 /* ===== Request Interceptor: подставляем JWT-токен и идентификатор устройства ===== */
 axiosInstance.interceptors.request.use(
   (config) => {
@@ -39,21 +74,25 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-/* ===== Response Interceptor: обработка ошибок и мониторинг здоровья сервисов ===== */
+/* ===== Response Interceptor: обработка ошибок, silent refresh и мониторинг здоровья ===== */
 axiosInstance.interceptors.response.use(
   (response) => {
     try {
       window.dispatchEvent(new CustomEvent('api_health_changed', { detail: { status: 'healthy' } }));
-    } catch (e) {}
+    } catch {
+      // Event dispatch not available in non-browser context
+    }
     return response;
   },
-  (error) => {
+  async (error) => {
     const { response } = error;
 
     if (!response) {
       try {
         window.dispatchEvent(new CustomEvent('api_health_changed', { detail: { status: 'error', reason: 'network' } }));
-      } catch (e) {}
+      } catch {
+        // Event dispatch not available in non-browser context
+      }
       message.error('Ошибка сети: сервер недоступен. Проверьте подключение.');
       return Promise.reject(error);
     }
@@ -61,16 +100,99 @@ axiosInstance.interceptors.response.use(
     if (response.status >= 500) {
       try {
         window.dispatchEvent(new CustomEvent('api_health_changed', { detail: { status: 'error', code: response.status } }));
-      } catch (e) {}
+      } catch {
+        // Event dispatch not available in non-browser context
+      }
+    }
+
+    // 401 Unauthorized: Refresh Token Rotation & Queueing
+    if (response.status === 401) {
+      const originalRequest = error.config;
+
+      // If request is already retried or is the token endpoint itself, abort and redirect
+      if (!originalRequest || originalRequest._retry || originalRequest.url?.includes('/connect/token')) {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('refresh_token');
+        localStorage.removeItem('username');
+        safeRedirectToLogin();
+        return Promise.reject(error);
+      }
+
+      // If another request is currently refreshing the token, enqueue this request
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        })
+          .then((newToken) => {
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+            return axiosInstance(originalRequest);
+          })
+          .catch((err) => Promise.reject(err));
+      }
+
+      const refreshToken = localStorage.getItem('refresh_token');
+      if (!refreshToken) {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('username');
+        safeRedirectToLogin();
+        message.warning('Сессия истекла. Пожалуйста, войдите в систему заново.');
+        return Promise.reject(error);
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      const tokenUrl = API_BASE_URL.replace('/api', '/connect/token');
+      const params = new URLSearchParams();
+      params.append('grant_type', 'refresh_token');
+      params.append('client_id', 'heatbalance-web');
+      params.append('refresh_token', refreshToken);
+
+      return new Promise((resolve, reject) => {
+        axios
+          .post(tokenUrl, params, {
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            timeout: 15000,
+          })
+          .then((res) => {
+            const newAccessToken = res.data?.access_token;
+            const newRefreshToken = res.data?.refresh_token;
+
+            if (!newAccessToken) {
+              throw new Error('Refresh response missing access_token');
+            }
+
+            localStorage.setItem('auth_token', newAccessToken);
+            if (newRefreshToken) {
+              localStorage.setItem('refresh_token', newRefreshToken);
+            }
+
+            axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+
+            processQueue(null, newAccessToken);
+            resolve(axiosInstance(originalRequest));
+          })
+          .catch((refreshError) => {
+            processQueue(refreshError, null);
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('refresh_token');
+            localStorage.removeItem('username');
+            safeRedirectToLogin();
+            message.warning('Сессия истекла. Пожалуйста, войдите в систему заново.');
+            reject(refreshError);
+          })
+          .finally(() => {
+            isRefreshing = false;
+          });
+      });
     }
 
     switch (response.status) {
-      case 401:
-        message.warning('Сессия истекла. Пожалуйста, войдите в систему заново.');
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('username');
-        window.location.href = '/login';
-        break;
       case 403:
         message.error('Недостаточно прав для выполнения операции.');
         break;
@@ -100,7 +222,7 @@ export function getUseMocks() {
   if (localSetting !== null) {
     return localSetting === 'true';
   }
-  return import.meta.env.VITE_USE_MOCKS !== 'false';
+  return import.meta.env.VITE_USE_MOCKS === 'true';
 }
 
 export function setUseMocks(useMocks) {

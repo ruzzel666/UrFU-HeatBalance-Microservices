@@ -255,6 +255,122 @@ export const DIMENSIONS = {
       },
     },
   },
+
+  mass: {
+    id: 'mass',
+    name: 'Масса материалов и элементов конструкций',
+    canonical: 'kg',
+    units: {
+      kg: {
+        id: 'kg',
+        label: 'кг',
+        name: 'Килограммы',
+        toCanonical: (val) => val,
+        fromCanonical: (val) => val,
+      },
+      ton: {
+        id: 'ton',
+        label: 'т',
+        name: 'Тонны',
+        toCanonical: (val) => val * 1000,
+        fromCanonical: (val) => val * 0.001,
+      },
+      g: {
+        id: 'g',
+        label: 'г',
+        name: 'Граммы',
+        toCanonical: (val) => val * 0.001,
+        fromCanonical: (val) => val * 1000,
+      },
+      lb: {
+        id: 'lb',
+        label: 'lb',
+        name: 'Фунты (Imperial)',
+        toCanonical: (val) => val * 0.45359237,
+        fromCanonical: (val) => val / 0.45359237,
+      },
+    },
+  },
+
+  length: {
+    id: 'length',
+    name: 'Линейные размеры и толщины',
+    canonical: 'm',
+    units: {
+      m: {
+        id: 'm',
+        label: 'м',
+        name: 'Метры',
+        toCanonical: (val) => val,
+        fromCanonical: (val) => val,
+      },
+      mm: {
+        id: 'mm',
+        label: 'мм',
+        name: 'Миллиметры',
+        toCanonical: (val) => val * 0.001,
+        fromCanonical: (val) => val * 1000,
+      },
+      cm: {
+        id: 'cm',
+        label: 'см',
+        name: 'Сантиметры',
+        toCanonical: (val) => val * 0.01,
+        fromCanonical: (val) => val * 100,
+      },
+    },
+  },
+
+  area: {
+    id: 'area',
+    name: 'Площади поверхностей теплообмена и ограждений',
+    canonical: 'm2',
+    units: {
+      m2: {
+        id: 'm2',
+        label: 'м²',
+        name: 'Квадратные метры',
+        toCanonical: (val) => val,
+        fromCanonical: (val) => val,
+      },
+      cm2: {
+        id: 'cm2',
+        label: 'см²',
+        name: 'Квадратные сантиметры',
+        toCanonical: (val) => val * 0.0001,
+        fromCanonical: (val) => val * 10000,
+      },
+    },
+  },
+
+  time: {
+    id: 'time',
+    name: 'Время и длительность технологических периодов',
+    canonical: 's',
+    units: {
+      s: {
+        id: 's',
+        label: 'с',
+        name: 'Секунды',
+        toCanonical: (val) => val,
+        fromCanonical: (val) => val,
+      },
+      min: {
+        id: 'min',
+        label: 'мин',
+        name: 'Минуты',
+        toCanonical: (val) => val * 60,
+        fromCanonical: (val) => val / 60,
+      },
+      h: {
+        id: 'h',
+        label: 'ч',
+        name: 'Часы',
+        toCanonical: (val) => val * 3600,
+        fromCanonical: (val) => val / 3600,
+      },
+    },
+  },
 };
 
 /**
@@ -272,6 +388,10 @@ export const PRESETS = {
       fuelHeatValue: 'kJ_per_kg',
       volumetricFlow: 'm3_per_h',
       pressure: 'Pa',
+      mass: 'kg',
+      length: 'm',
+      area: 'm2',
+      time: 's',
     },
   },
   thermal: {
@@ -285,6 +405,10 @@ export const PRESETS = {
       fuelHeatValue: 'kcal_per_kg',
       volumetricFlow: 'k_nm3_per_h',
       pressure: 'kPa',
+      mass: 'ton',
+      length: 'm',
+      area: 'm2',
+      time: 'h',
     },
   },
   imperial: {
@@ -298,6 +422,10 @@ export const PRESETS = {
       fuelHeatValue: 'BTU_per_lb',
       volumetricFlow: 'm3_per_h',
       pressure: 'kPa',
+      mass: 'lb',
+      length: 'm',
+      area: 'm2',
+      time: 'h',
     },
   },
   custom: {

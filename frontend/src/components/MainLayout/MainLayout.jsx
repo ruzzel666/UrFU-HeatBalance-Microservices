@@ -23,6 +23,7 @@ import {
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
 import { getProfile } from '../../api/profileApi';
+import ErrorBoundary from '../ErrorBoundary';
 import './MainLayout.css';
 
 const { Header, Sider, Content, Footer } = Layout;
@@ -109,10 +110,37 @@ export default function MainLayout() {
   useEffect(() => {
     checkHealthAndProfile();
 
-    // Периодическая проверка здоровья раз в 45 секунд
-    const intervalTimer = setInterval(() => {
-      checkHealthAndProfile();
-    }, 45000);
+    let intervalTimer = null;
+
+    const startTimer = () => {
+      if (!intervalTimer && !document.hidden) {
+        intervalTimer = setInterval(() => {
+          if (!document.hidden) {
+            checkHealthAndProfile();
+          }
+        }, 45000);
+      }
+    };
+
+    const stopTimer = () => {
+      if (intervalTimer) {
+        clearInterval(intervalTimer);
+        intervalTimer = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopTimer();
+      } else {
+        // Trigger immediate check when returning to visible
+        checkHealthAndProfile();
+        startTimer();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    startTimer();
 
     const handleProfileUpdate = () => checkHealthAndProfile();
     const handleOnline = () => {
@@ -135,7 +163,8 @@ export default function MainLayout() {
     window.addEventListener('focus', checkHealthAndProfile);
 
     return () => {
-      clearInterval(intervalTimer);
+      stopTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('profile_updated', handleProfileUpdate);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
@@ -526,7 +555,9 @@ export default function MainLayout() {
 
         {/* Content */}
         <Content className="main-content">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </Content>
 
         {/* Footer */}

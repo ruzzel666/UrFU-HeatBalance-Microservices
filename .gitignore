@@ -65,3 +65,6 @@ backups/
 
 # Local skills
 skills/
+
+# Antigravity teamwork & agents
+.agents/
