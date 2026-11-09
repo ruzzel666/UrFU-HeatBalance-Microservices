@@ -13,6 +13,7 @@ import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
 import SankeyChart from '../../components/SankeyChart/SankeyChart';
 import ThermalMap from '../../components/ThermalMap/ThermalMap';
 import ExportReportButton from '../../components/ExportReportButton';
+import ProvenanceTooltip from '../../components/Provenance/ProvenanceTooltip';
 
 const { Title, Text } = Typography;
 
@@ -125,7 +126,16 @@ export default function ConveyorResultsView({ data, inputData, onBack }) {
   }));
 
   const combustionColumns = [
-    { title: 'Параметр', dataIndex: 'label', key: 'label' },
+    {
+      title: 'Параметр',
+      dataIndex: 'label',
+      key: 'label',
+      render: (text, record) => (
+        <ProvenanceTooltip itemKey={record?.symbol || text} itemName={text}>
+          <Text>{text}</Text>
+        </ProvenanceTooltip>
+      ),
+    },
     {
       title: 'Значение',
       dataIndex: 'value',

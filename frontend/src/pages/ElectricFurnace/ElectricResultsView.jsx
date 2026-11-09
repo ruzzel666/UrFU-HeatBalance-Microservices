@@ -14,6 +14,7 @@ import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
 import SankeyChart from '../../components/SankeyChart/SankeyChart';
 import ThermalMap from '../../components/ThermalMap/ThermalMap';
 import ExportReportButton from '../../components/ExportReportButton';
+import ProvenanceTooltip from '../../components/Provenance/ProvenanceTooltip';
 
 const { Title, Text } = Typography;
 

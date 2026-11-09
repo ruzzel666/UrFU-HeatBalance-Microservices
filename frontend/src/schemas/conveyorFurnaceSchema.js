@@ -233,15 +233,15 @@ export const conveyorFurnaceSchema = Object.freeze({
       icon: 'ColumnWidthOutlined',
       description: 'Площади поверхностей, коэффициенты теплоотдачи и температурные напоры свода, стен и пода.',
       fields: [
-        { name: 'vaultArea', label: 'Площадь свода', unit: 'м²', symbol: 'Fсвод', min: 0.1, max: 1000, step: 0.1, required: true },
+        { name: 'vaultArea', label: 'Площадь свода', dimension: 'area', unit: 'м²', symbol: 'Fсвод', min: 0.1, max: 1000, step: 0.1, required: true },
         { name: 'vaultHtc', label: 'Коэф. теплоотдачи свода', unit: 'Вт/(м²·°С)', symbol: 'αсвод', min: 0.1, max: 100, step: 0.1, required: true },
         { name: 'vaultTempDiff', label: 'Разность температур свода', unit: '°С', symbol: 'Δtсвод', min: 0.1, max: 1000, step: 0.1, required: true },
 
-        { name: 'wallsArea', label: 'Площадь стен', unit: 'м²', symbol: 'Fст', min: 0.1, max: 1000, step: 0.1, required: true },
+        { name: 'wallsArea', label: 'Площадь стен', dimension: 'area', unit: 'м²', symbol: 'Fст', min: 0.1, max: 1000, step: 0.1, required: true },
         { name: 'wallsHtc', label: 'Коэф. теплоотдачи стен', unit: 'Вт/(м²·°С)', symbol: 'αст', min: 0.1, max: 100, step: 0.1, required: true },
         { name: 'wallsTempDiff', label: 'Разность температур стен', unit: '°С', symbol: 'Δtст', min: 0.1, max: 1000, step: 0.1, required: true },
 
-        { name: 'bottomArea', label: 'Площадь пода', unit: 'м²', symbol: 'Fпод', min: 0.1, max: 1000, step: 0.1, required: true },
+        { name: 'bottomArea', label: 'Площадь пода', dimension: 'area', unit: 'м²', symbol: 'Fпод', min: 0.1, max: 1000, step: 0.1, required: true },
         { name: 'bottomHtc', label: 'Коэф. теплоотдачи пода', unit: 'Вт/(м²·°С)', symbol: 'αпод', min: 0.1, max: 100, step: 0.1, required: true },
         { name: 'bottomTempDiff', label: 'Разность температур пода', unit: '°С', symbol: 'Δtпод', min: 0.1, max: 1000, step: 0.1, required: true },
       ],

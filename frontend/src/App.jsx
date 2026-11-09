@@ -25,6 +25,7 @@ const AdminPanel = lazyWithRetry(() => import('./pages/AdminPanel/AdminPanel'));
 const SettingsPage = lazyWithRetry(() => import('./pages/Settings/SettingsPage'));
 const IoTPanel = lazyWithRetry(() => import('./pages/IoTPanel/IoTPanel'));
 const AnalyticsPage = lazyWithRetry(() => import('./pages/AnalyticsPage/AnalyticsPage'));
+const ScenarioCompareView = lazyWithRetry(() => import('./pages/ScenarioCompare/ScenarioCompareView'));
 
 const PageLoader = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
@@ -156,6 +157,8 @@ export default function App() {
                     <Route path="admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
                     <Route path="iot" element={<IoTPanel />} />
                     <Route path="analytics" element={<AnalyticsPage />} />
+                    <Route path="scenario-compare" element={<ScenarioCompareView />} />
+                    <Route path="compare" element={<ScenarioCompareView />} />
                   </Route>
                 </Routes>
               </Suspense>

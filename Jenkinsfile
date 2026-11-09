@@ -28,6 +28,7 @@ pipeline {
                     
                     echo 'Running backend unit tests...'
                     sh 'dotnet test HeatBalance.Math.Tests/HeatBalance.Math.Tests.csproj --configuration Release --no-build'
+                    sh 'dotnet test HeatBalance.Services.Tests/HeatBalance.Services.Tests.csproj --configuration Release --no-build'
                 }
             }
         }
@@ -39,7 +40,10 @@ pipeline {
                     sh 'npm ci --silent'
                     
                     echo 'Running linter...'
-                    sh 'npm run lint || true'
+                    sh 'npm run lint'
+                    
+                    echo 'Running frontend unit tests...'
+                    sh 'npm test'
                     
                     echo 'Building React production bundle...'
                     sh 'npm run build'

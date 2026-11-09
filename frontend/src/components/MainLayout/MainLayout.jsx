@@ -19,11 +19,13 @@ import {
   WarningOutlined,
   DisconnectOutlined,
   SyncOutlined,
+  DiffOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
 import { getProfile } from '../../api/profileApi';
 import ErrorBoundary from '../ErrorBoundary';
+import { decodeJwtPayload, hasAdminRole } from '../AdminRoute';
 import './MainLayout.css';
 
 const { Header, Sider, Content, Footer } = Layout;
@@ -177,14 +179,15 @@ export default function MainLayout() {
     const token = localStorage.getItem('auth_token');
     if (token) {
       try {
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-        const payload = JSON.parse(jsonPayload);
-        const roles = payload.role || payload.roles;
-        setIsAdmin(Array.isArray(roles) ? roles.includes('Admin') : roles === 'Admin');
+        const payload = decodeJwtPayload(token);
+        setIsAdmin(hasAdminRole(payload));
+
+
+
+
+
+
+
       } catch (e) {
         console.error('Error parsing token:', e);
       }
@@ -242,6 +245,12 @@ export default function MainLayout() {
       ),
     },
   ];
+
+  activeMenuItems.push({
+    key: '/scenario-compare',
+    icon: <DiffOutlined />,
+    label: 'Сравнение A/B',
+  });
 
   if (isAdmin) {
     activeMenuItems.push({

@@ -151,7 +151,8 @@ export default function SplitPaneCalculator({
                 icon={<SaveOutlined />}
                 loading={serverLoading}
                 onClick={onSaveAndCalculateServer}
-                id="btn-calculate-and-save"
+                id="btn-calculate"
+                data-testid="btn-calculate-and-save"
                 style={{
                   background: 'linear-gradient(135deg, #1890ff 0%, #096dd9 100%)',
                   boxShadow: '0 2px 6px rgba(24, 144, 255, 0.35)',

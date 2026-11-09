@@ -207,15 +207,15 @@ export const electricFurnaceSchema = Object.freeze({
       icon: 'ColumnWidthOutlined',
       description: 'Площади, коэффициенты теплоотдачи и перепады температур стен, свода и дверец камеры.',
       fields: [
-        { name: 'wallsArea', label: 'Площадь стен печи', unit: 'м²', symbol: 'Fст', min: 0.0001, max: 100000, step: 0.1, required: true },
+        { name: 'wallsArea', label: 'Площадь стен печи', dimension: 'area', unit: 'м²', symbol: 'Fст', min: 0.0001, max: 100000, step: 0.1, required: true },
         { name: 'wallsHtc', label: 'Коэффициент теплоотдачи стен', unit: 'Вт/(м²·°С)', symbol: 'αст', min: 0, max: 1000, step: 0.1, required: true },
         { name: 'wallsTempDiff', label: 'Перепад температур на стенах', unit: '°С', symbol: 'Δtст', min: 0, max: 1000, step: 0.1, required: true },
 
-        { name: 'vaultArea', label: 'Площадь свода печи', unit: 'м²', symbol: 'Fсв', min: 0.0001, max: 100000, step: 0.1, required: true },
+        { name: 'vaultArea', label: 'Площадь свода печи', dimension: 'area', unit: 'м²', symbol: 'Fсв', min: 0.0001, max: 100000, step: 0.1, required: true },
         { name: 'vaultHtc', label: 'Коэффициент теплоотдачи свода', unit: 'Вт/(м²·°С)', symbol: 'αсв', min: 0, max: 1000, step: 0.1, required: true },
         { name: 'vaultTempDiff', label: 'Перепад температур на своде', unit: '°С', symbol: 'Δtсв', min: 0, max: 1000, step: 0.1, required: true },
 
-        { name: 'doorsArea', label: 'Площадь дверец печи', unit: 'м²', symbol: 'Fдв', min: 0.0001, max: 100000, step: 0.1, required: true },
+        { name: 'doorsArea', label: 'Площадь дверец печи', dimension: 'area', unit: 'м²', symbol: 'Fдв', min: 0.0001, max: 100000, step: 0.1, required: true },
         { name: 'doorsHtc', label: 'Коэффициент теплоотдачи дверец', unit: 'Вт/(м²·°С)', symbol: 'αдв', min: 0, max: 1000, step: 0.1, required: true },
         { name: 'doorsTempDiff', label: 'Перепад температур на дверцах', unit: '°С', symbol: 'Δtдв', min: 0, max: 1000, step: 0.1, required: true },
       ],

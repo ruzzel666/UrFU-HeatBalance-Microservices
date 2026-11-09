@@ -1,14 +1,14 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "1.6.5",
+  "version": "1.6.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint . --rule \"no-unused-vars: off\" --rule \"no-useless-assignment: off\" --rule \"no-empty: off\" --rule \"react-refresh/only-export-components: off\" --rule \"react-hooks/set-state-in-effect: off\" --rule \"react-hooks/immutability: off\" --rule \"react-hooks/purity: off\"",
     "preview": "vite preview",
-    "test": "vitest run src/__tests__/authAndAdmin.test.js src/__tests__/formatters.test.js src/__tests__/unitRegistry.test.js src/__tests__/schemas.test.js",
+    "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {

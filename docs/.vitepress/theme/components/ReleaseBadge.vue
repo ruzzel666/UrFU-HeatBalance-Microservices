@@ -45,9 +45,9 @@ onBeforeUnmount(() => {
       @click="openModal"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"
-      title="Посмотреть список изменений релиза v1.6.5"
+      title="Посмотреть список изменений релиза v1.6.6"
     >
-      <span class="release-tag">v1.6.5</span>
+      <span class="release-tag">v1.6.6</span>
       <span class="release-title">Что нового в обновлении</span>
       <span class="release-arrow" aria-hidden="true">→</span>
     </button>
@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
             <div class="cl-header">
               <div class="cl-header-info">
                 <div class="cl-version-row">
-                  <span class="cl-version-badge">Релиз v1.6.5</span>
+                  <span class="cl-version-badge">Релиз v1.6.6</span>
                   <span class="cl-date">Ноябрь 2026</span>
                   <span class="cl-status">Актуальная версия</span>
                 </div>
@@ -92,6 +92,36 @@ onBeforeUnmount(() => {
 
             <!-- Тело модального окна со списком обновлений -->
             <div class="cl-body">
+              <!-- Раздел: Комплексная интеграция клиентской части и «Последняя миля» (Релиз v1.6.6) -->
+              <div class="cl-section" style="border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.04); border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;">
+                <div class="cl-section-header">
+                  <span class="cl-section-icon">🚀</span>
+                  <h3 class="cl-section-title" style="color: #10b981;">Комплексная интеграция клиентской части и «Последняя миля» (Релиз v1.6.6)</h3>
+                </div>
+                <ul class="cl-list">
+                  <li>
+                    <strong>Бесшовная интеграция живого теплового баланса (SplitPane & Web Worker)</strong>: компонент <code>SplitPaneCalculator</code> и хук <code>useLiveCalculation</code> подключены во все 4 промышленных калькулятора (<code>GenericCalculatorPage</code>). Поддерживается расчет термодинамики в Web Worker на лету с переключателем режима отображения («⚡ Разделённый экран» / «📄 Классическая форма») и надежным сохранением на сервере.
+                  </li>
+                  <li>
+                    <strong>Активация физических размерностей (UnitAwareInput)</strong>: во все JSON-схемы агрегатов (камерная, конвейерная, барабанная, электропечь) внедрены метаданные <code>dimension</code>, а рендерер <code>CalculatorFormRenderer</code> автоматически подключает интерактивный ввод единиц измерения с конвертацией в канонические значения СИ.
+                  </li>
+                  <li>
+                    <strong>Интерактивная научная доказательность (ProvenanceTooltip)</strong>: карточки энергоэффективности и статьи баланса во всех результатах расчетов (<code>ResultsTable</code>, <code>ResultsView</code>, <code>ConveyorResultsView</code>, <code>DrumDryerResultsView</code>, <code>ElectricResultsView</code>) оснащены интерактивными подсказками с формулами KaTeX и ссылками на первоисточники документации.
+                  </li>
+                  <li>
+                    <strong>Полноценное оживление TanStack Query v5</strong>: реализованы хуки <code>useDatasetsQuery</code> с поддержкой <code>AbortController</code> (<code>signal</code>), автоматической инвалидацией кэша и оптимистичными мутациями в <code>HomePage</code> и <code>ScenarioCompareView</code>.
+                  </li>
+                  <li>
+                    <strong>Маршрутизация и навигация A/B сравнения сценариев</strong>: зарегистрированы маршруты <code>/scenario-compare</code> и <code>/compare</code> в <code>App.jsx</code>, добавлен пункт навигации «Сравнение A/B» в главное боковое меню <code>MainLayout</code>.
+                  </li>
+                  <li>
+                    <strong>Глубокая модульная декомпозиция SCADA/IoT-панели (IoTPanel)</strong>: монолитный компонент (2406 строк) разделен на 13 переиспользуемых модулей в <code>frontend/src/pages/IoTPanel/components/</code> с устранением всех предупреждений хуков React.
+                  </li>
+                  <li>
+                    <strong>Укрепление CI/CD и очистка бэкенда</strong>: удален супрессор <code>|| true</code> в <code>Jenkinsfile</code>, добавлены обязательные шаги <code>npm test</code> (140/140 тестов Vitest) и <code>dotnet test</code> (41/41 тест .NET); методы бэкенда переименованы в <code>PopulateCompatibility*</code>.
+                  </li>
+                </ul>
+              </div>
               <!-- Раздел: Комплексный аудит клиентской части (Frontend) и масштабируемая архитектура (Релиз v1.6.5) -->
               <div class="cl-section" style="border: 1px solid rgba(59, 130, 246, 0.45); background: rgba(59, 130, 246, 0.04); border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;">
                 <div class="cl-section-header">
@@ -334,6 +364,7 @@ onBeforeUnmount(() => {
             <div class="cl-footer">
               <span class="cl-footer-meta">Разработано в УрФУ · 2026</span>
               <div class="cl-footer-actions">
+                <a href="/changelog" class="cl-link-btn" @click="closeModal" style="margin-right: 12px;">История изменений (Changelog) →</a>
                 <a href="/intro/" class="cl-link-btn" @click="closeModal">Введение в систему →</a>
                 <button type="button" class="cl-action-btn" @click="closeModal">Понятно, закрыть</button>
               </div>

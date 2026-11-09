@@ -20,7 +20,7 @@ public static class HeatBalanceCalculations
                 totalInputKJPerHour: input.FuelMassFlowKgPerHour * input.FuelLowerHeatingValueKJPerKg,
                 heatLossFraction: input.HeatLossFraction);
 
-            PopulateDummyConveyorSections(legacyResult, input);
+            PopulateCompatibilityConveyorSections(legacyResult, input);
             return legacyResult;
         }
 
@@ -43,7 +43,7 @@ public static class HeatBalanceCalculations
                 heatLossFraction: input.HeatLossFraction);
 
             // Populate compatibility sections so React frontend doesn't throw null errors
-            PopulateDummyChamberSections(legacyResult, input);
+            PopulateCompatibilityChamberSections(legacyResult, input);
             return legacyResult;
         }
 
@@ -67,7 +67,7 @@ public static class HeatBalanceCalculations
                 totalInputKJPerHour: input.ElectricPowerKw * 3600.0,
                 heatLossFraction: input.HeatLossFraction);
 
-            PopulateDummyElectricSections(legacyResult, input);
+            PopulateCompatibilityElectricSections(legacyResult, input);
             return legacyResult;
         }
 
@@ -89,7 +89,7 @@ public static class HeatBalanceCalculations
                 totalInputKJPerHour: input.FuelMassFlowKgPerHour * input.FuelLowerHeatingValueKJPerKg,
                 heatLossFraction: input.HeatLossFraction);
 
-            PopulateDummyDrumSections(legacyResult, input);
+            PopulateCompatibilityDrumSections(legacyResult, input);
             return legacyResult;
         }
 
@@ -610,7 +610,7 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
     }
 
 
-        private static void PopulateDummyChamberSections(HeatBalanceResult res, ChamberKilnInput input)
+        private static void PopulateCompatibilityChamberSections(HeatBalanceResult res, ChamberKilnInput input)
     {
         double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
         double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);
@@ -641,7 +641,7 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         res.Summary = summ;
     }
 
-    private static void PopulateDummyDrumSections(HeatBalanceResult res, DrumDryerInput input)
+    private static void PopulateCompatibilityDrumSections(HeatBalanceResult res, DrumDryerInput input)
     {
         double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
         double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);
@@ -869,7 +869,7 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         return result;
     }
 
-        private static void PopulateDummyConveyorSections(HeatBalanceResult res, ConveyorKilnInput input)
+        private static void PopulateCompatibilityConveyorSections(HeatBalanceResult res, ConveyorKilnInput input)
     {
         double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
         double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);
@@ -999,7 +999,7 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         return result;
     }
 
-        private static void PopulateDummyElectricSections(HeatBalanceResult res, ElectricKilnInput input)
+        private static void PopulateCompatibilityElectricSections(HeatBalanceResult res, ElectricKilnInput input)
     {
         double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
         double wIn = System.Math.Clamp(input.MoistureInMassFraction, 0.0, 0.99);

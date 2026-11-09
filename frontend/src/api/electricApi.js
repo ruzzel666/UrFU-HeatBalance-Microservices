@@ -1,7 +1,5 @@
-import axiosInstance from './axiosInstance';
+import axiosInstance, { getUseMocks } from './axiosInstance';
 import { fetchElectricResult as fetchMock } from '../mocks/electricMock';
-
-const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 
 /**
  * Расчёт теплового баланса электрической сушильной печи.
@@ -12,7 +10,7 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
  * @returns {Promise<object>} результаты расчёта
  */
 export async function calculateElectric(inputData, options = {}) {
-  if (USE_MOCKS) {
+  if (getUseMocks()) {
     console.log('[API Mock] calculateElectric', inputData);
     return fetchMock(inputData);
   }
@@ -20,10 +18,7 @@ export async function calculateElectric(inputData, options = {}) {
   const accept = options.accept || 'application/json';
 
   const response = await axiosInstance.post('/electric/calculate', inputData, {
-    headers: { 
-      Accept: accept,
-      'X-Skip-Auth-Redirect': 'true'
-    },
+    headers: { Accept: accept },
   });
 
   return response.data;

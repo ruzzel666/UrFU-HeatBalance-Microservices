@@ -82,6 +82,7 @@ export default withMermaid(
         { text: 'Аналитика', link: '/analytics/' },
         { text: 'REST API', link: '/api/' },
         { text: 'DevOps', link: '/devops/' },
+        { text: 'Changelog', link: '/changelog' },
         { text: 'Платформа', link: 'https://heatbalance.ru' }
       ],
       sidebar: [
@@ -90,6 +91,7 @@ export default withMermaid(
           collapsed: false,
           items: [
             { text: 'Введение и назначение', link: '/intro/' },
+            { text: 'История изменений (Changelog)', link: '/changelog' },
             { text: 'Архитектура системы', link: '/architecture/' },
             { text: 'Спецификация микросервисов', link: '/architecture/microservices' },
             { text: 'Событийная шина и кэширование', link: '/architecture/event-bus' }

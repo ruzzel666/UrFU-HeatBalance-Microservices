@@ -1,4 +1,5 @@
 import { Table, Tag, Typography } from 'antd';
+import ProvenanceTooltip from '../Provenance/ProvenanceTooltip';
 import './ResultsTable.css';
 
 const { Text } = Typography;
@@ -13,7 +14,11 @@ export default function ResultsTable({ items, totalHeat }) {
       title: 'Статья баланса',
       dataIndex: 'label',
       key: 'label',
-      render: (text) => <Text strong={false}>{text}</Text>,
+      render: (text, record) => (
+        <ProvenanceTooltip itemKey={record?.key || text} itemName={text}>
+          <Text strong={false}>{text}</Text>
+        </ProvenanceTooltip>
+      ),
     },
     {
       title: 'Значение',
@@ -52,12 +57,14 @@ export default function ResultsTable({ items, totalHeat }) {
     <Table.Summary fixed>
       <Table.Summary.Row className="summary-row">
         <Table.Summary.Cell index={0}>
-          <Text strong>{totalHeat.label}</Text>
+          <ProvenanceTooltip itemKey={totalHeat?.key || totalHeat?.label} itemName={totalHeat?.label}>
+            <Text strong>{totalHeat?.label}</Text>
+          </ProvenanceTooltip>
         </Table.Summary.Cell>
         <Table.Summary.Cell index={1} align="right">
           <Text strong className="results-value summary-value">
-            {formatNumber(totalHeat.value)}
-            <Text type="secondary" className="results-unit"> {totalHeat.unit}</Text>
+            {formatNumber(totalHeat?.value)}
+            <Text type="secondary" className="results-unit"> {totalHeat?.unit}</Text>
           </Text>
         </Table.Summary.Cell>
         <Table.Summary.Cell index={2} align="center">

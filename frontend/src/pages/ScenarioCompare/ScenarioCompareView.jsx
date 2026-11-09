@@ -24,7 +24,7 @@ import {
   ExclamationCircleOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
-import { getDatasets } from '../../api/datasetApi';
+import { useDatasetsQuery } from '../../hooks/useDatasetsQuery';
 import { calculateCommon, DryerUnitType } from '../../workers/calculateCommon';
 import { adaptFormToCommonInput } from '../../workers/formToCommonAdapter';
 import ProvenanceTooltip from '../../components/Provenance/ProvenanceTooltip';
@@ -92,36 +92,20 @@ export default function ScenarioCompareView() {
   const [scenarioAId, setScenarioAId] = useState(null);
   const [scenarioBId, setScenarioBId] = useState(null);
 
-  // Load datasets from backend API with preset fallback
-  const fetchDatasets = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getDatasets();
-      const list = Array.isArray(data) && data.length > 0 ? data : DEFAULT_PRESET_SCENARIOS;
-      setDatasets(list);
-
-      // Select default A and B
-      if (list.length >= 2) {
-        setScenarioAId(list[0].id);
-        setScenarioBId(list[1].id);
-      } else if (list.length === 1) {
-        setScenarioAId(list[0].id);
-        setScenarioBId(list[0].id);
-      }
-    } catch (e) {
-      console.warn('Could not load remote datasets, falling back to local presets:', e);
-      setDatasets(DEFAULT_PRESET_SCENARIOS);
-      setScenarioAId(DEFAULT_PRESET_SCENARIOS[0].id);
-      setScenarioBId(DEFAULT_PRESET_SCENARIOS[1].id);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Load datasets from TanStack Query with preset fallback
+  const { data: remoteData, isLoading: loadingQuery, refetch: fetchDatasets } = useDatasetsQuery();
 
   useEffect(() => {
-    fetchDatasets();
-  }, []);
+    const list = Array.isArray(remoteData) && remoteData.length > 0 ? remoteData : DEFAULT_PRESET_SCENARIOS;
+    setDatasets(list);
+    if (list.length >= 2) {
+      setScenarioAId((prev) => prev || list[0].id);
+      setScenarioBId((prev) => prev || list[1].id);
+    } else if (list.length === 1) {
+      setScenarioAId((prev) => prev || list[0].id);
+      setScenarioBId((prev) => prev || list[0].id);
+    }
+  }, [remoteData]);
 
   const scenarioA = useMemo(
     () => datasets.find((d) => String(d.id) === String(scenarioAId)) || null,

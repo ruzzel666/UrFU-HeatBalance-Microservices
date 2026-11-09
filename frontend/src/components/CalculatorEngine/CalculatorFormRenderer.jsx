@@ -22,6 +22,9 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 
+import UnitAwareInput from '../UnitAwareInput/UnitAwareInput';
+import { DIMENSIONS } from '../../utils/unitRegistry';
+
 const { Text, Paragraph } = Typography;
 
 const ICON_MAP = {
@@ -173,14 +176,26 @@ function renderFieldsGrid(fields, form) {
               }
               rules={rules}
             >
-              <InputNumber
-                style={{ width: '100%' }}
-                addonAfter={field.unit || undefined}
-                step={field.step || 1}
-                precision={precision}
-                placeholder={field.placeholder || `${field.min ?? 0} — ${field.max ?? ''}`}
-                id={`input-${field.name}`}
-              />
+              {field.dimension && DIMENSIONS[field.dimension] ? (
+                <UnitAwareInput
+                  dimension={field.dimension}
+                  unit={field.unit}
+                  step={field.step || 1}
+                  precision={precision}
+                  placeholder={field.placeholder || `${field.min ?? 0} — ${field.max ?? ''}`}
+                  id={`input-${field.name}`}
+                  style={{ width: '100%' }}
+                />
+              ) : (
+                <InputNumber
+                  style={{ width: '100%' }}
+                  addonAfter={field.unit || undefined}
+                  step={field.step || 1}
+                  precision={precision}
+                  placeholder={field.placeholder || `${field.min ?? 0} — ${field.max ?? ''}`}
+                  id={`input-${field.name}`}
+                />
+              )}
             </Form.Item>
           </Col>
         );

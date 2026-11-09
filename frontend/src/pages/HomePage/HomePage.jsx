@@ -20,7 +20,7 @@ import {
   CloseCircleOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import { getDatasets, deleteDataset } from '../../api/datasetApi';
+import { useDatasetsQuery, useDeleteDatasetMutation } from '../../hooks/useDatasetsQuery';
 import ExportAllCalculationsButton from '../../components/ExportAllCalculationsButton';
 import './HomePage.css';
 
@@ -177,8 +177,12 @@ const features = [
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const [variants, setVariants] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const {
+    data: variants = [],
+    isLoading: loading,
+    refetch: fetchVariants,
+  } = useDatasetsQuery();
+  const deleteMutation = useDeleteDatasetMutation();
 
   // Фильтрация и поиск
   const [searchText, setSearchText] = useState('');
@@ -263,27 +267,10 @@ export default function HomePage() {
     return Math.max(1000, Object.values(colWidths).reduce((sum, w) => sum + (Number(w) || 150), 0));
   }, [colWidths]);
 
-  const fetchVariants = async () => {
-    setLoading(true);
-    try {
-      const data = await getDatasets();
-      setVariants(data || []);
-    } catch (error) {
-      console.error('Failed to fetch variants:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchVariants();
-  }, []);
-
   const handleDelete = async (id) => {
     try {
-      await deleteDataset(id);
+      await deleteMutation.mutateAsync(id);
       message.success('Вариант расчёта удалён.');
-      fetchVariants();
     } catch (error) {
       console.error('Failed to delete variant:', error);
       message.error('Не удалось удалить вариант расчёта.');
@@ -476,7 +463,7 @@ export default function HomePage() {
         <div className="hero-glow" />
         <div className="hero-content">
           <Tag color="volcano" className="hero-tag">
-            v1.6.5 · Микросервисная архитектура
+            v1.6.6 · Микросервисная архитектура
           </Tag>
           <Title level={1} className="hero-title">
             Расчёт теплотехнических

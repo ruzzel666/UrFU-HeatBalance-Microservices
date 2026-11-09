@@ -12,6 +12,7 @@ import EfficiencyGauge from '../../components/EfficiencyGauge/EfficiencyGauge';
 import SankeyChart from '../../components/SankeyChart/SankeyChart';
 import ThermalMap from '../../components/ThermalMap/ThermalMap';
 import ExportReportButton from '../../components/ExportReportButton';
+import ProvenanceTooltip from '../../components/Provenance/ProvenanceTooltip';
 import './ResultsView.css';
 
 const { Title, Text } = Typography;
@@ -57,7 +58,16 @@ export default function ResultsView({ data, inputData, onBack }) {
   }));
 
   const combustionColumns = [
-    { title: 'Параметр', dataIndex: 'label', key: 'label' },
+    {
+      title: 'Параметр',
+      dataIndex: 'label',
+      key: 'label',
+      render: (text, record) => (
+        <ProvenanceTooltip itemKey={record?.symbol || text} itemName={text}>
+          <Text>{text}</Text>
+        </ProvenanceTooltip>
+      ),
+    },
     {
       title: 'Значение',
       dataIndex: 'value',
@@ -206,17 +216,25 @@ export default function ResultsView({ data, inputData, onBack }) {
       <Row gutter={[16, 16]} className="summary-cards animate-fade-in-up">
         <Col xs={24} sm={12} lg={6}>
           <Card className="summary-card">
-            <EfficiencyGauge
-              value={summary.efficiency.value}
-              label={summary.efficiency.label}
-              symbol={summary.efficiency.symbol}
-            />
+            <ProvenanceTooltip itemKey="КПД печи" itemName="КПД печи" showIcon={false}>
+              <div>
+                <EfficiencyGauge
+                  value={summary.efficiency.value}
+                  label={summary.efficiency.label}
+                  symbol={summary.efficiency.symbol}
+                />
+              </div>
+            </ProvenanceTooltip>
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card className="summary-card stat-card">
             <Statistic
-              title={summary.fuelConsumption.label}
+              title={
+                <ProvenanceTooltip itemKey={summary.fuelConsumption.label} itemName={summary.fuelConsumption.label}>
+                  <span>{summary.fuelConsumption.label}</span>
+                </ProvenanceTooltip>
+              }
               value={summary.fuelConsumption.value}
               precision={4}
               suffix={summary.fuelConsumption.unit}
@@ -228,7 +246,11 @@ export default function ResultsView({ data, inputData, onBack }) {
         <Col xs={24} sm={12} lg={6}>
           <Card className="summary-card stat-card">
             <Statistic
-              title={summary.heatPerKgMoisture.label}
+              title={
+                <ProvenanceTooltip itemKey="Удельный расход теплоты на 1 кг влаги" itemName={summary.heatPerKgMoisture.label}>
+                  <span>{summary.heatPerKgMoisture.label}</span>
+                </ProvenanceTooltip>
+              }
               value={summary.heatPerKgMoisture.value}
               precision={2}
               suffix={summary.heatPerKgMoisture.unit}
@@ -240,7 +262,11 @@ export default function ResultsView({ data, inputData, onBack }) {
         <Col xs={24} sm={12} lg={6}>
           <Card className="summary-card stat-card">
             <Statistic
-              title={summary.removedMoisture.label}
+              title={
+                <ProvenanceTooltip itemKey="Масса испаренной влаги" itemName={summary.removedMoisture.label}>
+                  <span>{summary.removedMoisture.label}</span>
+                </ProvenanceTooltip>
+              }
               value={summary.removedMoisture.value}
               precision={2}
               suffix={summary.removedMoisture.unit}
