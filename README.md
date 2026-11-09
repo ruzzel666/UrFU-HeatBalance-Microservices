@@ -2,7 +2,8 @@
 
 [![Platform](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Frontend](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev/)
-[![UI Library](https://img.shields.io/badge/Ant_Design-5.x-0170FE?logo=antdesign)](https://ant.design/)
+[![Version](https://img.shields.io/badge/Version-1.6.5-orange?logo=git)](https://github.com/ruzzel666/UrFU-HeatBalance-Microservices)
+[![UI Library](https://img.shields.io/badge/Ant_Design-6.x-0170FE?logo=antdesign)](https://ant.design/)
 [![Message Broker](https://img.shields.io/badge/RabbitMQ-3.x-FF6600?logo=rabbitmq)](https://www.rabbitmq.com/)
 [![Cache](https://img.shields.io/badge/Redis-7.x-DC382D?logo=redis)](https://redis.io/)
 [![Database](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql)](https://www.postgresql.org/)
@@ -52,7 +53,9 @@
 * **Слайдер времени (Time Slider)**: мультимедийное воспроизведение прогрева садки и футеровки во времени.
 
 ### 7. Современный пользовательский интерфейс и документация
-* **Frontend на React 19** с компонентами Ant Design 5.x.
+* **Frontend на React 19** с компонентами Ant Design 6.x, TanStack Query v5 и расчетами в фоновом Web Worker.
+* **Живой расчет в реальном времени (Split-Pane)**: мгновенный параллельный расчет теплового баланса при вводе технологических параметров.
+* **Интеллектуальные поля с размерностями (UnitAwareInput)**: автоматический перевод между физическими единицами (температура, масса, давление, время).
 * **Регулируемая ширина столбцов (Resizable Columns)**: drag-to-resize границ колонок в таблице истории расчётов с автоматическим сохранением пропорций в `localStorage` и сбросом в один клик.
 * **Мульти-темизация**: 4 цветовые темы (Light, Dark, Emerald, Ocean) с сохранением состояния.
 * **Эргономика и навигация**: сворачиваемый сайдбар, прямой доступ к разделу «Аналитика» и кнопка быстрого перехода к технической документации.
