@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint . --rule \"no-unused-vars: off\" --rule \"no-useless-assignment: off\" --rule \"no-empty: off\" --rule \"react-refresh/only-export-components: off\" --rule \"react-hooks/set-state-in-effect: off\" --rule \"react-hooks/immutability: off\" --rule \"react-hooks/purity: off\"",
+    "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"

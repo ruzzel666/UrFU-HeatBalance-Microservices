@@ -27,7 +27,9 @@ jobs:
       run: dotnet build backend/HeatBalanceSystem2/HeatBalanceSystem.sln --configuration Release --no-restore
 
     - name: Run unit tests
-      run: dotnet test backend/HeatBalanceSystem2/HeatBalance.Math.Tests/HeatBalance.Math.Tests.csproj --configuration Release --no-build --verbosity normal
+      run: |
+        dotnet test backend/HeatBalanceSystem2/HeatBalance.Math.Tests/HeatBalance.Math.Tests.csproj --configuration Release --no-build --verbosity normal
+        dotnet test backend/HeatBalanceSystem2/HeatBalance.Services.Tests/HeatBalance.Services.Tests.csproj --configuration Release --no-build --verbosity normal
 
   build-frontend:
     name: Build Frontend (React)
