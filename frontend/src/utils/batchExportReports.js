@@ -6,9 +6,24 @@
  * 2. Одиночную выгрузку сводной таблицы-реестра (XLSX, CSV, HTML, XML, JSON).
  */
 
-import * as XLSX from 'xlsx';
-import JSZip from 'jszip';
 import { downloadBlob, exportBatchArchiveApi } from '../api/reportApi';
+
+let xlsxModulePromise = null;
+let jszipModulePromise = null;
+
+async function getXlsx() {
+  if (!xlsxModulePromise) {
+    xlsxModulePromise = import('xlsx');
+  }
+  return xlsxModulePromise;
+}
+
+async function getJSZip() {
+  if (!jszipModulePromise) {
+    jszipModulePromise = import('jszip').then((m) => m.default || m);
+  }
+  return jszipModulePromise;
+}
 
 export function getFurnaceName(type) {
   switch (Number(type)) {
@@ -217,9 +232,11 @@ export async function exportZipArchive({
   }
 
   // 2. Резервный клиентский генератор через JSZip (для mock-режима или при автономной работе)
-  const zip = new JSZip();
+  const JSZipClass = await getJSZip();
+  const zip = new JSZipClass();
   const summary = computeSummary(items);
   const nowStr = new Date().toLocaleString('ru-RU');
+  const XLSX = await getXlsx();
 
   // Файл 00_Сводный_реестр_расчётов.xlsx
   try {
@@ -304,7 +321,7 @@ export async function exportZipArchive({
     }
     usedPaths.add(fullPath.toLowerCase());
 
-    const fileContent = generateClientFileContent(it, format);
+    const fileContent = generateClientFileContent(it, format, XLSX);
     zip.file(fullPath, fileContent);
   });
 
@@ -316,7 +333,7 @@ export async function exportZipArchive({
 /**
  * Генерация содержимого одного файла расчёта для клиентского архива.
  */
-function generateClientFileContent(item, format) {
+function generateClientFileContent(item, format, XLSX) {
   const normFormat = format.toLowerCase();
   switch (normFormat) {
     case 'json':
@@ -496,9 +513,10 @@ export function exportToCsv(items, scope, title, meta) {
 /**
  * 3. Экспорт в одиночный файл Excel (.xlsx) через xlsx (OpenXML).
  */
-export function exportToExcel(items, scope, title, meta) {
+export async function exportToExcel(items, scope, title, meta) {
   const summary = computeSummary(items);
   const nowStr = new Date().toLocaleString('ru-RU');
+  const XLSX = await getXlsx();
 
   const rows = [
     ['UrFU HeatBalance — Теплотехнические расчёты сушильных печей'],
@@ -950,7 +968,7 @@ export async function exportBatchCalculations({
   switch (normalizedFormat) {
     case 'excel':
     case 'xlsx':
-      exportToExcel(items, scope, title, meta);
+      await exportToExcel(items, scope, title, meta);
       break;
     case 'csv':
       exportToCsv(items, scope, title, meta);
@@ -969,7 +987,7 @@ export async function exportBatchCalculations({
       break;
     default:
       // По умолчанию - таблица Excel
-      exportToExcel(items, scope, title, meta);
+      await exportToExcel(items, scope, title, meta);
       break;
   }
 }

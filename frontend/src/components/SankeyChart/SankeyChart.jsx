@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import './SankeyChart.css';
 
 const COLORS = [
@@ -16,7 +16,7 @@ const COLORS = [
  * Интерактивная диаграмма Санкея (распределение тепловых потоков).
  * Реализована на чистом SVG без сторонних библиотек.
  */
-export default function SankeyChart({ items, totalHeat }) {
+function SankeyChart({ items, totalHeat }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
   if (!items || items.length === 0 || !totalHeat) return null;
@@ -271,3 +271,5 @@ export default function SankeyChart({ items, totalHeat }) {
 function segEnd(segment) {
   return segment.yStart + Math.max(segment.height, 0.5);
 }
+
+export default React.memo(SankeyChart);

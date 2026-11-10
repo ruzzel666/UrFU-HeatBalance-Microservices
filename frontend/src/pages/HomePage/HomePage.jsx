@@ -267,7 +267,7 @@ export default function HomePage() {
     return Math.max(1000, Object.values(colWidths).reduce((sum, w) => sum + (Number(w) || 150), 0));
   }, [colWidths]);
 
-  const handleDelete = async (id) => {
+  const handleDelete = useCallback(async (id) => {
     try {
       await deleteMutation.mutateAsync(id);
       message.success('Вариант расчёта удалён.');
@@ -275,9 +275,9 @@ export default function HomePage() {
       console.error('Failed to delete variant:', error);
       message.error('Не удалось удалить вариант расчёта.');
     }
-  };
+  }, [deleteMutation]);
 
-  const handleOpen = (record) => {
+  const handleOpen = useCallback((record) => {
     const targetPath =
       record.calculationType === 1
         ? '/conveyor-furnace'
@@ -301,9 +301,9 @@ export default function HomePage() {
       console.error('Failed to parse input json:', e);
       message.error('Ошибка при чтении сохранённых параметров расчёта.');
     }
-  };
+  }, [navigate]);
 
-  const handleEdit = (record) => {
+  const handleEdit = useCallback((record) => {
     const targetPath =
       record.calculationType === 1
         ? '/conveyor-furnace'
@@ -327,7 +327,7 @@ export default function HomePage() {
       console.error('Failed to parse input json:', e);
       message.error('Ошибка при чтении сохранённых параметров расчёта.');
     }
-  };
+  }, [navigate]);
 
   const columns = useMemo(() => {
     const baseCols = [
@@ -454,7 +454,7 @@ export default function HomePage() {
         onResize: (newWidth) => handleColumnResize(col.key, newWidth),
       }),
     }));
-  }, [colWidths, handleColumnResize]);
+  }, [colWidths, handleColumnResize, handleDelete, handleEdit, handleOpen]);
 
   return (
     <div className="home-page">

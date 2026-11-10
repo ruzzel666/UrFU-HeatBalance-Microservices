@@ -71,10 +71,14 @@ public sealed class TelemetryController : ControllerBase
 
     [HttpGet("device/{deviceId:guid}")]
     [Authorize]
-    public async Task<ActionResult<List<TelemetryLog>>> GetByDevice(Guid deviceId, [FromQuery] int limit = 50, CancellationToken ct = default)
+    public async Task<ActionResult<List<TelemetryLog>>> GetByDevice(
+        Guid deviceId,
+        [FromQuery] int limit = 50,
+        [FromQuery] int offset = 0,
+        CancellationToken ct = default)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        var device = await _dbContext.Devices.FirstOrDefaultAsync(x => x.Id == deviceId, ct);
+        var device = await _dbContext.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.Id == deviceId, ct);
         if (device == null)
             return NotFound("Device not found.");
 
@@ -83,12 +87,16 @@ public sealed class TelemetryController : ControllerBase
             return Forbid();
         }
 
-        var logs = (await _dbContext.TelemetryLogs
+        int take = System.Math.Clamp(limit, 1, 500);
+        int skip = System.Math.Max(0, offset);
+
+        var logs = await _dbContext.TelemetryLogs
+            .AsNoTracking()
             .Where(x => x.DeviceId == deviceId)
-            .ToListAsync(ct))
             .OrderByDescending(x => x.Timestamp)
-            .Take(limit)
-            .ToList();
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
 
         return Ok(logs);
     }

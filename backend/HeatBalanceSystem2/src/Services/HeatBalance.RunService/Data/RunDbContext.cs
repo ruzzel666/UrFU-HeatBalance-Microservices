@@ -16,6 +16,7 @@ public sealed class RunDbContext : DbContext
         {
             e.HasIndex(x => new { x.InputDataSetId, x.ExecutedAt });
             e.HasIndex(x => x.OwnerId);
+            e.HasIndex(x => new { x.OwnerId, x.ExecutedAt });
         });
     }
 }

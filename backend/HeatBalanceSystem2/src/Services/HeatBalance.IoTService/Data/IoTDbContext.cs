@@ -29,6 +29,7 @@ public sealed class IoTDbContext : DbContext
         modelBuilder.Entity<TelemetryLog>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.DeviceId, e.Timestamp });
             entity.Property(e => e.PayloadJson).IsRequired();
             entity.Property(e => e.Status).HasConversion<string>();
         });

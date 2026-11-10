@@ -16,6 +16,9 @@ export default defineConfig({
             if (id.includes('three')) {
               return 'vendor-three';
             }
+            if (id.includes('@ant-design/icons')) {
+              return 'vendor-antd-icons';
+            }
             if (id.includes('antd') || id.includes('@ant-design')) {
               return 'vendor-antd';
             }

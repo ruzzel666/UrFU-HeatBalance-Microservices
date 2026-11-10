@@ -14,6 +14,7 @@ builder.Services.AddTransient<RunServiceClient>();
 builder.Services.AddTransient<DatasetServiceClient>();
 builder.Services.AddTransient<IoTServiceClient>();
 builder.Services.AddTransient<AnalyticsEngine>();
+builder.Services.AddMemoryCache();
 
 builder.Services.AddHeatBalanceApiDefaults();
 builder.Services.AddHeatBalanceJwtAuth(builder.Configuration);

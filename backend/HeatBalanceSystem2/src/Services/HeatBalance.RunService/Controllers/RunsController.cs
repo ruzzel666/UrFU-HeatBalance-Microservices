@@ -29,17 +29,26 @@ public sealed class RunsController : ControllerBase
 
     [HttpGet]
     [Authorize(Policy = AuthPolicies.RunsRead)]
-    public async Task<ActionResult<List<CalculationRunDto>>> GetAll([FromQuery] bool all = false, CancellationToken ct = default)
+    public async Task<ActionResult<List<CalculationRunDto>>> GetAll(
+        [FromQuery] bool all = false,
+        [FromQuery] int limit = 100,
+        [FromQuery] int offset = 0,
+        CancellationToken ct = default)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        var query = _db.CalculationRuns.AsQueryable();
+        var query = _db.CalculationRuns.AsNoTracking();
 
         bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
         if (!canViewAll)
             query = query.Where(x => x.OwnerId == userId);
 
-        var items = (await query.ToListAsync(ct)).OrderByDescending(x => x.ExecutedAt).ToList();
-        return items
+        int take = System.Math.Clamp(limit, 1, 500);
+        int skip = System.Math.Max(0, offset);
+
+        var items = await query
+            .OrderByDescending(x => x.ExecutedAt)
+            .Skip(skip)
+            .Take(take)
             .Select(x => new CalculationRunDto
             {
                 Id = x.Id,
@@ -49,7 +58,44 @@ public sealed class RunsController : ControllerBase
                 ResultJson = x.ResultJson,
                 Notes = x.Notes
             })
-            .ToList();
+            .ToListAsync(ct);
+
+        return items;
+    }
+
+    [HttpGet("summaries")]
+    [Authorize(Policy = AuthPolicies.RunsRead)]
+    public async Task<ActionResult<List<CalculationRunSummaryDto>>> GetSummaries(
+        [FromQuery] bool all = false,
+        [FromQuery] int limit = 200,
+        [FromQuery] int offset = 0,
+        CancellationToken ct = default)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var query = _db.CalculationRuns.AsNoTracking();
+
+        bool canViewAll = all && (User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin));
+        if (!canViewAll)
+            query = query.Where(x => x.OwnerId == userId);
+
+        int take = System.Math.Clamp(limit, 1, 1000);
+        int skip = System.Math.Max(0, offset);
+
+        var items = await query
+            .OrderByDescending(x => x.ExecutedAt)
+            .Skip(skip)
+            .Take(take)
+            .Select(x => new CalculationRunSummaryDto
+            {
+                Id = x.Id,
+                InputDataSetId = x.InputDataSetId,
+                OwnerId = x.OwnerId,
+                ExecutedAt = x.ExecutedAt,
+                Notes = x.Notes
+            })
+            .ToListAsync(ct);
+
+        return items;
     }
 
     [HttpPost]

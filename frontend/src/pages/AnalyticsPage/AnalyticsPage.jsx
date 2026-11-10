@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Typography,
   Card,
@@ -59,11 +59,7 @@ export default function AnalyticsPage() {
   const [degradation, setDegradation] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
 
-  useEffect(() => {
-    loadAnalytics();
-  }, [scope, days]);
-
-  const loadAnalytics = async () => {
+  const loadAnalytics = useCallback(async () => {
     setLoading(true);
     try {
       const params = { scope, days: days > 0 ? days : undefined };
@@ -85,7 +81,11 @@ export default function AnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [scope, days]);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
 
   const getTrendIcon = (trend) => {
     if (trend === 'up') return <RiseOutlined style={{ color: '#52c41a' }} />;

@@ -1,3 +1,4 @@
+import React from 'react';
 import { Table, Tag, Typography } from 'antd';
 import ProvenanceTooltip from '../Provenance/ProvenanceTooltip';
 import './ResultsTable.css';
@@ -8,7 +9,7 @@ const { Text } = Typography;
  * Универсальная таблица результатов теплового баланса.
  * @param {{ items: Array<{key, label, value, percent, unit}>, totalHeat: {value, unit, label} }} props
  */
-export default function ResultsTable({ items, totalHeat }) {
+function ResultsTable({ items, totalHeat }) {
   const columns = [
     {
       title: 'Статья баланса',
@@ -87,6 +88,8 @@ export default function ResultsTable({ items, totalHeat }) {
     />
   );
 }
+
+export default React.memo(ResultsTable);
 
 /** Форматирование числа с разделителями тысяч и 2 знаками */
 function formatNumber(num) {

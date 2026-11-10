@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import { Space, Tag, Slider, Button, Tooltip, Switch, Segmented, Typography } from 'antd';
 import {
@@ -149,7 +149,7 @@ function createProceduralMeshBeltTexture(T) {
 // КОМПОНЕНТ: ThermalMap3D (3D Цифровой двойник Three.js PBR)
 // ============================================================================
 
-export default function ThermalMap3D({
+function ThermalMap3D({
   furnaceType = 'chamber',
   data = {},
   inputData = {},
@@ -216,6 +216,9 @@ export default function ThermalMap3D({
     lastX: 0,
     lastY: 0,
   });
+
+  const lastRaycastTimeRef = useRef(0);
+  const lastHoverLabelRef = useRef(null);
 
   // Автоматический цикл Time-lapse прогрева садки
   useEffect(() => {
@@ -366,8 +369,13 @@ export default function ThermalMap3D({
 
       const clipPlane = clipPlaneRef.current;
       const brickTex = createProceduralBrickTexture(T);
+      const materialCache = new Map();
 
       const createPBRMaterial = (opts) => {
+        const cacheKey = `${opts.color}_${opts.metalness ?? 0.5}_${opts.roughness ?? 0.45}_${opts.emissive ?? ''}_${opts.emissiveIntensity ?? 0}_${opts.transparent ?? false}_${opts.opacity ?? 1.0}_${!!opts.map}_${opts.doubleSided !== false}_${!!opts.isCasing}`;
+        if (materialCache.has(cacheKey)) {
+          return materialCache.get(cacheKey);
+        }
         const mat = new T.MeshStandardMaterial({
           color: opts.color,
           metalness: opts.metalness ?? 0.5,
@@ -383,6 +391,7 @@ export default function ThermalMap3D({
         });
         if (opts.isCasing) animTargetsRef.current.casingMaterials.push(mat);
         animTargetsRef.current.allMaterials.push(mat);
+        materialCache.set(cacheKey, mat);
         return mat;
       };
 
@@ -422,6 +431,7 @@ export default function ThermalMap3D({
             clippingPlanes: options.isCasing ? [clipPlane] : [],
           });
           const line = new T.LineSegments(edgesGeo, edgesMat);
+          line.raycast = () => {};
           mesh.add(line);
         }
 
@@ -1277,7 +1287,7 @@ export default function ThermalMap3D({
         }
       }
     },
-    [inputData]
+    [inputData, tInitial]
   );
 
   // Инициализация Three.js сцены и рендерера
@@ -1302,6 +1312,8 @@ export default function ThermalMap3D({
     renderer.localClippingEnabled = true;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
 
@@ -1397,17 +1409,23 @@ export default function ThermalMap3D({
         return;
       }
 
-      if (furnaceGroupRef.current) {
+      const now = performance.now();
+      if (now - lastRaycastTimeRef.current > 33 && furnaceGroupRef.current) {
+        lastRaycastTimeRef.current = now;
         raycaster.setFromCamera(mouse, camera);
         const intersects = raycaster.intersectObjects(furnaceGroupRef.current.children, true);
         const hit = intersects.find((i) => i.object?.userData?.label);
-        if (hit) {
-          setHoveredPart({
-            label: hit.object.userData.label,
-            temp: hit.object.userData.temp ?? latestPropsRef.current.tFurnaceEff,
-          });
-        } else {
-          setHoveredPart(null);
+        const hitLabel = hit?.object?.userData?.label || null;
+        if (hitLabel !== lastHoverLabelRef.current) {
+          lastHoverLabelRef.current = hitLabel;
+          if (hit) {
+            setHoveredPart({
+              label: hit.object.userData.label,
+              temp: hit.object.userData.temp ?? latestPropsRef.current.tFurnaceEff,
+            });
+          } else {
+            setHoveredPart(null);
+          }
         }
       }
     };
@@ -1451,9 +1469,13 @@ export default function ThermalMap3D({
     // Цикл рендеринга и анимации
     let animFrameId = 0;
     const clock = new THREE.Clock();
+    const projVec = new THREE.Vector3();
+    let lastPinProjTime = 0;
+    let lastPinsKey = '';
 
     const animate = () => {
       animFrameId = requestAnimationFrame(animate);
+      if (typeof document !== 'undefined' && document.hidden) return;
       const elapsed = clock.getElapsedTime();
       const props = latestPropsRef.current;
 
@@ -1579,24 +1601,29 @@ export default function ThermalMap3D({
         });
       }
 
-      // 9. Проекция 3D IoT-маркеров термопар в 2D экранные координаты
-      if (props.sensors && props.sensors.length > 0 && container) {
+      // 9. Проекция 3D IoT-маркеров термопар в 2D экранные координаты (троттлинг 25 Гц)
+      if (elapsed - lastPinProjTime > 0.04 && props.sensors && props.sensors.length > 0 && container) {
+        lastPinProjTime = elapsed;
         const w = container.clientWidth || 800;
         const h = container.clientHeight || heightPx;
         const nextPins = props.sensors.map((s) => {
           const pos = s.pos3D || s.position || [0, 0.5, 0];
-          const vec = new THREE.Vector3(pos[0], pos[1], pos[2]);
-          vec.project(camera);
-          const x = (vec.x * 0.5 + 0.5) * w;
-          const y = (-(vec.y * 0.5) + 0.5) * h;
+          projVec.set(pos[0], pos[1], pos[2]);
+          projVec.project(camera);
+          const x = Math.round((projVec.x * 0.5 + 0.5) * w);
+          const y = Math.round((-(projVec.y * 0.5) + 0.5) * h);
           return {
             ...s,
             x,
             y,
-            visible: vec.z < 1 && x >= 10 && x <= w - 10 && y >= 10 && y <= h - 10,
+            visible: projVec.z < 1 && x >= 10 && x <= w - 10 && y >= 10 && y <= h - 10,
           };
         });
-        setProjectedPins(nextPins);
+        const pinsKey = nextPins.map((p) => `${p.id}:${p.x}:${p.y}:${p.visible}`).join('|');
+        if (pinsKey !== lastPinsKey) {
+          lastPinsKey = pinsKey;
+          setProjectedPins(nextPins);
+        }
       }
 
       renderer.render(scene, camera);
@@ -1612,6 +1639,7 @@ export default function ThermalMap3D({
       domEl.removeEventListener('pointerup', onPointerUp);
       domEl.removeEventListener('wheel', onWheel);
       domEl.removeEventListener('contextmenu', onContextMenu);
+      renderer.forceContextLoss?.();
       renderer.dispose();
     };
   }, [furnaceType, buildFurnaceGeometry, height]);
@@ -1888,4 +1916,6 @@ export default function ThermalMap3D({
     </div>
   );
 }
+
+export default React.memo(ThermalMap3D);
 

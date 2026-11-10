@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace HeatBalance.Contracts;
 
 public sealed class DatasetDto
@@ -18,6 +20,8 @@ public sealed class CreateDatasetRequest
     public string Name { get; set; } = string.Empty;
     public CalculationType CalculationType { get; set; }
     public string Comment { get; set; } = string.Empty;
+
+    [MaxLength(262_144, ErrorMessage = "InputJson must not exceed 256 KB")]
     public string InputJson { get; set; } = "{}";
 }
 
@@ -25,5 +29,7 @@ public sealed class UpdateDatasetRequest
 {
     public string Name { get; set; } = string.Empty;
     public string Comment { get; set; } = string.Empty;
+
+    [MaxLength(262_144, ErrorMessage = "InputJson must not exceed 256 KB")]
     public string InputJson { get; set; } = "{}";
 }

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using HeatBalance.AnalyticsService.Models;
 using HeatBalance.Contracts;
 using HeatBalance.Math;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace HeatBalance.AnalyticsService.Services;
 
@@ -11,6 +12,7 @@ public sealed class AnalyticsEngine
     private readonly RunServiceClient _runServiceClient;
     private readonly DatasetServiceClient _datasetServiceClient;
     private readonly IoTServiceClient _ioTServiceClient;
+    private readonly IMemoryCache _cache;
     private readonly ILogger<AnalyticsEngine> _logger;
 
     private static readonly Dictionary<int, string> FurnaceTypeLabels = new()
@@ -69,16 +71,24 @@ public sealed class AnalyticsEngine
         RunServiceClient runServiceClient,
         DatasetServiceClient datasetServiceClient,
         IoTServiceClient ioTServiceClient,
+        IMemoryCache cache,
         ILogger<AnalyticsEngine> logger)
     {
         _runServiceClient = runServiceClient;
         _datasetServiceClient = datasetServiceClient;
         _ioTServiceClient = ioTServiceClient;
+        _cache = cache;
         _logger = logger;
     }
 
     public async Task<List<CalculationDataRecord>> FetchAllRecordsAsync(string userToken, string? userId = null, CancellationToken ct = default)
     {
+        var cacheKey = $"analytics_records_{userId ?? "all"}";
+        if (_cache.TryGetValue<List<CalculationDataRecord>>(cacheKey, out var cachedRecords) && cachedRecords != null)
+        {
+            return cachedRecords;
+        }
+
         var records = new List<CalculationDataRecord>();
 
         // 1. Fetch standard runs from RunService and join with DatasetService metadata
@@ -197,7 +207,13 @@ public sealed class AnalyticsEngine
             }
         }
 
-        return records.OrderBy(r => r.Timestamp).ToList();
+        var sorted = records.OrderBy(r => r.Timestamp).ToList();
+        _cache.Set(cacheKey, sorted, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(90),
+            SlidingExpiration = TimeSpan.FromSeconds(30)
+        });
+        return sorted;
     }
 
     public AnalyticsSummaryDto GetSummary(List<CalculationDataRecord> records)

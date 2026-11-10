@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import axiosInstance, { getUseMocks } from './axiosInstance';
 
 /**
@@ -34,7 +33,7 @@ function extractFilename(contentDisposition, defaultFilename) {
 /**
  * Генерация mock-файла в режиме работы без backend (Vite mock mode).
  */
-function generateMockBlob(format, datasetName, calculationType, result) {
+async function generateMockBlob(format, datasetName, calculationType, result) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const safeName = (datasetName || 'report').replace(/\s+/g, '_');
 
@@ -92,6 +91,7 @@ function generateMockBlob(format, datasetName, calculationType, result) {
     }
     case 'excel':
     case 'xlsx': {
+      const XLSX = await import('xlsx');
       const effVal = ((result?.efficiency || 0.65) * 100).toFixed(2);
       const rows = [
         ['UrFU HeatBalance — Теплотехнический отчёт'],
@@ -137,7 +137,7 @@ function generateMockBlob(format, datasetName, calculationType, result) {
 export async function exportReportByRun(runId, format = 'pdf') {
   if (getUseMocks()) {
     console.log('[API Mock] exportReportByRun', { runId, format });
-    const { blob, filename } = generateMockBlob(format, `Run_${runId.substring(0, 8)}`, 2, null);
+    const { blob, filename } = await generateMockBlob(format, `Run_${runId.substring(0, 8)}`, 2, null);
     downloadBlob(blob, filename);
     return;
   }
@@ -175,7 +175,7 @@ export async function exportReportDirect(payload) {
 
   if (getUseMocks()) {
     console.log('[API Mock] exportReportDirect', payload);
-    const { blob, filename } = generateMockBlob(format, datasetName, calculationType, result);
+    const { blob, filename } = await generateMockBlob(format, datasetName, calculationType, result);
     downloadBlob(blob, filename);
     return;
   }

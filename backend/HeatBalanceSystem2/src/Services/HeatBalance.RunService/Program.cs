@@ -42,6 +42,7 @@ builder.Services.AddMassTransit(x =>
                 h.Username(builder.Configuration["MessageBroker:Username"] ?? "guest");
                 h.Password(builder.Configuration["MessageBroker:Password"] ?? "guest");
             });
+            cfg.UseMessageRetry(r => r.Exponential(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(2)));
             cfg.ConfigureEndpoints(context);
         });
     }
@@ -49,6 +50,7 @@ builder.Services.AddMassTransit(x =>
     {
         x.UsingInMemory((context, cfg) =>
         {
+            cfg.UseMessageRetry(r => r.Exponential(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(2)));
             cfg.ConfigureEndpoints(context);
         });
     }

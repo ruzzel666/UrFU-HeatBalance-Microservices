@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense, useDeferredValue } from 'react';
 import { Typography, Space, Segmented, Checkbox, Tag, Badge, Slider, Button, Tooltip } from 'antd';
 import {
   CompassOutlined,
@@ -14,9 +14,14 @@ import {
   FireOutlined,
 } from '@ant-design/icons';
 import './ThermalMap.css';
-import ThermalMap3D from './ThermalMap3D';
+
+const ThermalMap3D = lazy(() => import('./ThermalMap3D'));
 
 const { Text } = Typography;
+
+const DEFAULT_DATA = Object.freeze({});
+const DEFAULT_INPUT_DATA = Object.freeze({});
+const DEFAULT_SENSORS = Object.freeze([]);
 
 /* =========================================================================
    ЦВЕТОВАЯ ПАЛИТРА ТЕМПЕРАТУР (Шкала Turbo / Thermal Spectrum)
@@ -76,11 +81,11 @@ function isPointInPolygon(px, py, poly) {
   return inside;
 }
 
-export default function ThermalMap({
+function ThermalMap({
   furnaceType = 'chamber',
-  data = {},
-  inputData = {},
-  sensors = [],
+  data = DEFAULT_DATA,
+  inputData = DEFAULT_INPUT_DATA,
+  sensors = DEFAULT_SENSORS,
   activeSensorId = null,
   onSelectSensor = null,
 }) {
@@ -873,8 +878,19 @@ export default function ThermalMap({
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
-    const width = canvas.width;
-    const height = canvas.height;
+    const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const baseW = 960;
+    const baseH = 520;
+
+    if (canvas.width !== Math.round(baseW * dpr) || canvas.height !== Math.round(baseH * dpr)) {
+      canvas.width = Math.round(baseW * dpr);
+      canvas.height = Math.round(baseH * dpr);
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const width = baseW;
+    const height = baseH;
     const p = thermalParams;
 
     ctx.clearRect(0, 0, width, height);
@@ -1159,13 +1175,16 @@ export default function ThermalMap({
       const gridY = 48;
       const cellW = width / gridX;
       const cellH = height / gridY;
+      const gridTemps = new Float32Array(gridX * gridY);
 
       for (let i = 0; i < gridX; i++) {
+        const u = i / (gridX - 1);
         for (let j = 0; j < gridY; j++) {
-          const u = i / (gridX - 1);
           const v = j / (gridY - 1);
           const pt = calculateTemperature2D(u, v);
-          ctx.fillStyle = getTemperatureColor(pt.temp, p.tMin, p.tMax);
+          const temp = pt.temp;
+          gridTemps[i * gridY + j] = temp;
+          ctx.fillStyle = getTemperatureColor(temp, p.tMin, p.tMax);
           ctx.fillRect(i * cellW, j * cellH, cellW + 0.5, cellH + 0.5);
         }
       }
@@ -1273,8 +1292,8 @@ export default function ThermalMap({
             for (let j = 0; j < gridY - 1; j++) {
               const v1 = j / (gridY - 1);
               const v2 = (j + 1) / (gridY - 1);
-              const t1 = calculateTemperature2D(u, v1).temp;
-              const t2 = calculateTemperature2D(u, v2).temp;
+              const t1 = gridTemps[i * gridY + j];
+              const t2 = gridTemps[i * gridY + (j + 1)];
               if ((t1 <= level && t2 >= level) || (t1 >= level && t2 <= level)) {
                 const frac = (level - t1) / (t2 - t1 || 1);
                 const px = u * width;
@@ -1377,6 +1396,7 @@ export default function ThermalMap({
         ctx.restore();
       }
     }
+    ctx.restore();
   }, [furnaceType, thermalParams, viewMode, showIsotherms, rotX, rotY, zoom, panX, panY, clipping, showThermalGrid, wireframe, sensors, activeSensorId, calculateTemperature2D, generate3DModel, showTimeControls, timeProgress, timeModel]);
 
   // Анимационный цикл для авто-вращения
@@ -1842,16 +1862,34 @@ export default function ThermalMap({
 
       {/* Отображение: 3D Цифровой двойник (Three.js PBR) или 2D-полотно */}
       {viewMode === '3d' ? (
-        <ThermalMap3D
-          furnaceType={furnaceType}
-          data={data}
-          inputData={inputData}
-          sensors={sensors}
-          activeSensorId={activeSensorId}
-          onSelectSensor={onSelectSensor}
-          fourierProgress={timeProgress / 100}
-          height={540}
-        />
+        <Suspense
+          fallback={
+            <div
+              style={{
+                height: 540,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: '#0b1120',
+                borderRadius: 8,
+                color: '#94a3b8',
+              }}
+            >
+              Загрузка 3D-модели печи...
+            </div>
+          }
+        >
+          <ThermalMap3D
+            furnaceType={furnaceType}
+            data={data}
+            inputData={inputData}
+            sensors={sensors}
+            activeSensorId={activeSensorId}
+            onSelectSensor={onSelectSensor}
+            fourierProgress={timeProgress / 100}
+            height={540}
+          />
+        </Suspense>
       ) : (
         /* Интерактивное полотно 2D-карты */
         <div
@@ -2031,5 +2069,6 @@ export default function ThermalMap({
   );
 }
 
+export default React.memo(ThermalMap);
 export { ThermalMap3D };
 
