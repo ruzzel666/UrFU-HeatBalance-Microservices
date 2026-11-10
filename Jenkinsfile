@@ -52,6 +52,9 @@ pipeline {
         }
 
         stage('Docker Build Services') {
+            options {
+                retry(3)
+            }
             when {
                 expression { env.GIT_BRANCH?.contains('main') || env.BRANCH_NAME == 'main' }
             }
@@ -163,6 +166,8 @@ pipeline {
         always {
             echo 'Cleaning up workspace and unused Docker images...'
             sh 'docker image prune -f || true'
+            sh 'docker image prune -a -f --filter "until=72h" || true'
+            sh 'docker builder prune -f --filter "until=72h" || true'
             cleanWs()
         }
     }
