@@ -11,7 +11,6 @@ import {
   Divider,
   Row,
   Col,
-  Segmented,
   message,
 } from 'antd';
 import {
@@ -59,7 +58,6 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [lastInput, setLastInput] = useState(null);
-  const [layoutMode, setLayoutMode] = useState('split'); // 'split' | 'classic'
   const [messageApi, contextHolder] = message.useMessage();
 
   const location = useLocation();
@@ -248,140 +246,58 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
             </Tag>
           )}
         </div>
-
-        <Segmented
-          options={[
-            { label: '⚡ Разделённый экран (живой баланс)', value: 'split' },
-            { label: '📄 Классическая форма', value: 'classic' },
-          ]}
-          value={layoutMode}
-          onChange={setLayoutMode}
-          id="calculator-layout-toggle"
-        />
       </div>
 
       {/* Main Calculation Content */}
-      {layoutMode === 'split' ? (
-        <SplitPaneCalculator
-          unitType={calculationType}
-          title={schema.title}
-          form={form}
-          initialValues={schema.defaultValues}
-          onSaveAndCalculateServer={() => form.submit()}
-          serverLoading={loading}
-          serverResult={results}
-        >
-          {({ onValuesChange }) => (
-            <Form
-              form={form}
-              layout="vertical"
-              initialValues={schema.defaultValues}
-              preserve={true}
-              onFinish={handleSubmit}
-              onValuesChange={onValuesChange}
-              scrollToFirstError
-              requiredMark="optional"
-              id={`${schema.id}-form`}
-            >
-              {/* Metadata Section */}
-              <Row gutter={[16, 0]}>
-                <Col xs={24} sm={12}>
-                  <Form.Item
-                    name="variantName"
-                    label={<span className="field-label" style={{ fontWeight: 600 }}>Название варианта расчёта</span>}
-                    rules={[{ required: true, message: 'Пожалуйста, введите название варианта' }]}
-                  >
-                    <Input placeholder="Например: Тестовый запуск 1" size="middle" id="input-variant-name" />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} sm={12}>
-                  <Form.Item
-                    name="variantComment"
-                    label={<span className="field-label" style={{ fontWeight: 600 }}>Комментарий / Пояснение</span>}
-                  >
-                    <Input placeholder="Любое дополнительное описание" size="middle" id="input-variant-comment" />
-                  </Form.Item>
-                </Col>
-              </Row>
-
-              <Divider style={{ marginTop: 4, marginBottom: 16 }} />
-
-              {/* Declarative Tabs and Input Fields */}
-              <CalculatorFormRenderer schema={schema} form={form} />
-            </Form>
-          )}
-        </SplitPaneCalculator>
-      ) : (
-        /* Full-Width Classic Layout */
-        <Card className="form-card animate-fade-in-up delay-1">
+      <SplitPaneCalculator
+        unitType={calculationType}
+        title={schema.title}
+        form={form}
+        initialValues={schema.defaultValues}
+        onSaveAndCalculateServer={() => form.submit()}
+        serverLoading={loading}
+        serverResult={results}
+      >
+        {({ onValuesChange }) => (
           <Form
             form={form}
             layout="vertical"
             initialValues={schema.defaultValues}
             preserve={true}
             onFinish={handleSubmit}
+            onValuesChange={onValuesChange}
             scrollToFirstError
             requiredMark="optional"
             id={`${schema.id}-form`}
           >
             {/* Metadata Section */}
-            <Row gutter={[20, 0]}>
-              <Col xs={24} md={12}>
+            <Row gutter={[16, 0]}>
+              <Col xs={24} sm={12}>
                 <Form.Item
                   name="variantName"
                   label={<span className="field-label" style={{ fontWeight: 600 }}>Название варианта расчёта</span>}
                   rules={[{ required: true, message: 'Пожалуйста, введите название варианта' }]}
                 >
-                  <Input placeholder="Например: Тестовый запуск 1" size="large" id="input-variant-name" />
+                  <Input placeholder="Например: Тестовый запуск 1" size="middle" id="input-variant-name" />
                 </Form.Item>
               </Col>
-              <Col xs={24} md={12}>
+              <Col xs={24} sm={12}>
                 <Form.Item
                   name="variantComment"
                   label={<span className="field-label" style={{ fontWeight: 600 }}>Комментарий / Пояснение</span>}
                 >
-                  <Input placeholder="Любое дополнительное описание" size="large" id="input-variant-comment" />
+                  <Input placeholder="Любое дополнительное описание" size="middle" id="input-variant-comment" />
                 </Form.Item>
               </Col>
             </Row>
 
-            <Divider style={{ marginTop: 8, marginBottom: 24 }} />
+            <Divider style={{ marginTop: 4, marginBottom: 16 }} />
 
             {/* Declarative Tabs and Input Fields */}
             <CalculatorFormRenderer schema={schema} form={form} />
-
-            <Divider />
-
-            {/* Action Buttons */}
-            <div className="form-actions">
-              <Space size="middle">
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={loading}
-                  icon={<SendOutlined />}
-                  size="large"
-                  className="submit-btn"
-                  id="btn-calculate"
-                >
-                  Рассчитать тепловой баланс
-                </Button>
-                <Button
-                  onClick={handleReset}
-                  icon={<ReloadOutlined />}
-                  size="large"
-                  id="btn-reset"
-                >
-                  Сбросить
-                </Button>
-              </Space>
-              <Text type="secondary" className="form-hint">
-                <InfoCircleOutlined /> Все поля обязательны для заполнения
-              </Text>
-            </div>
           </Form>
-        </Card>
-      )}
+        )}
+      </SplitPaneCalculator>
     </div>
   );
 }

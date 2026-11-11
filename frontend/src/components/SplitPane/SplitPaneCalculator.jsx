@@ -14,7 +14,7 @@ import {
   Typography,
 } from 'antd';
 import {
-  SaveOutlined,
+  SendOutlined,
   ThunderboltOutlined,
   ReloadOutlined,
   CheckCircleOutlined,
@@ -148,7 +148,7 @@ export default function SplitPaneCalculator({
               <Button
                 type="primary"
                 size="large"
-                icon={<SaveOutlined />}
+                icon={<SendOutlined />}
                 loading={serverLoading}
                 onClick={onSaveAndCalculateServer}
                 id="btn-calculate"
@@ -158,7 +158,7 @@ export default function SplitPaneCalculator({
                   boxShadow: '0 2px 6px rgba(24, 144, 255, 0.35)',
                 }}
               >
-                Рассчитать и сохранить на сервере
+                Рассчитать
               </Button>
             </div>
           </Card>
@@ -178,7 +178,7 @@ export default function SplitPaneCalculator({
               >
                 <Space>
                   <ThunderboltOutlined style={{ color: '#fa8c16' }} />
-                  <span style={{ fontWeight: 600 }}>Живой тепловой баланс</span>
+                  <span style={{ fontWeight: 600 }}>Текущие показатели</span>
                 </Space>
 
                 <div>
