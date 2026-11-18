@@ -1,3 +1,4 @@
+/* Hallmark · built: the project · redesign: full · scope: app */
 /* ===== DrumDryerPage Styles ===== */
 
 .drum-dryer-page {
@@ -5,12 +6,12 @@
   margin: 0 auto;
 }
 
-/* Reuse shared styles from ChamberFurnacePage */
+/* ===== Page Header ===== */
 
 .drum-dryer-page .page-header {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
@@ -19,74 +20,88 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  color: #fff;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--color-primary);
   font-size: 22px;
+  box-shadow: var(--shadow-sm);
   flex-shrink: 0;
 }
 
 .drum-dryer-page .drum-icon {
-  background: linear-gradient(135deg, #1890ff 0%, #36cfc9 100%);
-  box-shadow: 0 4px 14px rgba(24, 144, 255, 0.3);
+  background: var(--bg-card);
+  color: var(--color-primary);
 }
 
 .drum-dryer-page .page-header-tag {
   margin-left: auto;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 12px;
-  border-radius: 20px;
-  padding: 2px 14px;
+  border-radius: var(--radius-sm);
+  padding: 2px 12px;
 }
 
-/* Form Card */
+/* ===== Form Card ===== */
+
 .drum-dryer-page .form-card {
   border-radius: var(--radius-lg) !important;
   box-shadow: var(--shadow-sm) !important;
-  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
 }
 
 .drum-dryer-page .form-card .ant-card-body {
   padding: 28px 32px !important;
 }
 
-/* Tabs */
+/* ===== Tabs ===== */
+
 .drum-dryer-page .form-tabs .ant-tabs-nav {
   margin-bottom: 24px !important;
 }
 
 .drum-dryer-page .form-tabs .ant-tabs-tab {
-  padding: 10px 4px !important;
+  padding: 8px 4px !important;
   font-weight: 500;
-  transition: all var(--transition-normal) !important;
+  transition: color var(--transition-fast), border-color var(--transition-fast) !important;
+}
+
+.drum-dryer-page .form-tabs .ant-tabs-tab:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
 }
 
 .drum-dryer-page .form-tabs .ant-tabs-tab .anticon {
-  margin-right: 6px;
+  margin-right: 8px;
 }
 
 .drum-dryer-page .form-tabs .ant-tabs-tab-active {
   font-weight: 600;
 }
 
-/* Tab Content */
+/* ===== Tab Content ===== */
+
 .drum-dryer-page .tab-content {
   padding: 4px 0;
 }
 
 .drum-dryer-page .tab-description {
   display: block;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   font-size: 13.5px;
   line-height: 1.6;
+  color: var(--text-secondary);
 }
 
-/* Field Labels */
+/* ===== Field Labels ===== */
+
 .drum-dryer-page .field-label {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -96,15 +111,23 @@
   opacity: 0.7;
 }
 
-/* Input overrides */
+/* ===== Input Overrides ===== */
+
+.drum-dryer-page .ant-input-number {
+  border-radius: var(--radius-sm) !important;
+  border-color: var(--border-color) !important;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast) !important;
+}
+
 .drum-dryer-page .ant-input-number:hover,
 .drum-dryer-page .ant-input-number-focused {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.08) !important;
+  border-color: var(--color-primary) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .drum-dryer-page .ant-input-number-group-addon {
-  background: rgba(24, 144, 255, 0.04);
+  background: var(--bg-body);
+  border-color: var(--border-color);
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
@@ -112,25 +135,43 @@
   text-align: center;
 }
 
-/* Submit button — blue theme */
+/* ===== Submit Button ===== */
+
 .drum-submit-btn {
-  height: 46px !important;
+  height: 44px !important;
   padding: 0 32px !important;
   font-weight: 600 !important;
   font-size: 15px !important;
-  border-radius: 10px !important;
-  background: linear-gradient(135deg, #1890ff, #36cfc9) !important;
-  border: none !important;
-  box-shadow: 0 4px 14px rgba(24, 144, 255, 0.3) !important;
-  transition: all var(--transition-normal) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--color-primary) !important;
+  border-color: var(--color-primary) !important;
+  color: var(--text-light) !important;
+  box-shadow: var(--shadow-sm) !important;
+  transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast) !important;
 }
 
 .drum-submit-btn:hover {
   transform: translateY(-1px) !important;
-  box-shadow: 0 6px 20px rgba(24, 144, 255, 0.4) !important;
+  box-shadow: var(--shadow-md) !important;
 }
 
-/* Actions */
+.drum-submit-btn:active {
+  transform: translateY(0) !important;
+}
+
+.drum-submit-btn:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
+}
+
+.drum-submit-btn[disabled],
+.drum-submit-btn.ant-btn-disabled {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+}
+
+/* ===== Actions & Hints ===== */
+
 .drum-dryer-page .form-actions {
   display: flex;
   align-items: center;
@@ -143,10 +184,12 @@
   font-size: 13px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  color: var(--text-secondary);
 }
 
-/* Results view overrides for drum */
+/* ===== Results View ===== */
+
 .drum-dryer-page .results-view {
   max-width: 1200px;
   margin: 0 auto;
@@ -161,13 +204,22 @@
   color: var(--text-secondary);
   margin-bottom: 20px;
   cursor: pointer;
-  transition: all var(--transition-fast);
-  padding: 6px 0;
+  transition: color var(--transition-fast), gap var(--transition-fast);
+  padding: 8px 0;
 }
 
 .drum-dryer-page .back-link:hover {
-  color: #1890ff;
-  gap: 10px;
+  color: var(--color-primary);
+  gap: 12px;
+}
+
+.drum-dryer-page .back-link:active {
+  color: var(--color-primary);
+}
+
+.drum-dryer-page .back-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .drum-dryer-page .summary-cards {
@@ -179,13 +231,23 @@
   text-align: center;
   height: 100%;
   box-shadow: var(--shadow-sm) !important;
-  border: 1px solid rgba(0, 0, 0, 0.04) !important;
-  transition: all var(--transition-normal) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast) !important;
 }
 
 .drum-dryer-page .summary-card:hover {
   box-shadow: var(--shadow-md) !important;
   transform: translateY(-2px) !important;
+}
+
+.drum-dryer-page .summary-card:active {
+  transform: translateY(0) !important;
+}
+
+.drum-dryer-page .summary-card:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
 }
 
 .drum-dryer-page .stat-card .ant-card-body {
@@ -198,7 +260,7 @@
 }
 
 .drum-dryer-page .stat-icon {
-  color: #1890ff !important;
+  color: var(--color-primary) !important;
   font-size: 18px !important;
 }
 
@@ -223,19 +285,21 @@
 .drum-dryer-page .stat-symbol {
   font-size: 12px;
   font-style: italic;
-  margin-top: 6px;
+  margin-top: 8px;
   display: block;
+  color: var(--text-secondary);
 }
 
 .drum-dryer-page .results-section {
   border-radius: var(--radius-lg) !important;
   margin-bottom: 24px;
   box-shadow: var(--shadow-sm) !important;
-  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
 }
 
 .drum-dryer-page .results-section .ant-card-head {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  border-bottom: 1px solid var(--border-color);
   padding: 16px 24px !important;
 }
 
@@ -262,19 +326,22 @@
 }
 
 .drum-dryer-page .combustion-collapse .ant-table-thead > tr > th {
-  background: rgba(24, 144, 255, 0.03) !important;
+  background: var(--bg-body) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+  color: var(--text-secondary) !important;
   font-size: 12.5px;
   font-weight: 600;
 }
 
-/* Responsive */
+/* ===== Responsive ===== */
+
 @media (max-width: 768px) {
   .drum-dryer-page .form-card .ant-card-body {
     padding: 16px !important;
   }
 
   .drum-dryer-page .page-header {
-    gap: 10px;
+    gap: 12px;
     margin-bottom: 16px;
   }
 
@@ -282,7 +349,7 @@
     width: 40px;
     height: 40px;
     font-size: 18px;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
   }
 
   .drum-dryer-page .page-header h3.ant-typography {
@@ -295,13 +362,12 @@
     align-self: flex-start;
   }
 
-  /* Tabs — scrollable, icons hidden */
   .drum-dryer-page .form-tabs .ant-tabs-nav {
     margin-bottom: 16px !important;
   }
 
   .drum-dryer-page .form-tabs .ant-tabs-tab {
-    padding: 8px 2px !important;
+    padding: 8px 4px !important;
     font-size: 13px;
   }
 
@@ -315,7 +381,7 @@
 
   .drum-dryer-page .tab-description {
     font-size: 13px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
 
   .drum-dryer-page .field-label {
@@ -326,7 +392,6 @@
     font-size: 11px;
   }
 
-  /* Actions — stack vertically */
   .drum-dryer-page .form-actions {
     flex-direction: column;
     align-items: stretch;
@@ -364,10 +429,9 @@
   .drum-dryer-page .ant-input-number-group-addon {
     font-size: 12px;
     min-width: 28px;
-    padding: 0 6px;
+    padding: 0 8px;
   }
 
-  /* Results — stat cards */
   .drum-dryer-page .stat-card .ant-card-body {
     min-height: 140px;
     padding: 16px 12px !important;
@@ -417,7 +481,7 @@
 
   .drum-dryer-page .back-link {
     font-size: 13px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     padding: 8px 0;
   }
 
@@ -431,7 +495,7 @@
   }
 
   .drum-dryer-page .combustion-collapse .ant-collapse-content-box {
-    padding: 10px !important;
+    padding: 12px !important;
   }
 
   .drum-dryer-page .summary-card .efficiency-gauge {
@@ -450,7 +514,7 @@
 
   .drum-dryer-page .form-tabs .ant-tabs-tab {
     font-size: 12px;
-    padding: 6px 0 !important;
+    padding: 4px 0 !important;
   }
 
   .drum-dryer-page .stat-card .ant-statistic-content {
@@ -463,10 +527,21 @@
   }
 
   .drum-dryer-page .results-section .ant-card-head {
-    padding: 10px 12px !important;
+    padding: 12px 12px !important;
   }
 
   .drum-dryer-page .results-section .ant-card-body {
     padding: 12px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drum-dryer-page *,
+  .drum-dryer-page *::before,
+  .drum-dryer-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

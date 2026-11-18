@@ -80,7 +80,7 @@ export default function DeviceModal({
               <Select.Option key={s.id} value={s.id}>
                 {s.icon} {s.name} {!isEdit && (
                   <Text type="secondary" style={{ fontSize: 12 }}>
-                    — {s.description}
+                    ({s.description})
                   </Text>
                 )}
               </Select.Option>

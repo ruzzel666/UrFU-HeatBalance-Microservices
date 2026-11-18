@@ -28,6 +28,7 @@ import { useDatasetsQuery } from '../../hooks/useDatasetsQuery';
 import { calculateCommon, DryerUnitType } from '../../workers/calculateCommon';
 import { adaptFormToCommonInput } from '../../workers/formToCommonAdapter';
 import ProvenanceTooltip from '../../components/Provenance/ProvenanceTooltip';
+import './ScenarioCompareView.css';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -382,7 +383,7 @@ export default function ScenarioCompareView() {
       key: 'diffAbs',
       align: 'right',
       render: (diff, record) => {
-        if (!record.hasChanged) return <Text type="secondary">—</Text>;
+        if (!record.hasChanged) return <Text type="secondary">0</Text>;
         const sign = diff > 0 ? '+' : '';
         return (
           <Text type={diff > 0 ? 'success' : 'danger'}>
@@ -444,7 +445,7 @@ export default function ScenarioCompareView() {
                   <span>Базовый вариант</span>
                 </Space>
               }
-              style={{ background: '#f0f5ff', borderColor: '#adc6ff' }}
+              style={{ background: 'var(--bg-body)', borderColor: 'var(--border-color)' }}
             >
               <Select
                 value={scenarioAId}
@@ -478,7 +479,7 @@ export default function ScenarioCompareView() {
                   <span>Сравниваемый вариант</span>
                 </Space>
               }
-              style={{ background: '#e6fffb', borderColor: '#87e8de' }}
+              style={{ background: 'var(--bg-body)', borderColor: 'var(--border-color)' }}
             >
               <Select
                 value={scenarioBId}
@@ -507,7 +508,7 @@ export default function ScenarioCompareView() {
                   precision={1}
                   suffix="%"
                   valueStyle={{
-                    color: effDiff >= 0 ? '#3f8600' : '#cf1322',
+                    color: effDiff >= 0 ? 'var(--color-success)' : 'var(--color-error)',
                   }}
                   prefix={effDiff >= 0 ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
                 />
@@ -530,7 +531,7 @@ export default function ScenarioCompareView() {
                   precision={0}
                   suffix="кДж/кг"
                   valueStyle={{
-                    color: specificHeatDiff <= 0 ? '#3f8600' : '#cf1322',
+                    color: specificHeatDiff <= 0 ? 'var(--color-success)' : 'var(--color-error)',
                   }}
                   prefix={specificHeatDiff <= 0 ? <ArrowDownOutlined /> : <ArrowUpOutlined />}
                 />
@@ -560,8 +561,8 @@ export default function ScenarioCompareView() {
                   valueStyle={{
                     color:
                       resultB.lossesKJPerHour <= resultA.lossesKJPerHour
-                        ? '#3f8600'
-                        : '#cf1322',
+                        ? 'var(--color-success)'
+                        : 'var(--color-error)',
                   }}
                 />
               </ProvenanceTooltip>
@@ -615,7 +616,7 @@ export default function ScenarioCompareView() {
       <Card
         title={
           <Space>
-            <CheckCircleOutlined style={{ color: '#1890ff' }} />
+            <CheckCircleOutlined style={{ color: 'var(--color-primary)' }} />
             <span>Сопоставление статей теплового баланса (кДж/ч и %)</span>
           </Space>
         }
@@ -634,7 +635,7 @@ export default function ScenarioCompareView() {
       <Card
         title={
           <Space>
-            <ExclamationCircleOutlined style={{ color: '#fa8c16' }} />
+            <ExclamationCircleOutlined style={{ color: 'var(--color-warning)' }} />
             <span>Сравнение варьируемых параметров исходных данных</span>
           </Space>
         }

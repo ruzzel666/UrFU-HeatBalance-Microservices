@@ -1,3 +1,4 @@
+/* Hallmark · built: the project · redesign: full · scope: app */
 /* ===== ChamberFurnacePage Styles ===== */
 
 .chamber-furnace-page {
@@ -10,7 +11,7 @@
 .page-header {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
@@ -19,22 +20,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #e8590c 0%, #fa8c16 100%);
-  color: #fff;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--color-primary);
   font-size: 22px;
-  box-shadow: 0 4px 14px rgba(232, 89, 12, 0.3);
+  box-shadow: var(--shadow-sm);
   flex-shrink: 0;
 }
 
 .page-header-tag {
   margin-left: auto;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 12px;
-  border-radius: 20px;
-  padding: 2px 14px;
+  border-radius: var(--radius-sm);
+  padding: 2px 12px;
 }
 
 /* ===== Form Card ===== */
@@ -42,7 +44,8 @@
 .form-card {
   border-radius: var(--radius-lg) !important;
   box-shadow: var(--shadow-sm) !important;
-  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
 }
 
 .form-card .ant-card-body {
@@ -56,13 +59,18 @@
 }
 
 .form-tabs .ant-tabs-tab {
-  padding: 10px 4px !important;
+  padding: 8px 4px !important;
   font-weight: 500;
-  transition: all var(--transition-normal) !important;
+  transition: color var(--transition-fast), border-color var(--transition-fast) !important;
+}
+
+.form-tabs .ant-tabs-tab:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
 }
 
 .form-tabs .ant-tabs-tab .anticon {
-  margin-right: 6px;
+  margin-right: 8px;
 }
 
 .form-tabs .ant-tabs-tab-active {
@@ -77,9 +85,10 @@
 
 .tab-description {
   display: block;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   font-size: 13.5px;
   line-height: 1.6;
+  color: var(--text-secondary);
 }
 
 /* ===== Field Labels ===== */
@@ -87,7 +96,7 @@
 .field-label {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -100,17 +109,20 @@
 /* ===== Input Number ===== */
 
 .form-card .ant-input-number {
-  transition: all var(--transition-fast) !important;
+  border-radius: var(--radius-sm) !important;
+  border-color: var(--border-color) !important;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast) !important;
 }
 
 .form-card .ant-input-number:hover,
 .form-card .ant-input-number-focused {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 2px rgba(232, 89, 12, 0.08) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .form-card .ant-input-number-group-addon {
-  background: rgba(232, 89, 12, 0.04);
+  background: var(--bg-body);
+  border-color: var(--border-color);
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
@@ -123,10 +135,13 @@
 .temp-schedule-table {
   border-radius: var(--radius-md) !important;
   overflow: hidden;
+  border: 1px solid var(--border-color);
 }
 
 .temp-schedule-table .ant-table-thead > tr > th {
-  background: rgba(232, 89, 12, 0.04) !important;
+  background: var(--bg-body) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+  color: var(--text-secondary) !important;
   font-weight: 600;
   font-size: 13px;
   text-align: center;
@@ -135,6 +150,7 @@
 .temp-schedule-table .ant-table-tbody > tr > td {
   text-align: center;
   vertical-align: middle;
+  border-bottom: 1px solid var(--border-color) !important;
 }
 
 .temp-schedule-table .ant-input-number {
@@ -152,25 +168,45 @@
 }
 
 .submit-btn {
-  height: 46px !important;
+  height: 44px !important;
   padding: 0 32px !important;
   font-weight: 600 !important;
   font-size: 15px !important;
-  border-radius: 10px !important;
-  box-shadow: 0 4px 14px rgba(232, 89, 12, 0.3) !important;
-  transition: all var(--transition-normal) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--color-primary) !important;
+  border-color: var(--color-primary) !important;
+  color: var(--text-light) !important;
+  box-shadow: var(--shadow-sm) !important;
+  transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast) !important;
 }
 
 .submit-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(232, 89, 12, 0.4) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.submit-btn:active {
+  transform: translateY(0);
+}
+
+.submit-btn:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
+}
+
+.submit-btn[disabled],
+.submit-btn.ant-btn-disabled {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
 }
 
 .form-hint {
   font-size: 13px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  color: var(--text-secondary);
 }
 
 /* ===== Responsive ===== */
@@ -181,7 +217,7 @@
   }
 
   .page-header {
-    gap: 10px;
+    gap: 12px;
     margin-bottom: 16px;
   }
 
@@ -189,7 +225,7 @@
     width: 40px;
     height: 40px;
     font-size: 18px;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
   }
 
   .page-header h3.ant-typography {
@@ -202,13 +238,12 @@
     align-self: flex-start;
   }
 
-  /* Tabs — scrollable, icons hidden to save space */
   .form-tabs .ant-tabs-nav {
     margin-bottom: 16px !important;
   }
 
   .form-tabs .ant-tabs-tab {
-    padding: 8px 2px !important;
+    padding: 8px 4px !important;
     font-size: 13px;
   }
 
@@ -220,13 +255,11 @@
     overflow-x: auto !important;
   }
 
-  /* Tab content */
   .tab-description {
     font-size: 13px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
 
-  /* Fields — full width on small screens */
   .field-label {
     font-size: 13px;
   }
@@ -235,7 +268,6 @@
     font-size: 11px;
   }
 
-  /* Temperature table — horizontal scroll */
   .temp-schedule-table {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -246,7 +278,6 @@
     min-width: 80px;
   }
 
-  /* Actions — stack vertically, full-width button */
   .form-actions {
     flex-direction: column;
     align-items: stretch;
@@ -265,7 +296,7 @@
 
   .submit-btn {
     width: 100% !important;
-    height: 48px !important;
+    height: 44px !important;
     font-size: 14px !important;
     padding: 0 16px !important;
   }
@@ -281,11 +312,10 @@
     font-size: 12px;
   }
 
-  /* Input number addon */
   .form-card .ant-input-number-group-addon {
     font-size: 12px;
     min-width: 28px;
-    padding: 0 6px;
+    padding: 0 8px;
   }
 }
 
@@ -300,6 +330,17 @@
 
   .form-tabs .ant-tabs-tab {
     font-size: 12px;
-    padding: 6px 0 !important;
+    padding: 4px 0 !important;
+  }
+}
+
+/* ===== Accessibility: Reduced Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  .page-header-icon,
+  .submit-btn,
+  .form-card .ant-input-number {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 }

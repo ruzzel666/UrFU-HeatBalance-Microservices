@@ -346,7 +346,7 @@ export default function AdminPanel() {
             ghost
             icon={<EditOutlined />}
             onClick={() => handleEditCalc(record)}
-            style={{ borderColor: '#52c41a', color: '#52c41a' }}
+            style={{ borderColor: 'var(--color-success)', color: 'var(--color-success)' }}
           >
             Изменить
           </Button>
@@ -478,8 +478,8 @@ export default function AdminPanel() {
                       <Statistic
                         title="Зарегистрировано пользователей"
                         value={totalUsersCount}
-                        prefix={<TeamOutlined style={{ color: '#ff7a45' }} />}
-                        valueStyle={{ color: '#f8fafc', fontWeight: 700 }}
+                        prefix={<TeamOutlined style={{ color: 'var(--color-warning)' }} />}
+                        valueStyle={{ color: 'var(--text-primary)', fontWeight: 700 }}
                       />
                     </Card>
                   </Col>
@@ -488,8 +488,8 @@ export default function AdminPanel() {
                       <Statistic
                         title="Всего сохранено расчетов"
                         value={totalCalculationsCount}
-                        prefix={<HistoryOutlined style={{ color: '#10b981' }} />}
-                        valueStyle={{ color: '#f8fafc', fontWeight: 700 }}
+                        prefix={<HistoryOutlined style={{ color: 'var(--color-success)' }} />}
+                        valueStyle={{ color: 'var(--text-primary)', fontWeight: 700 }}
                       />
                     </Card>
                   </Col>
@@ -535,38 +535,38 @@ export default function AdminPanel() {
                     <Col xs={24} md={12}>
                       <div className="popularity-item">
                         <div className="popularity-header">
-                          <Text strong style={{ color: '#f8fafc' }}>Конвейерная сушильная печь</Text>
-                          <Text style={{ color: '#10b981' }}>{conveyorCount} расчетов ({conveyorPercentage}%)</Text>
+                          <Text strong style={{ color: 'var(--text-primary)' }}>Конвейерная сушильная печь</Text>
+                          <Text style={{ color: 'var(--color-success)' }}>{conveyorCount} расчетов ({conveyorPercentage}%)</Text>
                         </div>
-                        <Progress percent={conveyorPercentage} strokeColor="#10b981" trailColor="rgba(255,255,255,0.08)" showInfo={false} />
+                        <Progress percent={conveyorPercentage} strokeColor="var(--color-success)" trailColor="var(--border-color)" showInfo={false} />
                       </div>
                       <div className="popularity-item" style={{ marginTop: 20 }}>
                         <div className="popularity-header">
-                          <Text strong style={{ color: '#f8fafc' }}>Камерная сушильная печь</Text>
-                          <Text style={{ color: '#ff7a45' }}>{chamberCount} расчетов ({chamberPercentage}%)</Text>
+                          <Text strong style={{ color: 'var(--text-primary)' }}>Камерная сушильная печь</Text>
+                          <Text style={{ color: 'var(--color-warning)' }}>{chamberCount} расчетов ({chamberPercentage}%)</Text>
                         </div>
-                        <Progress percent={chamberPercentage} strokeColor="#ff7a45" trailColor="rgba(255,255,255,0.08)" showInfo={false} />
+                        <Progress percent={chamberPercentage} strokeColor="var(--color-warning)" trailColor="var(--border-color)" showInfo={false} />
                       </div>
                       <div className="popularity-item" style={{ marginTop: 16 }}>
                         <div className="popularity-header">
-                          <Text strong style={{ color: '#f8fafc' }}>Электрическая сушильная печь</Text>
-                          <Text style={{ color: '#8b5cf6' }}>{electricCount} расчетов ({electricPercentage}%)</Text>
+                          <Text strong style={{ color: 'var(--text-primary)' }}>Электрическая сушильная печь</Text>
+                          <Text style={{ color: 'var(--color-primary)' }}>{electricCount} расчетов ({electricPercentage}%)</Text>
                         </div>
-                        <Progress percent={electricPercentage} strokeColor="#8b5cf6" trailColor="rgba(255,255,255,0.08)" showInfo={false} />
+                        <Progress percent={electricPercentage} strokeColor="var(--color-primary)" trailColor="var(--border-color)" showInfo={false} />
                       </div>
                       <div className="popularity-item" style={{ marginTop: 16 }}>
                         <div className="popularity-header">
-                          <Text strong style={{ color: '#f8fafc' }}>Конвейерная сушильная печь</Text>
-                          <Text style={{ color: '#10b981' }}>{conveyorCount} расчетов ({conveyorPercentage}%)</Text>
+                          <Text strong style={{ color: 'var(--text-primary)' }}>Конвейерная сушильная печь</Text>
+                          <Text style={{ color: 'var(--color-success)' }}>{conveyorCount} расчетов ({conveyorPercentage}%)</Text>
                         </div>
-                        <Progress percent={conveyorPercentage} strokeColor="#10b981" trailColor="rgba(255,255,255,0.08)" showInfo={false} />
+                        <Progress percent={conveyorPercentage} strokeColor="var(--color-success)" trailColor="var(--border-color)" showInfo={false} />
                       </div>
                       <div className="popularity-item" style={{ marginTop: 16 }}>
                         <div className="popularity-header">
-                          <Text strong style={{ color: '#f8fafc' }}>Сушильный барабан</Text>
-                          <Text style={{ color: '#0ea5e9' }}>{drumCount} расчетов ({drumPercentage}%)</Text>
+                          <Text strong style={{ color: 'var(--text-primary)' }}>Сушильный барабан</Text>
+                          <Text style={{ color: 'var(--color-primary)' }}>{drumCount} расчетов ({drumPercentage}%)</Text>
                         </div>
-                        <Progress percent={drumPercentage} strokeColor="#0ea5e9" trailColor="rgba(255,255,255,0.08)" showInfo={false} />
+                        <Progress percent={drumPercentage} strokeColor="var(--color-primary)" trailColor="var(--border-color)" showInfo={false} />
                       </div>
                     </Col>
                     <Col xs={24} md={12} style={{ display: 'flex', justifyContent: 'center' }}>
@@ -574,14 +574,14 @@ export default function AdminPanel() {
                         <Progress
                           type="circle"
                           percent={conveyorPercentage}
-                          strokeColor="#10b981"
+                          strokeColor="var(--color-success)"
                           width={140}
                           format={() => `${conveyorPercentage}% / ${chamberPercentage}% / ${drumPercentage}%`}
                         />
                         <div style={{ marginTop: 12, textAlign: 'center' }}>
-                          <Badge color="#10b981" text="Конвейер" style={{ marginRight: 12, color: '#94a3b8' }} />
-                          <Badge color="#ff7a45" text="Камерная" style={{ marginRight: 12, color: '#94a3b8' }} />
-                          <Badge color="#0ea5e9" text="Барабан" style={{ color: '#94a3b8' }} />
+                          <Badge color="var(--color-success)" text="Конвейер" style={{ marginRight: 12, color: 'var(--text-secondary)' }} />
+                          <Badge color="var(--color-warning)" text="Камерная" style={{ marginRight: 12, color: 'var(--text-secondary)' }} />
+                          <Badge color="var(--color-primary)" text="Барабан" style={{ color: 'var(--text-secondary)' }} />
                         </div>
                       </div>
                     </Col>
@@ -615,7 +615,7 @@ export default function AdminPanel() {
                         <Card className={`health-card ${svc.status.toLowerCase()}`} bordered={false}>
                           <div className="health-card-inner">
                             <div className="health-card-header">
-                              <Text strong style={{ color: '#f8fafc' }}>{svc.name}</Text>
+                              <Text strong style={{ color: 'var(--text-primary)' }}>{svc.name}</Text>
                               <Tag color={isHealthy ? 'success' : isOffline ? 'default' : 'error'}>
                                 {svc.status}
                               </Tag>
@@ -624,7 +624,7 @@ export default function AdminPanel() {
                               <div>
                                 <Text type="secondary" style={{ fontSize: 12 }}>Адрес:</Text>
                                 <br />
-                                <Text code style={{ fontSize: 11, background: 'rgba(0,0,0,0.2)', color: '#38bdf8' }}>{svc.url}</Text>
+                                <Text code style={{ fontSize: 11, background: 'var(--bg-body)', color: 'var(--color-primary)' }}>{svc.url}</Text>
                               </div>
                               {svc.details && (
                                 <div style={{ marginTop: 8 }}>
@@ -647,7 +647,7 @@ export default function AdminPanel() {
       {/* Double confirmation delete user modal */}
       <Modal
         title={
-          <div style={{ display: 'flex', alignItems: 'center', color: '#ff4d4f' }}>
+          <div style={{ display: 'flex', alignItems: 'center', color: 'var(--color-error)' }}>
             <WarningOutlined style={{ fontSize: 22, marginRight: 8 }} />
             <span>Внимание: Опасная операция!</span>
           </div>
@@ -685,16 +685,16 @@ export default function AdminPanel() {
               showIcon
               style={{ marginBottom: 16 }}
             />
-            <Paragraph style={{ color: '#cbd5e1' }}>
+            <Paragraph style={{ color: 'var(--text-secondary)' }}>
               Вы действительно хотите удалить пользователя{' '}
-              <Text strong style={{ color: '#f8fafc' }}>
+              <Text strong style={{ color: 'var(--text-primary)' }}>
                 {userToDelete.userName}
               </Text>{' '}
               и все его связанные расчеты?
             </Paragraph>
-            <Paragraph style={{ color: '#cbd5e1' }}>
+            <Paragraph style={{ color: 'var(--text-secondary)' }}>
               Для подтверждения введите{' '}
-              <Text strong style={{ color: '#ff4d4f' }}>
+              <Text strong style={{ color: 'var(--color-error)' }}>
                 {userToDelete.userName}
               </Text>{' '}
               в поле ниже:

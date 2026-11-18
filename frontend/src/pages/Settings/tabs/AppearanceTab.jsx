@@ -115,7 +115,7 @@ export default function AppearanceTab() {
                       onClick={() => setThemeName(theme.key)}
                       style={{
                         background: theme.bg,
-                        color: theme.dark ? '#f8fafc' : '#1e293b',
+                        color: theme.dark ? 'var(--text-light)' : 'var(--text-primary)',
                         border: isSelected
                           ? `2px solid ${theme.primary}`
                           : '2px solid rgba(255, 255, 255, 0.08)',
@@ -123,7 +123,7 @@ export default function AppearanceTab() {
                     >
                       <div className="theme-card-color-dot" style={{ backgroundColor: theme.primary }} />
                       <div className="theme-card-content">
-                        <Text className="theme-card-title" style={{ color: theme.dark ? '#f8fafc' : '#1e293b' }}>
+                        <Text className="theme-card-title" style={{ color: theme.dark ? 'var(--text-light)' : 'var(--text-primary)' }}>
                           {theme.title}
                         </Text>
                         <span className="theme-card-desc">{theme.desc}</span>
@@ -225,10 +225,10 @@ export default function AppearanceTab() {
                 <br />
                 <Space style={{ marginTop: 8 }}>
                   <Tag color="green" style={{ padding: '4px 12px', fontSize: 14 }}>
-                    🇷🇺 Русский (ru-RU) — Активен
+                    Русский (ru-RU): активен
                   </Tag>
                   <Tag style={{ padding: '4px 12px', fontSize: 14 }}>
-                    🇬🇧 English (en-US) — В разработке
+                    English (en-US): в разработке
                   </Tag>
                 </Space>
               </div>

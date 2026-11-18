@@ -12,6 +12,9 @@ import {
   Typography,
 } from 'antd';
 import {
+  CompassOutlined,
+  TableOutlined,
+  EnvironmentOutlined,
   PlayCircleOutlined,
   PauseCircleOutlined,
   ReloadOutlined,
@@ -59,12 +62,13 @@ export default function ThermalFieldLiveTab({
       >
         <div>
           <Title level={4} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>🗺️ Тепловое поле установки (Live SCADA)</span>
+            <CompassOutlined aria-hidden="true" />
+            <span>Тепловое поле установки (Live SCADA)</span>
             <Tag color="cyan">МНК &amp; Фурье</Tag>
             {isLiveStreaming && (
               <Badge
                 status="processing"
-                text={<span style={{ color: '#52c41a', fontWeight: 600 }}>Live поток</span>}
+                text={<span style={{ color: 'var(--color-success)', fontWeight: 600 }}>Live поток</span>}
               />
             )}
           </Title>
@@ -213,8 +217,9 @@ export default function ThermalFieldLiveTab({
             marginBottom: 16,
           }}
         >
-          <Title level={5} style={{ margin: 0 }}>
-            📋 Карта размещения контрольно-измерительных приборов ({currentThermalLayout.sensors.length} точек)
+          <Title level={5} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <TableOutlined aria-hidden="true" />
+            <span>Карта размещения контрольно-измерительных приборов ({currentThermalLayout.sensors.length} точек)</span>
           </Title>
           <Text type="secondary" style={{ fontSize: 12 }}>
             Точки спроектированы в соответствии с теплотехнической архитектурой данного агрегата
@@ -226,33 +231,16 @@ export default function ThermalFieldLiveTab({
             const isSelected = activeSensorId === sensor.id;
             const statusColor =
               sensor.status === 'alert'
-                ? '#ef4444'
+                ? 'var(--color-error)'
                 : sensor.status === 'warning'
-                ? '#f59e0b'
-                : '#10b981';
+                ? 'var(--color-warning)'
+                : 'var(--color-success)';
 
             return (
               <Col xs={24} sm={12} lg={8} key={sensor.id}>
                 <div
                   className={`iot-sensor-card ${isSelected ? 'active' : ''}`}
                   onClick={() => onSelectSensor(sensor)}
-                  style={{
-                    border: isSelected
-                      ? '1px solid #38bdf8'
-                      : '1px solid rgba(255, 255, 255, 0.08)',
-                    background: isSelected
-                      ? 'rgba(30, 41, 59, 0.85)'
-                      : 'rgba(15, 23, 42, 0.45)',
-                    borderRadius: 10,
-                    padding: '14px 16px',
-                    cursor: 'pointer',
-                    transition: 'all 0.25s ease',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    minHeight: 140,
-                    boxShadow: isSelected ? '0 0 16px rgba(56, 189, 248, 0.2)' : 'none',
-                  }}
                 >
                   <div>
                     <div
@@ -289,15 +277,16 @@ export default function ThermalFieldLiveTab({
 
                     <Text
                       type="secondary"
-                      style={{ fontSize: 12, display: 'block', marginBottom: 8 }}
+                      style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, marginBottom: 8 }}
                     >
-                      📍 {sensor.zone}
+                      <EnvironmentOutlined aria-hidden="true" />
+                      <span>{sensor.zone}</span>
                     </Text>
 
                     <div
                       style={{
                         fontSize: 11,
-                        color: '#94a3b8',
+                        color: 'var(--text-secondary)',
                         lineHeight: 1.3,
                         marginBottom: 10,
                       }}
@@ -308,7 +297,7 @@ export default function ThermalFieldLiveTab({
 
                   <div
                     style={{
-                      borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                      borderTop: '1px solid var(--border-color)',
                       paddingTop: 8,
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -319,7 +308,7 @@ export default function ThermalFieldLiveTab({
                       <span style={{ fontSize: 18, fontWeight: 700, color: statusColor }}>
                         {sensor.value} {sensor.unit}
                       </span>
-                      <span style={{ fontSize: 10, color: '#64748b', marginLeft: 6 }}>
+                      <span style={{ fontSize: 10, color: 'var(--text-secondary)', marginLeft: 6 }}>
                         (Норма: {sensor.minNormal}–{sensor.maxNormal})
                       </span>
                     </div>
@@ -331,7 +320,7 @@ export default function ThermalFieldLiveTab({
                         </Tag>
                       </Tooltip>
                     ) : (
-                      <Tag color="default" style={{ margin: 0, fontSize: 10, color: '#94a3b8' }}>
+                      <Tag color="default" style={{ margin: 0, fontSize: 10 }}>
                         ◌ Эмуляция
                       </Tag>
                     )}

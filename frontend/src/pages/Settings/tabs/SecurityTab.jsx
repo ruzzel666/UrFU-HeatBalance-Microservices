@@ -272,7 +272,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
               <div className="security-session-info">
                 <Space direction="vertical" size="small" style={{ width: '100%' }}>
                   <Text strong style={{ color: 'var(--text-primary)' }}>
-                    <SafetyCertificateOutlined style={{ marginRight: 6, color: '#52c41a' }} />
+                    <SafetyCertificateOutlined style={{ marginRight: 6, color: 'var(--color-success)' }} />
                     Статус сессии безопасности
                   </Text>
                   <Text type="secondary" style={{ fontSize: 13 }}>
@@ -332,7 +332,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                       <Space direction="vertical" style={{ width: '100%' }} size="middle">
                         <div
                           style={{
-                            border: '1px solid var(--border-color, #334155)',
+                            border: '1px solid var(--border-color)',
                             borderRadius: 10,
                             padding: '14px 16px',
                             background: (profile.preferredTwoFactorMethod || 'Email') === 'Email' ? 'rgba(232, 89, 12, 0.08)' : 'transparent',
@@ -341,7 +341,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                           <Radio value="Email">
                             <Space direction="vertical" size={2}>
                               <Text strong style={{ color: 'var(--text-primary)' }}>
-                                <MailOutlined style={{ marginRight: 6, color: '#e8590c' }} />
+                                <MailOutlined style={{ marginRight: 6, color: 'var(--color-primary)' }} />
                                 Код на Email ({profile.email})
                               </Text>
                               <Text type="secondary" style={{ fontSize: 13 }}>
@@ -353,7 +353,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
 
                         <div
                           style={{
-                            border: '1px solid var(--border-color, #334155)',
+                            border: '1px solid var(--border-color)',
                             borderRadius: 10,
                             padding: '14px 16px',
                             background: profile.preferredTwoFactorMethod === 'Authenticator' ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
@@ -362,7 +362,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                           <Radio value="Authenticator" disabled={!profile.hasAuthenticator}>
                             <Space direction="vertical" size={2}>
                               <Text strong style={{ color: 'var(--text-primary)' }}>
-                                <MobileOutlined style={{ marginRight: 6, color: '#10b981' }} />
+                                <MobileOutlined style={{ marginRight: 6, color: 'var(--color-success)' }} />
                                 Приложение-аутентификатор (Google Authenticator, Яндекс Ключ)
                               </Text>
                               <Text type="secondary" style={{ fontSize: 13 }}>
@@ -422,7 +422,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                   <Col xs={24} md={12}>
                     <div
                       style={{
-                        border: '1px solid var(--border-color, #334155)',
+                        border: '1px solid var(--border-color)',
                         borderRadius: 12,
                         padding: 20,
                         height: '100%',
@@ -443,7 +443,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              color: '#e8590c',
+                              color: 'var(--color-primary)',
                               fontSize: 22,
                               marginRight: 14,
                             }}
@@ -466,7 +466,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                       </div>
 
                       {email2FaVisible ? (
-                        <div style={{ background: 'var(--bg-card, #1e293b)', padding: 14, borderRadius: 8, border: '1px solid var(--border-color, #334155)' }}>
+                        <div style={{ background: 'var(--bg-card)', padding: 16, borderRadius: 8, border: '1px solid var(--border-color)' }}>
                           <Text style={{ display: 'block', fontSize: 13, marginBottom: 8, color: 'var(--text-secondary)' }}>
                             Введите 6-значный код, отправленный на email:
                           </Text>
@@ -523,7 +523,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                           loading={sendingEmail2FaCode}
                           onClick={handleSendEmail2FaCode}
                           style={{
-                            background: 'linear-gradient(135deg, #e8590c 0%, #fa8c16 100%)',
+                            background: 'var(--color-primary)',
                             border: 'none',
                             fontWeight: 500,
                           }}
@@ -538,7 +538,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                   <Col xs={24} md={12}>
                     <div
                       style={{
-                        border: '1px solid var(--border-color, #334155)',
+                        border: '1px solid var(--border-color)',
                         borderRadius: 12,
                         padding: 20,
                         height: '100%',
@@ -559,7 +559,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              color: '#10b981',
+                              color: 'var(--color-success)',
                               fontSize: 22,
                               marginRight: 14,
                             }}
@@ -588,7 +588,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
                         loading={loadingAuthSetup}
                         onClick={handleOpenAuthenticatorSetup}
                         style={{
-                          background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                          background: 'var(--color-success)',
                           border: 'none',
                           fontWeight: 500,
                         }}
@@ -637,7 +637,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
             disabled={authCodeInput.trim().length !== 6}
             onClick={handleEnableAuthenticator}
             style={{
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              background: 'var(--color-success)',
               border: 'none',
               fontWeight: 500,
             }}
@@ -660,7 +660,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
               alignItems: 'center',
               justifyContent: 'center',
               padding: '16px',
-              background: '#ffffff',
+              background: 'var(--bg-card)',
               borderRadius: 12,
               marginBottom: 16,
               boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
@@ -676,17 +676,17 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
               />
             ) : (
               <div style={{ width: 180, height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Text type="secondary">Загрузка...</Text>
+                <Text type="secondary">Загрузка…</Text>
               </div>
             )}
           </div>
 
           <div
             style={{
-              background: 'var(--bg-card, #1e293b)',
+              background: 'var(--bg-card)',
               padding: '12px 16px',
               borderRadius: 8,
-              border: '1px solid var(--border-color, #334155)',
+              border: '1px solid var(--border-color)',
               marginBottom: 18,
             }}
           >
@@ -741,7 +741,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
       <Modal
         title={
           <Space>
-            <SafetyOutlined style={{ color: '#ff4d4f' }} />
+            <SafetyOutlined style={{ color: 'var(--color-error)' }} />
             <span>Отключение двухфакторной аутентификации</span>
           </Space>
         }

@@ -200,12 +200,12 @@ export default function ProfileTab({ profile, loadingData, onProfileUpdated }) {
                 <Text strong style={{ color: 'var(--text-primary)', fontSize: 14 }}>
                   {profile?.emailConfirmed ? (
                     <>
-                      <SafetyCertificateOutlined style={{ marginRight: 6, color: '#52c41a' }} />
+                      <SafetyCertificateOutlined style={{ marginRight: 6, color: 'var(--color-success)' }} />
                       Статус верификации профиля
                     </>
                   ) : (
                     <>
-                      <ClockCircleOutlined style={{ marginRight: 6, color: '#fa8c16' }} />
+                      <ClockCircleOutlined style={{ marginRight: 6, color: 'var(--color-warning)' }} />
                       Статус верификации профиля
                     </>
                   )}
@@ -231,16 +231,11 @@ export default function ProfileTab({ profile, loadingData, onProfileUpdated }) {
                       icon={<MailOutlined />}
                       loading={sendingCode}
                       onClick={handleSendEmailCode}
-                      style={{
-                        background: 'linear-gradient(135deg, #e8590c 0%, #fa8c16 100%)',
-                        border: 'none',
-                        fontWeight: 500,
-                      }}
                     >
                       Подтвердить почту
                     </Button>
                   ) : (
-                    <div style={{ background: 'var(--bg-card, #1e293b)', padding: 14, borderRadius: 8, border: '1px solid var(--border-color, #334155)', marginTop: 6 }}>
+                    <div style={{ background: 'var(--bg-card)', padding: 16, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', marginTop: 8 }}>
                       <Text style={{ display: 'block', fontSize: 13, marginBottom: 8, color: 'var(--text-secondary)' }}>
                         На ваш email <strong>{profile?.email}</strong> отправлено письмо с кодом. Введите 6 цифр:
                       </Text>

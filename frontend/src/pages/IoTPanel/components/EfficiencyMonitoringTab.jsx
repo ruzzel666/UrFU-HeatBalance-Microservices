@@ -252,7 +252,7 @@ export default function EfficiencyMonitoringTab({
             <Tag color="cyan">Зафиксировано точек: {chartLogs.length}</Tag>
           </div>
 
-          <svg className="iot-svg-chart" viewBox={`0 0 ${chartWidth} ${chartHeight}`} style={{ overflow: 'visible' }}>
+          <svg className="iot-svg-chart" viewBox={`0 0 ${chartWidth} ${chartHeight}`} style={{ overflow: 'visible' }} aria-label="График динамики КПД">
             <defs>
               <linearGradient id="realChartGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#1890ff" stopOpacity="0.4" />

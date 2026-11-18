@@ -202,7 +202,7 @@ export default function DevicesTab({ profile }) {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: record.isPrimary ? '#faad14' : record.isCurrent ? '#52c41a' : '#e8590c',
+                          color: record.isPrimary ? 'var(--color-warning)' : record.isCurrent ? 'var(--color-success)' : 'var(--color-primary)',
                           fontSize: 18,
                         }}
                       >
@@ -299,10 +299,10 @@ export default function DevicesTab({ profile }) {
                 <div
                   key={device.id}
                   style={{
-                    border: '1px solid var(--border-color, #334155)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: 10,
-                    padding: 14,
-                    background: 'var(--bg-card, #1e293b)',
+                    padding: 16,
+                    background: 'var(--bg-card)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -342,7 +342,7 @@ export default function DevicesTab({ profile }) {
       <Modal
         title={
           <Space>
-            <DisconnectOutlined style={{ color: '#ff4d4f' }} />
+            <DisconnectOutlined style={{ color: 'var(--color-error)' }} />
             <span>Завершить все другие сессии</span>
           </Space>
         }

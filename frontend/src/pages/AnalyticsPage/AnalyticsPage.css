@@ -1,3 +1,6 @@
+/* Hallmark · built: the project · redesign: full · scope: app */
+/* ===== AnalyticsPage Styles ===== */
+
 .analytics-container {
   padding: 24px 32px;
   max-width: 1600px;
@@ -22,37 +25,60 @@
 
 .analytics-subtitle {
   margin: 4px 0 0 0 !important;
-  color: var(--text-secondary, #595959) !important;
+  color: var(--text-secondary) !important;
   font-size: 14px;
 }
 
 .analytics-card {
-  border-radius: 12px !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-sm) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
   overflow: hidden;
 }
 
 .analytics-kpi-card {
-  border-radius: 12px !important;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border-radius: var(--radius-lg) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-sm) !important;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .analytics-kpi-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.analytics-kpi-card:active {
+  transform: translateY(0);
+}
+
+.analytics-kpi-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .recommendation-card {
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-body);
+  border: 1px solid var(--border-color);
   margin-bottom: 0;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .recommendation-card:hover {
-  border-color: #fa8c16;
+  border-color: var(--color-warning);
+}
+
+.recommendation-card:active {
+  transform: translateY(0);
+}
+
+.recommendation-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .rec-header {
@@ -69,62 +95,128 @@
 
 .rec-body {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--text-primary);
   line-height: 1.5;
 }
 
 .trend-badge-up {
-  color: #52c41a;
-  background: rgba(82, 196, 26, 0.15);
-  padding: 4px 10px;
-  border-radius: 6px;
+  color: var(--color-success);
+  background: var(--bg-body);
+  border: 1px solid var(--color-success);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
   font-weight: 600;
 }
 
 .trend-badge-down {
-  color: #ff4d4f;
-  background: rgba(255, 77, 79, 0.15);
-  padding: 4px 10px;
-  border-radius: 6px;
+  color: var(--color-error);
+  background: var(--bg-body);
+  border: 1px solid var(--color-error);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
   font-weight: 600;
 }
 
 .trend-badge-stable {
-  color: #1890ff;
-  background: rgba(24, 144, 255, 0.15);
-  padding: 4px 10px;
-  border-radius: 6px;
+  color: var(--color-primary);
+  background: var(--bg-body);
+  border: 1px solid var(--color-primary);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
   font-weight: 600;
 }
 
-/* Light theme overrides */
+/* Status icon color classes */
+.icon-success {
+  color: var(--color-success) !important;
+}
+
+.icon-error {
+  color: var(--color-error) !important;
+}
+
+.icon-primary {
+  color: var(--color-primary) !important;
+}
+
+.icon-warning {
+  color: var(--color-warning) !important;
+}
+
+/* Chart and legend helpers */
+.chart-line-actual {
+  stroke: var(--color-primary);
+}
+
+.chart-line-sma {
+  stroke: var(--color-warning);
+}
+
+.chart-point {
+  fill: var(--color-primary);
+  stroke: var(--bg-card);
+}
+
+.legend-indicator {
+  display: inline-block;
+  width: 12px;
+  height: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.legend-indicator.actual {
+  background: var(--color-primary);
+}
+
+.legend-indicator.sma {
+  background: var(--color-warning);
+}
+
+/* Light & dark themes adhere to variables */
 .theme-light .analytics-subtitle,
 body.theme-light .analytics-subtitle {
-  color: #595959 !important;
+  color: var(--text-secondary) !important;
 }
 
 .theme-light .analytics-card,
-body.theme-light .analytics-card {
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
-  background: #ffffff !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
-}
-
+body.theme-light .analytics-card,
 .theme-light .analytics-kpi-card,
 body.theme-light .analytics-kpi-card {
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
-  background: #ffffff !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .theme-light .recommendation-card,
 body.theme-light .recommendation-card {
-  background: #f8fafc;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: var(--bg-body);
+  border: 1px solid var(--border-color);
 }
 
 .theme-light .rec-body,
 body.theme-light .rec-body {
-  color: #334155;
+  color: var(--text-primary);
 }
 
+.analytics-container button:focus-visible,
+.analytics-container [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.analytics-container button:disabled,
+.analytics-container .ant-btn-disabled {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-container *,
+  .analytics-container *::before,
+  .analytics-container *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

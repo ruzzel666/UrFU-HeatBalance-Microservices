@@ -1,10 +1,10 @@
+/* Hallmark · built: the project · redesign: full · scope: app */
 /* ===== IoTPanel Styles ===== */
 
 .iot-panel-container {
   padding: 24px;
   max-width: 1280px;
   margin: 0 auto;
-  animation: fadeIn 0.4s ease-out;
 }
 
 .iot-header {
@@ -22,14 +22,14 @@
 }
 
 .iot-subtitle {
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--text-secondary) !important;
   font-size: 15px;
   margin: 0 !important;
 }
 
 .iot-instructions-alert {
   margin-bottom: 24px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .iot-tabs {
@@ -37,33 +37,31 @@
 }
 
 .iot-card {
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  background: rgba(30, 41, 59, 0.5) !important; /* Semi-transparent background for glass effect */
-  backdrop-filter: blur(8px);
-  border-radius: 12px !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
 .iot-token-badge {
-  font-family: 'Courier New', Courier, monospace;
   font-size: 12px;
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-  color: #fa8c16;
-  letter-spacing: 0.5px;
+  background: var(--bg-body);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--color-warning);
 }
 
 /* Detailed Payload Viewer styling */
 .iot-payload-code {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-mono, monospace);
   font-size: 13px;
   padding: 16px;
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  color: #38bdf8;
+  background: var(--bg-body);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--color-primary);
   max-height: 350px;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -74,9 +72,9 @@
 .iot-chart-wrapper {
   margin-top: 24px;
   padding: 24px;
-  background: rgba(15, 23, 42, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 10px;
+  background: var(--bg-body);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   max-width: 800px;
 }
 
@@ -94,65 +92,72 @@
 }
 
 .iot-svg-chart circle {
-  transition: r 0.2s ease;
+  transition: r var(--transition-fast);
   cursor: pointer;
 }
 
 .iot-svg-chart circle:hover {
   r: 6;
-  fill: #ff7a45;
+  fill: var(--color-warning);
 }
 
 .iot-chart-labels {
   display: flex;
   justify-content: space-between;
-  padding: 8px 10px 0;
-  color: rgba(255, 255, 255, 0.45);
+  padding: 8px 12px 0;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
-/* Light theme overrides */
-.theme-light .iot-subtitle {
-  color: rgba(0, 0, 0, 0.45);
+/* ===== Live Thermal Field Sensor Cards ===== */
+.iot-sensor-card {
+  position: relative;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 140px;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
+  user-select: none;
 }
 
-.theme-light .iot-card {
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
-  background: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+.iot-sensor-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary) !important;
+  box-shadow: var(--shadow-md);
 }
 
-.theme-light .iot-token-badge {
-  background: rgba(0, 0, 0, 0.03);
-  border: 1px solid rgba(0, 0, 0, 0.05);
-  color: #d9480f;
+.iot-sensor-card:active {
+  transform: translateY(0);
 }
 
-.theme-light .iot-payload-code {
-  background: #f8fafc;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  color: #0369a1;
+.iot-sensor-card.active {
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 2px var(--color-primary) !important;
 }
 
-.theme-light .iot-chart-wrapper {
-  background: #f8fafc;
-  border: 1px solid rgba(0, 0, 0, 0.04);
+.iot-panel-container button:focus-visible,
+.iot-panel-container .ant-btn:focus-visible,
+.iot-panel-container .iot-sensor-card:focus-visible,
+.iot-panel-container [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
 }
 
-.theme-light .iot-chart-labels {
-  color: rgba(0, 0, 0, 0.45);
+.iot-panel-container button:active,
+.iot-panel-container .ant-btn:active {
+  transform: translateY(0);
 }
 
-/* Animations */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.iot-panel-container button:disabled,
+.iot-panel-container .ant-btn-disabled {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
 }
 
 /* Responsive adjustments */
@@ -168,37 +173,13 @@
   }
 }
 
-/* ===== Live Thermal Field Sensor Cards ===== */
-.iot-sensor-card {
-  position: relative;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-  user-select: none;
+@media (prefers-reduced-motion: reduce) {
+  .iot-panel-container *,
+  .iot-panel-container *::before,
+  .iot-panel-container *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-
-.iot-sensor-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(56, 189, 248, 0.5) !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-}
-
-.iot-sensor-card.active {
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.35) !important;
-}
-
-.theme-light .iot-sensor-card {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.theme-light .iot-sensor-card:hover {
-  border-color: #0284c7 !important;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.15);
-}
-
-.theme-light .iot-sensor-card.active {
-  background: #f0f9ff !important;
-  border-color: #0284c7 !important;
-  box-shadow: 0 0 12px rgba(2, 132, 199, 0.25) !important;
-}
-

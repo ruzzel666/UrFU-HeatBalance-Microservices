@@ -253,13 +253,13 @@ export default function LoginPage() {
               <Paragraph type="secondary" className="login-subtitle">
                 {twoFactorData.method === 'Email' ? (
                   <>
-                    <MailOutlined style={{ marginRight: 6, color: '#38bdf8' }} />
+                    <MailOutlined className="two-factor-email-icon" />
                     Код безопасности отправлен на почту{' '}
-                    <strong style={{ color: '#f8fafc' }}>{twoFactorData.maskedEmail}</strong>
+                    <strong className="two-factor-email-target">{twoFactorData.maskedEmail}</strong>
                   </>
                 ) : (
                   <>
-                    <MobileOutlined style={{ marginRight: 6, color: '#10b981' }} />
+                    <MobileOutlined className="two-factor-mobile-icon" />
                     Введите 6-значный код из приложения <strong>Google Authenticator</strong> или <strong>Яндекс Ключ</strong>
                   </>
                 )}
@@ -300,13 +300,11 @@ export default function LoginPage() {
                       loading={resendingCode}
                       onClick={handleResendEmailCode}
                       icon={<ReloadOutlined />}
-                      style={{ color: resendCountdown > 0 ? '#64748b' : '#38bdf8' }}
+                      className={`two-factor-resend-btn ${resendCountdown > 0 ? 'is-disabled' : ''}`}
                     >
                       {resendCountdown > 0 ? `Повторная отправка через ${resendCountdown} с` : 'Отправить код повторно'}
                     </Button>
                   )}
-
-
 
                   <Button
                     type="link"
@@ -315,7 +313,7 @@ export default function LoginPage() {
                       setStep('credentials');
                       setTwoFactorCode('');
                     }}
-                    style={{ color: '#94a3b8', fontSize: 13, marginTop: 4 }}
+                    className="two-factor-back-btn"
                   >
                     Вернуться к вводу логина
                   </Button>

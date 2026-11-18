@@ -1,0 +1,45 @@
+/* Hallmark · built: the project · redesign: full · scope: app */
+/* ===== ScenarioCompareView Styles ===== */
+
+.scenario-compare-view {
+  padding: 0 0 24px 0;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.scenario-compare-view .ant-card {
+  border-radius: var(--radius-lg) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+.scenario-compare-view button:focus-visible,
+.scenario-compare-view .ant-btn:focus-visible,
+.scenario-compare-view .ant-select-selector:focus-visible,
+.scenario-compare-view [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
+}
+
+.scenario-compare-view button:active,
+.scenario-compare-view .ant-btn:active {
+  transform: translateY(0);
+}
+
+.scenario-compare-view button:disabled,
+.scenario-compare-view .ant-btn-disabled {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scenario-compare-view *,
+  .scenario-compare-view *::before,
+  .scenario-compare-view *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -11,7 +11,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { CheckOutlined } from '@ant-design/icons';
+import { CheckOutlined, EnvironmentOutlined } from '@ant-design/icons';
 
 const { Text } = Typography;
 
@@ -52,7 +52,10 @@ export default function SensorInspectionModal({
       <div>
         <Descriptions bordered size="small" column={1} style={{ marginBottom: 16 }}>
           <Descriptions.Item label="Технологическая зона">
-            📍 {sensor.zone}
+            <Space>
+              <EnvironmentOutlined aria-hidden="true" />
+              <span>{sensor.zone}</span>
+            </Space>
           </Descriptions.Item>
           <Descriptions.Item label="Назначение датчика">
             {sensor.role}
@@ -67,7 +70,7 @@ export default function SensorInspectionModal({
           </Descriptions.Item>
           <Descriptions.Item label="Рабочий диапазон (норма)">
             <Tag color="green">
-              {sensor.minNormal} — {sensor.maxNormal} {sensor.unit}
+              от {sensor.minNormal} до {sensor.maxNormal} {sensor.unit}
             </Tag>
           </Descriptions.Item>
           <Descriptions.Item label="Привязанный прибор">
@@ -75,7 +78,7 @@ export default function SensorInspectionModal({
               <Space>
                 <Tag color="blue">{sensor.device.name}</Tag>
                 <Text type="secondary" style={{ fontSize: 11 }}>
-                  ID: {sensor.device.id.slice(0, 8)}...
+                  ID: {sensor.device.id.slice(0, 8)}…
                 </Text>
               </Space>
             ) : (

@@ -6,6 +6,7 @@ import ConveyorResultsView from '../../ConveyorFurnace/ConveyorResultsView';
 import ElectricResultsView from '../../ElectricFurnace/ElectricResultsView';
 import DrumDryerResultsView from '../../DrumDryer/DrumDryerResultsView';
 import { getFurnaceLabel } from './iotConstants';
+import '../IoTPanel.css';
 
 const { Title } = Typography;
 

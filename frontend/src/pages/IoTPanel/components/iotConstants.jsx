@@ -1,12 +1,28 @@
 import React from 'react';
 import { Tag, message } from 'antd';
+import {
+  FireOutlined,
+  CloudOutlined,
+  ExperimentOutlined,
+  DeploymentUnitOutlined,
+  DatabaseOutlined,
+  ThunderboltOutlined,
+  ApiOutlined,
+  ClockCircleOutlined,
+  SyncOutlined,
+  DotChartOutlined,
+  InboxOutlined,
+  BorderOutlined,
+  AimOutlined,
+  SwapOutlined,
+} from '@ant-design/icons';
 
 /* ===== Каталог типов промышленных датчиков ===== */
 export const SENSOR_CATALOG = [
   {
     id: 0,
     name: 'Датчик температуры',
-    icon: '🌡️',
+    icon: <FireOutlined aria-hidden="true" />,
     description: 'Измеряет температуру среды внутри печи',
     fields: [
       { key: 'airTemperature', label: 'Температура воздуха', unit: '°C', defaultValue: 20 },
@@ -17,7 +33,7 @@ export const SENSOR_CATALOG = [
   {
     id: 1,
     name: 'Датчик давления',
-    icon: '💨',
+    icon: <CloudOutlined aria-hidden="true" />,
     description: 'Измеряет давление газов в рабочей камере',
     fields: [
       { key: 'gasPressureKPa', label: 'Давление газа', unit: 'кПа', defaultValue: 101.3, step: 0.1 },
@@ -27,7 +43,7 @@ export const SENSOR_CATALOG = [
   {
     id: 2,
     name: 'Датчик влажности',
-    icon: '💧',
+    icon: <ExperimentOutlined aria-hidden="true" />,
     description: 'Измеряет влажность материала до и после обработки',
     fields: [
       { key: 'initialMoisture', label: 'Начальная влажность', unit: '%', defaultValue: 8, step: 0.1 },
@@ -37,7 +53,7 @@ export const SENSOR_CATALOG = [
   {
     id: 3,
     name: 'Расходомер газа',
-    icon: '⛽',
+    icon: <DeploymentUnitOutlined aria-hidden="true" />,
     description: 'Измеряет расход газообразного топлива',
     fields: [
       { key: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха (α)', unit: '', defaultValue: 1.15, step: 0.01 },
@@ -47,7 +63,7 @@ export const SENSOR_CATALOG = [
   {
     id: 4,
     name: 'Весовой датчик',
-    icon: '⚖️',
+    icon: <DatabaseOutlined aria-hidden="true" />,
     description: 'Измеряет массу загружаемого материала',
     fields: [
       { key: 'dryMaterialMass', label: 'Масса сухого материала', unit: 'кг', defaultValue: 10000 },
@@ -57,7 +73,7 @@ export const SENSOR_CATALOG = [
   {
     id: 5,
     name: 'Датчик мощности',
-    icon: '⚡',
+    icon: <ThunderboltOutlined aria-hidden="true" />,
     description: 'Измеряет потребляемую электрическую мощность нагревателей',
     fields: [
       { key: 'heatingElementPower', label: 'Мощность нагревателя', unit: 'кВт', defaultValue: 120 },
@@ -66,7 +82,7 @@ export const SENSOR_CATALOG = [
   {
     id: 6,
     name: 'Датчик напряжения',
-    icon: '🔌',
+    icon: <ApiOutlined aria-hidden="true" />,
     description: 'Измеряет напряжение питания нагревательных элементов',
     fields: [
       { key: 'voltageV', label: 'Напряжение', unit: 'В', defaultValue: 380 },
@@ -76,7 +92,7 @@ export const SENSOR_CATALOG = [
   {
     id: 7,
     name: 'Таймер процесса',
-    icon: '⏱️',
+    icon: <ClockCircleOutlined aria-hidden="true" />,
     description: 'Фиксирует длительность технологических этапов',
     fields: [
       { key: 'dryingTime', label: 'Время сушки', unit: 'с', defaultValue: 28800 },
@@ -88,7 +104,7 @@ export const SENSOR_CATALOG = [
   {
     id: 8,
     name: 'Датчик скорости вращения',
-    icon: '🔄',
+    icon: <SyncOutlined aria-hidden="true" />,
     description: 'Измеряет частоту вращения барабана сушилки',
     fields: [
       { key: 'drumRotationSpeed', label: 'Частота вращения', unit: 'об/мин', defaultValue: 3.5, step: 0.1 },
@@ -97,7 +113,7 @@ export const SENSOR_CATALOG = [
   {
     id: 9,
     name: 'Газоанализатор',
-    icon: '🧪',
+    icon: <DotChartOutlined aria-hidden="true" />,
     description: 'Анализирует состав дымовых газов (CO₂, O₂ и др.)',
     fields: [
       { key: 'co2Percentage', label: 'Содержание CO₂', unit: '%', defaultValue: 12.5, step: 0.1 },
@@ -108,7 +124,7 @@ export const SENSOR_CATALOG = [
   {
     id: 10,
     name: 'Датчик теплового потока',
-    icon: '🔥',
+    icon: <FireOutlined aria-hidden="true" />,
     description: 'Измеряет тепловой поток через ограждения печи (стенки, свод, двери)',
     fields: [
       { key: 'wallsHtc', label: 'Коэффициент теплоотдачи стенок', unit: 'Вт/(м²·°С)', defaultValue: 8.5, step: 0.1 },
@@ -120,7 +136,7 @@ export const SENSOR_CATALOG = [
   {
     id: 11,
     name: 'Датчик расхода воды',
-    icon: '🚰',
+    icon: <InboxOutlined aria-hidden="true" />,
     description: 'Измеряет расход и температуру охлаждающей воды',
     fields: [
       { key: 'coolingWaterFlow', label: 'Расход охлаждающей воды', unit: 'м³/ч', defaultValue: 2.5, step: 0.1 },
@@ -131,7 +147,7 @@ export const SENSOR_CATALOG = [
   {
     id: 12,
     name: 'Датчик толщины футеровки',
-    icon: '🧱',
+    icon: <BorderOutlined aria-hidden="true" />,
     description: 'Измеряет толщину и характеристики огнеупорной кладки',
     fields: [
       { key: 'brickThickness', label: 'Толщина кирпичной кладки', unit: 'м', defaultValue: 0.12, step: 0.01 },
@@ -142,7 +158,7 @@ export const SENSOR_CATALOG = [
   {
     id: 13,
     name: 'Пирометр (ИК-датчик)',
-    icon: '🎯',
+    icon: <AimOutlined aria-hidden="true" />,
     description: 'Бесконтактное ИК-измерение температуры поверхностей печи',
     fields: [
       { key: 'outerWallTemp', label: 'Температура наружной стенки', unit: '°C', defaultValue: 60 },
@@ -153,7 +169,7 @@ export const SENSOR_CATALOG = [
   {
     id: 14,
     name: 'Датчик расхода воздуха',
-    icon: '🌬️',
+    icon: <SwapOutlined aria-hidden="true" />,
     description: 'Измеряет расход и температуру вентиляционного воздуха',
     fields: [
       { key: 'airFlowRate', label: 'Расход вентиляционного воздуха', unit: 'м³/ч', defaultValue: 500 },
@@ -165,10 +181,10 @@ export const SENSOR_CATALOG = [
 ];
 
 export const getSensorLabel = (sensorType) => {
-  if (sensorType === undefined || sensorType === null) return '—';
+  if (sensorType === undefined || sensorType === null) return '';
   const type = Number(sensorType);
   const sensor = SENSOR_CATALOG.find((s) => Number(s.id) === type);
-  return sensor ? `${sensor.icon} ${sensor.name}` : '—';
+  return sensor ? sensor.name : '';
 };
 
 export const getFurnaceLabel = (type) => {

@@ -88,9 +88,9 @@ export default function AnalyticsPage() {
   }, [loadAnalytics]);
 
   const getTrendIcon = (trend) => {
-    if (trend === 'up') return <RiseOutlined style={{ color: '#52c41a' }} />;
-    if (trend === 'down') return <FallOutlined style={{ color: '#ff4d4f' }} />;
-    return <MinusOutlined style={{ color: '#1890ff' }} />;
+    if (trend === 'up') return <RiseOutlined className="icon-success" />;
+    if (trend === 'down') return <FallOutlined className="icon-error" />;
+    return <MinusOutlined className="icon-primary" />;
   };
 
   const getTrendTag = (trend) => {
@@ -140,24 +140,24 @@ export default function AnalyticsPage() {
           })}
 
           {/* Actual Efficiency Line */}
-          <path d={pathD} fill="none" stroke="#1890ff" strokeWidth="2.5" />
+          <path d={pathD} fill="none" className="chart-line-actual" strokeWidth="2.5" />
 
           {/* SMA Line (if available) */}
           {smaPathD && (
-            <path d={smaPathD} fill="none" stroke="#fa8c16" strokeWidth="2" strokeDasharray="5 5" />
+            <path d={smaPathD} fill="none" className="chart-line-sma" strokeWidth="2" strokeDasharray="5 5" />
           )}
 
           {/* Points */}
           {points.map((p, i) => (
             <g key={i}>
-              <circle cx={getX(i)} cy={getY(p.efficiency)} r="5" fill="#1890ff" stroke="#fff" strokeWidth="2" />
+              <circle cx={getX(i)} cy={getY(p.efficiency)} r="5" className="chart-point" strokeWidth="2" />
               <title>{`${p.label}\nДата: ${new Date(p.timestamp).toLocaleString('ru-RU')}\nКПД: ${p.efficiency}%`}</title>
             </g>
           ))}
         </svg>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 24, marginTop: 12 }}>
-          <Space><span style={{ display: 'inline-block', width: 12, height: 3, background: '#1890ff' }}></span> <Text type="secondary">Фактический КПД (η)</Text></Space>
-          <Space><span style={{ display: 'inline-block', width: 12, height: 3, background: '#fa8c16', borderStyle: 'dashed' }}></span> <Text type="secondary">Сглаженный тренд (SMA)</Text></Space>
+          <Space><span className="legend-indicator actual"></span> <Text type="secondary">Фактический КПД (η)</Text></Space>
+          <Space><span className="legend-indicator sma"></span> <Text type="secondary">Сглаженный тренд (SMA)</Text></Space>
         </div>
       </div>
     );
@@ -226,7 +226,7 @@ export default function AnalyticsPage() {
                   value={summary?.averageEfficiency || 0}
                   suffix="%"
                   precision={1}
-                  prefix={<DashboardOutlined style={{ color: '#1890ff' }} />}
+                  prefix={<DashboardOutlined className="icon-primary" />}
                 />
                 <div style={{ marginTop: 8 }}>
                   {getTrendTag(summary?.trend)}
@@ -239,7 +239,7 @@ export default function AnalyticsPage() {
                 <Statistic
                   title="Проанализировано расчётов"
                   value={summary?.totalCalculations || 0}
-                  prefix={<FilterOutlined style={{ color: '#722ed1' }} />}
+                  prefix={<FilterOutlined className="icon-primary" />}
                 />
                 <div style={{ marginTop: 8 }}>
                   <Text type="secondary" style={{ fontSize: 13 }}>
@@ -254,7 +254,7 @@ export default function AnalyticsPage() {
                 <Statistic
                   title="Выявлено аномалий"
                   value={summary?.anomalyCount || 0}
-                  valueStyle={{ color: (summary?.anomalyCount || 0) > 0 ? '#fa8c16' : '#52c41a' }}
+                  valueStyle={{ color: (summary?.anomalyCount || 0) > 0 ? 'var(--color-warning)' : 'var(--color-success)' }}
                   prefix={<ExclamationCircleOutlined />}
                 />
                 <div style={{ marginTop: 8 }}>
@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
                   title="Деградация теплоизоляции (тренд КПД)"
                   value={degradation?.riskLevel === 'high' ? 'Высокий' : degradation?.riskLevel === 'medium' ? 'Средний' : 'Низкий'}
                   valueStyle={{ 
-                    color: degradation?.riskLevel === 'high' ? '#ff4d4f' : degradation?.riskLevel === 'medium' ? '#fa8c16' : '#52c41a' 
+                    color: degradation?.riskLevel === 'high' ? 'var(--color-error)' : degradation?.riskLevel === 'medium' ? 'var(--color-warning)' : 'var(--color-success)' 
                   }}
                   prefix={<AimOutlined />}
                 />
@@ -341,7 +341,7 @@ export default function AnalyticsPage() {
           <Row gutter={[24, 24]} style={{ marginBottom: 24 }}>
             <Col xs={24}>
               <Card 
-                title={<Space><ThunderboltOutlined style={{ color: '#fa8c16' }} /> <span>Рекомендации по оптимизации параметров</span></Space>} 
+                title={<Space><ThunderboltOutlined className="icon-warning" /> <span>Рекомендации по оптимизации параметров</span></Space>} 
                 className="analytics-card"
               >
                 {recommendations.length === 0 ? (
@@ -375,7 +375,7 @@ export default function AnalyticsPage() {
               <Card 
                 title={
                   <Space>
-                    <ExclamationCircleOutlined style={{ color: '#ff4d4f' }} /> 
+                    <ExclamationCircleOutlined className="icon-error" /> 
                     <span>Выявленные аномалии в режимах</span>
                     <Tag color={anomalies.length > 0 ? 'orange' : 'green'} style={{ borderRadius: 10, marginLeft: 8 }}>
                       {anomalies.length}
