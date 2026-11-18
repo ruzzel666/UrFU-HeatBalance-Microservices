@@ -63,8 +63,11 @@ generate_expert_system.py
 backups/
 *.sql.gz
 
-# Local skills
+# Local skills & agent tooling
 skills/
+skills-lock.json
+.hallmark/
 
 # Antigravity teamwork & agents
 .agents/
+

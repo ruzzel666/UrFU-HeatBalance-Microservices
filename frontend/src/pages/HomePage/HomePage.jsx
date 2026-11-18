@@ -6,8 +6,6 @@ import {
   SlidersOutlined,
   ArrowRightOutlined,
   ThunderboltOutlined,
-  CalculatorOutlined,
-  SafetyCertificateOutlined,
   FolderOpenOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -16,7 +14,6 @@ import {
   ReloadOutlined,
   ColumnWidthOutlined,
   SearchOutlined,
-  FilterOutlined,
   CloseCircleOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
@@ -111,10 +108,9 @@ const furnaceTypes = [
     key: 'conveyor',
     title: 'Конвейерная сушильная печь',
     description:
-      'Расчёт теплового баланса конвейерной печи: учет непрерывного нагрева и охлаждения транспортного механизма (стальной ленты/тележек), горения газа и теплопотерь через свод, под и стены.',
+      'Расчёт теплового баланса конвейерной печи: непрерывный нагрев и охлаждение транспортного механизма, горение газа и теплопотери через футеровку.',
     icon: <SlidersOutlined />,
     path: '/conveyor-furnace',
-    gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
     tag: 'Доступен',
     tagColor: 'success',
     params: '23 параметра',
@@ -123,10 +119,9 @@ const furnaceTypes = [
     key: 'chamber',
     title: 'Камерная сушильная печь',
     description:
-      'Расчёт теплового баланса камерной печи: ввод ~25 технологических параметров, анализ горения топлива, статьи прихода и расхода тепла, КПД.',
+      'Расчёт теплового баланса камерной печи: ввод технологических параметров, анализ горения топлива, расходные и приходные статьи тепла, КПД.',
     icon: <FireOutlined />,
     path: '/chamber-furnace',
-    gradient: 'linear-gradient(135deg, #e8590c 0%, #fa8c16 100%)',
     tag: 'Доступен',
     tagColor: 'success',
     params: '25+ параметров',
@@ -135,10 +130,9 @@ const furnaceTypes = [
     key: 'electric',
     title: 'Электрическая сушильная печь',
     description:
-      'Расчёт теплового баланса электрической печи: нагрев материала, испарение влаги, потери с вентиляцией и теплопотери через внешние стенки.',
+      'Расчёт теплового баланса электрической печи: нагрев материала, испарение технологической влаги, вентиляционные и кондуктивные теплопотери.',
     icon: <ThunderboltOutlined />,
     path: '/electric-furnace',
-    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
     tag: 'Доступен',
     tagColor: 'success',
     params: '21 параметр',
@@ -147,31 +141,12 @@ const furnaceTypes = [
     key: 'drum',
     title: 'Сушильный барабан',
     description:
-      'Расчёт теплотехнических параметров сушильного барабана: объём, производительность, тепловой баланс процесса сушки.',
+      'Расчёт теплотехнических параметров сушильного барабана: рабочий объём, производительность, тепловой баланс процесса сушки сыпучих материалов.',
     icon: <ExperimentOutlined />,
     path: '/drum-dryer',
-    gradient: 'linear-gradient(135deg, #1890ff 0%, #36cfc9 100%)',
     tag: 'Доступен',
     tagColor: 'success',
     params: '21 параметр',
-  },
-];
-
-const features = [
-  {
-    icon: <CalculatorOutlined />,
-    title: 'Точный расчёт',
-    text: 'Более 30 параметров теплового баланса с точностью до 2 знаков',
-  },
-  {
-    icon: <ThunderboltOutlined />,
-    title: 'Мгновенный результат',
-    text: 'Результаты расчёта доступны за считанные секунды',
-  },
-  {
-    icon: <SafetyCertificateOutlined />,
-    title: 'Валидация данных',
-    text: 'Строгая проверка введённых значений перед отправкой',
   },
 ];
 
@@ -342,7 +317,7 @@ export default function HomePage() {
           let color = 'blue';
           let label = 'Сушильный барабан';
           if (type === 1) {
-            color = 'emerald';
+            color = 'green';
             label = 'Конвейерная печь';
           } else if (type === 2) {
             color = 'orange';
@@ -352,7 +327,7 @@ export default function HomePage() {
             label = 'Электрическая печь';
           }
           return (
-            <Tag color={color} style={{ padding: '4px 10px', fontSize: '13px' }}>
+            <Tag color={color} className="calculation-type-tag">
               {label}
             </Tag>
           );
@@ -365,7 +340,7 @@ export default function HomePage() {
         width: colWidths.name,
         minWidth: 140,
         sorter: (a, b) => (a.name || '').localeCompare(b.name || ''),
-        render: (text) => <Text strong style={{ whiteSpace: 'nowrap' }}>{text}</Text>,
+        render: (text) => <Text strong className="variant-name-cell">{text}</Text>,
       },
       {
         title: 'Описание / Комментарий',
@@ -375,11 +350,11 @@ export default function HomePage() {
         minWidth: 160,
         sorter: (a, b) => (a.comment || '').localeCompare(b.comment || ''),
         render: (text) => text ? (
-          <div style={{ wordBreak: 'break-word', whiteSpace: 'normal', maxWidth: '100%', lineHeight: '1.45' }}>
+          <div className="variant-comment-wrapper">
             <Text type="secondary">{text}</Text>
           </div>
         ) : (
-          <Text type="secondary" style={{ fontStyle: 'italic' }}>нет комментария</Text>
+          <Text type="secondary" className="variant-comment-empty">нет комментария</Text>
         ),
       },
       {
@@ -391,7 +366,7 @@ export default function HomePage() {
         sorter: (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0),
         defaultSortOrder: 'descend',
         render: (date) => (
-          <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
+          <Text type="secondary" className="variant-date-cell">
             {new Date(date).toLocaleString('ru-RU', {
               day: '2-digit',
               month: '2-digit',
@@ -425,8 +400,7 @@ export default function HomePage() {
                 ghost
                 icon={<EditOutlined />}
                 onClick={() => handleEdit(record)}
-                className="variant-action-btn"
-                style={{ borderColor: '#52c41a', color: '#52c41a' }}
+                className="variant-action-btn variant-btn-edit"
                 aria-label="Изменить параметры"
               />
             </Tooltip>
@@ -457,86 +431,80 @@ export default function HomePage() {
   }, [colWidths, handleColumnResize, handleDelete, handleEdit, handleOpen]);
 
   return (
-    <div className="home-page">
-      {/* Hero Section */}
-      <section className="hero-section animate-fade-in-up">
-        <div className="hero-glow" />
-        <div className="hero-content">
-          <Tag color="volcano" className="hero-tag">
-            v1.6.6 · Микросервисная архитектура
-          </Tag>
-          <Title level={1} className="hero-title">
-            Расчёт теплотехнических
-            <br />
-            <span className="hero-highlight">параметров сушильных печей</span>
+    <div className="home-page home-page-app">
+      {/* Workspace Header Toolbar */}
+      <header className="workspace-header">
+        <div className="workspace-header-info">
+          <div className="workspace-kicker">Инженерный комплекс · Тепловой баланс</div>
+          <Title level={1} className="workspace-title">
+            Расчёт теплотехнических параметров печей
           </Title>
-          <Paragraph className="hero-description">
-            Веб-интерфейс для расчёта теплового баланса различных типов
-            промышленных сушильных печей. Вводите исходные данные —
-            получайте полный расчёт с визуализацией результатов.
+          <Paragraph className="workspace-description">
+            Выберите тип промышленного агрегата для проведения технологического расчёта или продолжите работу с сохранёнными вариантами.
           </Paragraph>
-          <div style={{ marginTop: 20 }}>
-            <Button
-              type="default"
-              href={import.meta.env.VITE_DOCS_URL || 'https://heatbalance.online'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hero-docs-btn"
-            >
-              <BookOutlined className="hero-docs-icon-mobile" />
-              <span>Документация платформы</span>
-              <ExportOutlined className="hero-docs-external-icon" />
-            </Button>
-          </div>
         </div>
-      </section>
+        <div className="workspace-header-actions">
+          <Button
+            type="default"
+            href={import.meta.env.VITE_DOCS_URL || 'https://heatbalance.online'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="workspace-docs-btn"
+          >
+            <BookOutlined aria-hidden="true" />
+            <span>Справочная документация</span>
+            <ExportOutlined className="workspace-docs-external-icon" aria-hidden="true" />
+          </Button>
+        </div>
+      </header>
 
-      {/* Furnace Cards */}
-      <section className="furnace-cards-section">
-        <Title level={3} className="section-title animate-fade-in-up delay-1">
-          Выберите тип печи
-        </Title>
-        <Row gutter={[24, 24]}>
-          {furnaceTypes.map((furnace, index) => {
+      {/* Furnace Launch Grid */}
+      <section className="furnace-launch-section">
+        <div className="section-head-bar">
+          <Text strong className="section-head-title">
+            Промышленные агрегаты
+          </Text>
+          <Text type="secondary" className="section-head-count">
+            4 типа оборудования
+          </Text>
+        </div>
+        <Row gutter={[16, 16]}>
+          {furnaceTypes.map((furnace) => {
             const isDisabled = furnace.inDevelopment;
             return (
-              <Col xs={24} lg={12} key={furnace.key}>
+              <Col xs={24} md={12} lg={12} key={furnace.key}>
                 <Card
-                  className={`furnace-card animate-fade-in-up delay-${index + 2} ${isDisabled ? 'furnace-card-disabled' : ''}`}
+                  className={`furnace-launch-card ${isDisabled ? 'furnace-card-disabled' : ''}`}
                   hoverable={!isDisabled}
                   onClick={() => !isDisabled && navigate(furnace.path)}
                   id={`card-${furnace.key}`}
-                  style={isDisabled ? { opacity: 0.5, cursor: 'not-allowed', filter: 'grayscale(60%)' } : {}}
                 >
-                  <div className="furnace-card-inner">
-                    <div
-                      className="furnace-card-icon"
-                      style={{ background: furnace.gradient }}
-                    >
+                  <div className="furnace-launch-inner">
+                    <div className="furnace-launch-icon-box">
                       {furnace.icon}
                     </div>
-                    <div className="furnace-card-content">
-                      <div className="furnace-card-header">
-                        <Text strong className="furnace-card-title">
+                    <div className="furnace-launch-body">
+                      <div className="furnace-launch-top">
+                        <Text strong className="furnace-launch-name">
                           {furnace.title}
                         </Text>
-                        <Tag color={furnace.tagColor}>{furnace.tag}</Tag>
+                        <Tag color={furnace.tagColor} className="furnace-status-tag">
+                          {furnace.tag}
+                        </Tag>
                       </div>
-                      <Paragraph
-                        className="furnace-card-desc"
-                        type="secondary"
-                      >
+                      <Paragraph className="furnace-launch-desc" type="secondary">
                         {furnace.description}
                       </Paragraph>
-                      <div className="furnace-card-footer">
-                        <Tag className="param-tag">{furnace.params}</Tag>
+                      <div className="furnace-launch-bottom">
+                        <Tag className="param-count-tag">{furnace.params}</Tag>
                         {isDisabled ? (
-                          <span className="furnace-card-link" style={{ color: '#faad14', fontWeight: 'bold' }}>
+                          <span className="furnace-launch-action furnace-card-in-dev">
                             В разработке
                           </span>
                         ) : (
-                          <span className="furnace-card-link">
-                            Перейти <ArrowRightOutlined />
+                          <span className="furnace-launch-action">
+                            <span>Начать расчёт</span>
+                            <ArrowRightOutlined aria-hidden="true" />
                           </span>
                         )}
                       </div>
@@ -549,37 +517,37 @@ export default function HomePage() {
         </Row>
       </section>
 
-      {/* Saved Variants Section */}
-      <section className="variants-section animate-fade-in-up delay-3" style={{ marginTop: 40, marginBottom: 40 }}>
+      {/* Saved Variants History Console */}
+      <section className="variants-section">
         <Card 
           className="variants-card" 
           title={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <span style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 600 }}>Варианты расчётов (История)</span>
+            <div className="variants-header-title">
+              <span className="variants-title-text">Сохранённые расчёты</span>
               <Tooltip title="Вы можете перетаскивать правую границу любого столбца мышью, чтобы настроить удобную ширину">
-                <Tag color="orange" icon={<ColumnWidthOutlined />} style={{ cursor: 'help', fontSize: 11, margin: 0, padding: '1px 8px' }}>
-                  ↔ Регулируемая ширина
+                <Tag className="resizable-columns-hint-tag" icon={<ColumnWidthOutlined />}>
+                  Регулируемая ширина столбцов
                 </Tag>
               </Tooltip>
             </div>
           }
           extra={
-            <Space wrap align="center">
+            <Space wrap align="center" size="small">
               <ExportAllCalculationsButton
                 scope="main"
                 data={filteredVariants}
-                buttonText={isFiltered ? `Выгрузить найденные (${filteredVariants.length})` : "Выгрузить все расчёты"}
+                buttonText={isFiltered ? `Экспорт найденных (${filteredVariants.length})` : "Экспорт всех расчётов"}
                 type="primary"
                 size="middle"
                 id="btn-export-main-calculations"
               />
-              <Tooltip title="Сбросить размеры всех столбцов до значений по умолчанию">
+              <Tooltip title="Сбросить размеры столбцов до исходных">
                 <Button
                   size="middle"
                   type="default"
                   icon={<ReloadOutlined />}
                   onClick={resetColumnWidths}
-                  style={{ color: 'var(--text-secondary)' }}
+                  className="reset-widths-btn"
                 >
                   Сбросить ширину
                 </Button>
@@ -587,39 +555,29 @@ export default function HomePage() {
             </Space>
           }
           bordered={false}
-          styles={{ body: { padding: '12px 24px 24px 24px' } }}
+          styles={{ body: { padding: '16px 20px 20px 20px' } }}
         >
           {/* Панель поиска и фильтрации */}
-          <div
-            className="variants-filter-toolbar"
-            style={{
-              marginBottom: 16,
-              display: 'flex',
-              gap: 12,
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Space wrap size="middle" style={{ flex: 1 }}>
+          <div className="variants-filter-toolbar">
+            <Space wrap size="middle" className="filter-controls-group">
               <Input
                 placeholder="Поиск по названию или комментарию..."
-                prefix={<SearchOutlined style={{ color: 'var(--text-secondary)' }} />}
+                prefix={<SearchOutlined className="search-input-prefix" />}
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 allowClear
-                style={{ width: 320, maxWidth: '100%' }}
+                className="search-input-box"
               />
               <Select
                 value={typeFilter}
                 onChange={setTypeFilter}
-                style={{ width: 220 }}
+                className="type-filter-select"
                 options={[
                   { value: 'all', label: 'Все типы агрегатов' },
-                  { value: 1, label: '🟢 Конвейерная печь' },
-                  { value: 2, label: '🟠 Камерная печь' },
-                  { value: 3, label: '🟣 Электрическая печь' },
-                  { value: 4, label: '🔵 Сушильный барабан' },
+                  { value: 1, label: 'Конвейерная печь' },
+                  { value: 2, label: 'Камерная печь' },
+                  { value: 3, label: 'Электрическая печь' },
+                  { value: 4, label: 'Сушильный барабан' },
                 ]}
               />
               {isFiltered && (
@@ -627,23 +585,20 @@ export default function HomePage() {
                   icon={<CloseCircleOutlined />}
                   onClick={handleResetFilters}
                   type="dashed"
-                  style={{ color: 'var(--text-secondary)' }}
+                  className="reset-filters-btn"
                 >
                   Сбросить фильтры
                 </Button>
               )}
             </Space>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div className="filter-stats-badge">
               {isFiltered ? (
-                <Tag
-                  color="orange"
-                  style={{ margin: 0, padding: '3px 10px', fontSize: 13, borderRadius: 6 }}
-                >
+                <Tag color="orange" className="filtered-count-tag">
                   Найдено: <b>{filteredVariants.length}</b> из {variants.length}
                 </Tag>
               ) : (
-                <Text type="secondary" style={{ fontSize: 13 }}>
+                <Text type="secondary" className="total-count-text">
                   Всего расчётов: <b>{variants.length}</b>
                 </Text>
               )}
@@ -664,7 +619,7 @@ export default function HomePage() {
               pageSize: 25,
               showSizeChanger: true,
               pageSizeOptions: ['10', '25', '50', '100'],
-              showTotal: (total, range) => `${range[0]}-${range[1]} из ${total} расчётов`,
+              showTotal: (total, range) => `${range[0]}-${range[1]} из ${total} записей`,
             }}
             scroll={{ x: totalScrollX }}
             className="variants-table"
@@ -672,26 +627,6 @@ export default function HomePage() {
           />
         </Card>
       </section>
-
-      {/* Features */}
-      <section className="features-section">
-        <Row gutter={[24, 24]}>
-          {features.map((feature, index) => (
-            <Col xs={24} md={8} key={index}>
-              <div className={`feature-item animate-fade-in-up delay-${index + 4}`}>
-                <div className="feature-icon">{feature.icon}</div>
-                <Text strong className="feature-title">
-                  {feature.title}
-                </Text>
-                <Text type="secondary" className="feature-text">
-                  {feature.text}
-                </Text>
-              </div>
-            </Col>
-          ))}
-        </Row>
-      </section>
     </div>
   );
 }
-

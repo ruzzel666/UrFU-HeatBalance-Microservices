@@ -20,6 +20,10 @@ import {
   DisconnectOutlined,
   SyncOutlined,
   DiffOutlined,
+  SunOutlined,
+  MoonOutlined,
+  CompassOutlined,
+  BgColorsOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
@@ -270,11 +274,11 @@ export default function MainLayout() {
 
   const getThemeIcon = (name) => {
     switch (name) {
-      case 'light': return <span>☀️</span>;
-      case 'dark': return <span>🌙</span>;
-      case 'emerald': return <span>🌿</span>;
-      case 'ocean': return <span>🌊</span>;
-      default: return <span>☀️</span>;
+      case 'light': return <SunOutlined aria-hidden="true" />;
+      case 'dark': return <MoonOutlined aria-hidden="true" />;
+      case 'emerald': return <CompassOutlined aria-hidden="true" />;
+      case 'ocean': return <BgColorsOutlined aria-hidden="true" />;
+      default: return <SunOutlined aria-hidden="true" />;
     }
   };
 
