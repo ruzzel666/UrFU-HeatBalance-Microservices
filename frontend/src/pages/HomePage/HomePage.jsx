@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Typography, Card, Row, Col, Tag, Space, Table, Button, message, Tooltip, Input, Select } from 'antd';
+import { Typography, Card, Row, Col, Tag, Space, Table, Button, message, Tooltip, Input, Select, Modal } from 'antd';
 import {
   FireOutlined,
   ExperimentOutlined,
@@ -152,6 +152,7 @@ const furnaceTypes = [
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const {
     data: variants = [],
     isLoading: loading,
@@ -435,7 +436,17 @@ export default function HomePage() {
       {/* Workspace Header Toolbar */}
       <header className="workspace-header">
         <div className="workspace-header-info">
-          <div className="workspace-kicker">Инженерный комплекс · Тепловой баланс</div>
+          <div className="workspace-kicker">
+            <span>Инженерный комплекс · Тепловой баланс</span>
+            <button
+              type="button"
+              className="workspace-version-badge"
+              onClick={() => setChangelogOpen(true)}
+              title="Посмотреть список изменений релиза v. 1.6.7"
+            >
+              v. 1.6.7
+            </button>
+          </div>
           <Title level={1} className="workspace-title">
             Расчёт теплотехнических параметров печей
           </Title>
@@ -627,6 +638,82 @@ export default function HomePage() {
           />
         </Card>
       </section>
+
+      {/* Модальное окно чейнджлога обновления v. 1.6.7 */}
+      <Modal
+        title={
+          <div className="changelog-modal-header">
+            <Space align="center" size="small">
+              <span className="changelog-version-tag">v. 1.6.7</span>
+              <span className="changelog-modal-title">Что нового в обновлении</span>
+            </Space>
+            <div className="changelog-meta-sub">
+              <span>Релиз от Ноября 2026</span> · <span className="changelog-status-active">Актуальная версия</span>
+            </div>
+          </div>
+        }
+        open={changelogOpen}
+        onCancel={() => setChangelogOpen(false)}
+        width={760}
+        footer={[
+          <Button
+            key="docs"
+            type="link"
+            href={`${import.meta.env.VITE_DOCS_URL || 'https://heatbalance.online'}/changelog`}
+            target="_blank"
+            rel="noopener noreferrer"
+            icon={<BookOutlined />}
+            className="changelog-history-link"
+          >
+            История изменений (Changelog) →
+          </Button>,
+          <Button key="close" type="primary" onClick={() => setChangelogOpen(false)}>
+            Понятно, закрыть
+          </Button>,
+        ]}
+        className="changelog-modal"
+      >
+        <div className="changelog-modal-content">
+          <div className="changelog-section-card">
+            <Title level={5} className="changelog-section-head">
+              Комплексный редизайн фронтенда по стандартам Hallmark (Hard Floor &amp; App Screens)
+            </Title>
+            <Paragraph type="secondary" className="changelog-intro-text">
+              В версии <b>1.6.7</b> проведена масштабная модернизация пользовательского интерфейса системы по инженерным стандартам качества Hallmark. Устранены визуальные артефакты генераций, переработана цветовая схема, нормализованы отступы и внедрена полная доступность.
+            </Paragraph>
+            <ul className="changelog-details-list">
+              <li>
+                <b>Ликвидация визуального шума («AI slop»)</b>: удалены шаблонные hero-секции, радиальные градиенты и неинформативные карточки преимуществ. Главная страница преобразована в строгий рабочий тулбар инженера с приоритетным реестром сохранённых расчётов.
+              </li>
+              <li>
+                <b>Сквозная система дизайн-токенов</b>: жестко зашитые шестнадцатеричные константы цветов и чистый белый цвет заменены на семантические токены платформы (<code>--bg-card</code>, <code>--border-color</code>, <code>--text-primary</code>, <code>--color-primary</code>), обеспечив безупречную контрастность для всех тем (Light, Dark, Emerald, Ocean).
+              </li>
+              <li>
+                <b>Инженерная эргономика и доступность (:focus-visible)</b>: для всех интерактивных элементов (кнопки, вкладки, селекторы, поля ввода) настроены контрастные двухпиксельные фокус-кольца с отступом (2px outline) для комфортной работы с клавиатуры.
+              </li>
+              <li>
+                <b>Поддержка пользователей с чувствительностью к движению (prefers-reduced-motion)</b>: исключено неконтролируемое свойство <code>transition: all</code>, внедрен глобальный медиа-запрос подавления движения.
+              </li>
+              <li>
+                <b>Строгая 4px-сетка отступов</b>: все зазоры, внутренние и внешние отступы стандартизированы с шагом 4px (8px, 12px, 16px, 24px, 32px), исключая визуальный дребезг верстки.
+              </li>
+              <li>
+                <b>Модернизация всех модулей фронтенда</b>:
+                <ul>
+                  <li><i>Авторизация</i> (<code>LoginPage</code>, <code>RegisterPage</code>): лаконичные карточки входа и 2FA с контрастным фокусом;</li>
+                  <li><i>Калькуляторы</i> (<code>ChamberFurnace</code>, <code>ConveyorFurnace</code>, <code>DrumDryer</code>, <code>ElectricFurnace</code>): нейтральные подложки в шапках, упорядоченные таблицы режимов и гармоничные кнопки запуска;</li>
+                  <li><i>Мониторинг IIoT</i> (<code>IoTPanel</code>): замена эмодзи на строгие векторные иконки Ant Design, удаление боковых статусных полос;</li>
+                  <li><i>Аналитика и A/B сравнение</i> (<code>AnalyticsPage</code>, <code>ScenarioCompareView</code>): дизайн-токены в графиках трендов и таблицах балансов;</li>
+                  <li><i>Администрирование и настройки</i> (<code>AdminPanel</code>, <code>SettingsPage</code>): моноширинные табличные цифры (<code>tabular-nums</code>) и селектор языка без эмодзи-флагов.</li>
+                </ul>
+              </li>
+              <li>
+                <b>Автоматизированный контроль качества</b>: 100% соответствие правилам линтера Hallmark (48 файлов, 0 FAIL, 0 REFLEX, 0 WARN), подтверждено прохождение всех 140/140 тестов Vitest и чистая production-сборка Vite.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

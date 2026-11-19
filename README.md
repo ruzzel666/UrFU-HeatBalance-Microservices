@@ -2,7 +2,7 @@
 
 [![Platform](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Frontend](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev/)
-[![Version](https://img.shields.io/badge/Version-1.6.6-orange?logo=git)](https://github.com/ruzzel666/UrFU-HeatBalance-Microservices)
+[![Version](https://img.shields.io/badge/Version-1.6.7-orange?logo=git)](https://github.com/ruzzel666/UrFU-HeatBalance-Microservices)
 [![UI Library](https://img.shields.io/badge/Ant_Design-6.x-0170FE?logo=antdesign)](https://ant.design/)
 [![Message Broker](https://img.shields.io/badge/RabbitMQ-3.x-FF6600?logo=rabbitmq)](https://www.rabbitmq.com/)
 [![Cache](https://img.shields.io/badge/Redis-7.x-DC382D?logo=redis)](https://redis.io/)
