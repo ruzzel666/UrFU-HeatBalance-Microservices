@@ -50,6 +50,7 @@ public static class JwtAuthExtensions
             options.AddPolicy(AuthPolicies.DatasetsDelete, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.DatasetsDelete));
             options.AddPolicy(AuthPolicies.RunsRead, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.RunsRead));
             options.AddPolicy(AuthPolicies.RunsExecute, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.RunsExecute));
+            options.AddPolicy(AuthPolicies.RunsDelete, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.RunsDelete));
             options.AddPolicy(AuthPolicies.ReportsGenerate, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.ReportsGenerate));
             options.AddPolicy(AuthPolicies.Admin, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.Admin));
             options.AddPolicy(AuthPolicies.ConveyorCalculate, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.ConveyorCalculate));

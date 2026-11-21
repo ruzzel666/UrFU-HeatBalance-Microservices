@@ -188,7 +188,7 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = AuthPolicies.RunsRead)]
+    [Authorize(Policy = AuthPolicies.RunsDelete)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var run = await _db.CalculationRuns.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -201,7 +201,7 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpDelete("by-owner/{ownerId}")]
-    [Authorize(Policy = AuthPolicies.RunsRead)]
+    [Authorize(Policy = AuthPolicies.RunsDelete)]
     public async Task<IActionResult> DeleteByOwner(string ownerId, CancellationToken ct)
     {
         if (!User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))

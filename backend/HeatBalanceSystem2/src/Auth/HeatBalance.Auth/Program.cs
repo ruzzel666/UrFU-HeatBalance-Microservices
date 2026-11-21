@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using HeatBalance.ServiceDefaults;
 using HeatBalance.Auth;
 using HeatBalance.Contracts;
@@ -56,10 +58,31 @@ builder.Services.AddOpenIddict()
                .AllowPasswordFlow()
                .AllowRefreshTokenFlow()
                .RegisterScopes(Scopes.OpenId, Scopes.Email, Scopes.Profile, Scopes.Roles)
-               .RegisterScopes(AuthConstants.ApiScopes)
-               .AddDevelopmentEncryptionCertificate()
-               .AddDevelopmentSigningCertificate()
-               .DisableAccessTokenEncryption();
+               .RegisterScopes(AuthConstants.ApiScopes);
+
+        var certPath = builder.Configuration["Auth:Certificate:Path"];
+        var certPassword = builder.Configuration["Auth:Certificate:Password"];
+
+        if (!string.IsNullOrEmpty(certPath) && File.Exists(certPath))
+        {
+            var cert = X509CertificateLoader.LoadPkcs12FromFile(certPath, certPassword, X509KeyStorageFlags.MachineKeySet | X509KeyStorageFlags.EphemeralKeySet);
+            options.AddSigningCertificate(cert);
+            options.AddEncryptionCertificate(cert);
+        }
+        else if (builder.Environment.IsDevelopment())
+        {
+            options.AddDevelopmentEncryptionCertificate()
+                   .AddDevelopmentSigningCertificate();
+        }
+        else
+        {
+            var persistentCertPath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "auth-token-cert.pfx");
+            var cert = GetOrCreatePersistentCertificate(persistentCertPath);
+            options.AddSigningCertificate(cert);
+            options.AddEncryptionCertificate(cert);
+        }
+
+        options.DisableAccessTokenEncryption();
 
         options.UseAspNetCore()
                .EnableAuthorizationEndpointPassthrough()
@@ -99,3 +122,38 @@ app.MapGet("/health", async (AuthDbContext db) =>
 await OpenIddictSeed.InitializeAsync(app.Services, app.Configuration, app.Logger);
 
 app.Run();
+
+static X509Certificate2 GetOrCreatePersistentCertificate(string path)
+{
+    var dir = Path.GetDirectoryName(path);
+    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+    {
+        Directory.CreateDirectory(dir);
+    }
+
+    if (File.Exists(path))
+    {
+        return X509CertificateLoader.LoadPkcs12FromFile(path, "heatbalance-auth-secret", X509KeyStorageFlags.MachineKeySet | X509KeyStorageFlags.EphemeralKeySet);
+    }
+
+    using var rsa = RSA.Create(2048);
+    var request = new CertificateRequest(
+        "CN=HeatBalance Auth Token Signing",
+        rsa,
+        HashAlgorithmName.SHA256,
+        RSASignaturePadding.Pkcs1);
+
+    request.CertificateExtensions.Add(
+        new X509KeyUsageExtension(
+            X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment,
+            critical: true));
+
+    var certificate = request.CreateSelfSigned(
+        DateTimeOffset.UtcNow.AddDays(-1),
+        DateTimeOffset.UtcNow.AddYears(5));
+
+    var pfxBytes = certificate.Export(X509ContentType.Pfx, "heatbalance-auth-secret");
+    File.WriteAllBytes(path, pfxBytes);
+
+    return X509CertificateLoader.LoadPkcs12(pfxBytes, "heatbalance-auth-secret", X509KeyStorageFlags.MachineKeySet | X509KeyStorageFlags.EphemeralKeySet);
+}

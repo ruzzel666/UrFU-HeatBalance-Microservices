@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
+using OpenIddict.Abstractions;
 using OpenIddict.Validation.AspNetCore;
 using System.Security.Claims;
 using System.ComponentModel.DataAnnotations;
@@ -17,24 +18,29 @@ namespace HeatBalance.Auth.Controllers;
 [Route("api/auth/profile")]
 public sealed class ProfileController : ControllerBase
 {
+    private const int MaxFailedVerificationAttempts = 5;
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IEmailSender _emailSender;
     private readonly IMemoryCache _memoryCache;
     private readonly AuthDbContext _db;
     private readonly ILogger<ProfileController> _logger;
+    private readonly IOpenIddictTokenManager? _tokenManager;
 
     public ProfileController(
         UserManager<ApplicationUser> userManager,
         IEmailSender emailSender,
         IMemoryCache memoryCache,
         AuthDbContext db,
-        ILogger<ProfileController> logger)
+        ILogger<ProfileController> logger,
+        IOpenIddictTokenManager? tokenManager = null)
     {
         _userManager = userManager;
         _emailSender = emailSender;
         _memoryCache = memoryCache;
         _db = db;
         _logger = logger;
+        _tokenManager = tokenManager;
     }
 
     [HttpGet]
@@ -139,6 +145,7 @@ public sealed class ProfileController : ControllerBase
         var otpKey = $"email_confirm_code_{user.Id}";
         _memoryCache.Set(otpKey, code, TimeSpan.FromMinutes(15));
         _memoryCache.Set(rateLimitKey, true, TimeSpan.FromSeconds(60));
+        _memoryCache.Remove($"email_confirm_attempts_{user.Id}");
 
         try
         {
@@ -180,6 +187,15 @@ public sealed class ProfileController : ControllerBase
         }
 
         var otpKey = $"email_confirm_code_{user.Id}";
+        var attemptsKey = $"email_confirm_attempts_{user.Id}";
+
+        int currentAttempts = _memoryCache.Get<int?>(attemptsKey) ?? 0;
+        if (currentAttempts >= MaxFailedVerificationAttempts)
+        {
+            _memoryCache.Remove(otpKey);
+            return BadRequest(new { error = "Превышено максимальное количество попыток ввода кода. Код подтверждения аннулирован в целях безопасности. Запросите новый код." });
+        }
+
         if (!_memoryCache.TryGetValue(otpKey, out string? cachedCode) || string.IsNullOrEmpty(cachedCode))
         {
             return BadRequest(new { error = "Срок действия кода подтверждения истёк или код не запрашивался. Пожалуйста, запросите новый код." });
@@ -187,7 +203,16 @@ public sealed class ProfileController : ControllerBase
 
         if (!string.Equals(cachedCode.Trim(), dto.Code.Trim(), StringComparison.Ordinal))
         {
-            return BadRequest(new { error = "Неверный код подтверждения. Проверьте цифры из письма и повторите попытку." });
+            currentAttempts++;
+            if (currentAttempts >= MaxFailedVerificationAttempts)
+            {
+                _memoryCache.Remove(otpKey);
+                _memoryCache.Remove(attemptsKey);
+                return BadRequest(new { error = "Превышено максимальное количество попыток ввода кода. Код подтверждения аннулирован в целях безопасности. Запросите новый код." });
+            }
+
+            _memoryCache.Set(attemptsKey, currentAttempts, TimeSpan.FromMinutes(15));
+            return BadRequest(new { error = $"Неверный код подтверждения. Осталось попыток: {MaxFailedVerificationAttempts - currentAttempts}." });
         }
 
         user.EmailConfirmed = true;
@@ -198,6 +223,7 @@ public sealed class ProfileController : ControllerBase
         }
 
         _memoryCache.Remove(otpKey);
+        _memoryCache.Remove(attemptsKey);
         _logger.LogInformation("User ID {UserId} successfully confirmed email address {Email}", user.Id, user.Email);
 
         return Ok(new
@@ -233,6 +259,7 @@ public sealed class ProfileController : ControllerBase
         var cacheKey = $"2fa_enable_email_{user.Id}";
         _memoryCache.Set(cacheKey, code, TimeSpan.FromMinutes(10));
         _memoryCache.Set(rateLimitKey, true, TimeSpan.FromSeconds(60));
+        _memoryCache.Remove($"2fa_enable_attempts_{user.Id}");
 
         try
         {
@@ -269,6 +296,15 @@ public sealed class ProfileController : ControllerBase
         }
 
         var cacheKey = $"2fa_enable_email_{user.Id}";
+        var attemptsKey = $"2fa_enable_attempts_{user.Id}";
+
+        int currentAttempts = _memoryCache.Get<int?>(attemptsKey) ?? 0;
+        if (currentAttempts >= MaxFailedVerificationAttempts)
+        {
+            _memoryCache.Remove(cacheKey);
+            return BadRequest(new { error = "Превышено максимальное количество попыток ввода кода. Код аннулирован в целях безопасности. Запросите новый код." });
+        }
+
         if (!_memoryCache.TryGetValue(cacheKey, out string? cachedCode) || string.IsNullOrEmpty(cachedCode))
         {
             return BadRequest(new { error = "Срок действия проверочного кода истёк или он не запрашивался." });
@@ -276,7 +312,16 @@ public sealed class ProfileController : ControllerBase
 
         if (!string.Equals(cachedCode.Trim(), dto.Code.Trim(), StringComparison.Ordinal))
         {
-            return BadRequest(new { error = "Неверный проверочный код. Проверьте цифры из письма." });
+            currentAttempts++;
+            if (currentAttempts >= MaxFailedVerificationAttempts)
+            {
+                _memoryCache.Remove(cacheKey);
+                _memoryCache.Remove(attemptsKey);
+                return BadRequest(new { error = "Превышено максимальное количество попыток ввода проверочного кода. Код аннулирован в целях безопасности. Запросите новый код." });
+            }
+
+            _memoryCache.Set(attemptsKey, currentAttempts, TimeSpan.FromMinutes(10));
+            return BadRequest(new { error = $"Неверный проверочный код. Осталось попыток: {MaxFailedVerificationAttempts - currentAttempts}." });
         }
 
         user.TwoFactorEnabled = true;
@@ -288,6 +333,7 @@ public sealed class ProfileController : ControllerBase
         }
 
         _memoryCache.Remove(cacheKey);
+        _memoryCache.Remove(attemptsKey);
         await EnsureCurrentDeviceTrustedAsync(user.Id, null, null);
         _logger.LogInformation("Two-Factor Authentication (Email) enabled for user ID {UserId}", user.Id);
 
@@ -490,8 +536,29 @@ public sealed class ProfileController : ControllerBase
                 return BadRequest(new { error = "Невозможно отвязать основное устройство аккаунта. Это устройство используется чаще всего и защищено от удаления в целях безопасности." });
             }
 
+            var deviceId = session.DeviceId;
             _db.UserDeviceSessions.Remove(session);
             await _db.SaveChangesAsync();
+
+            if (_tokenManager != null)
+            {
+                try
+                {
+                    await foreach (var token in _tokenManager.FindBySubjectAsync(userId))
+                    {
+                        var payload = await _tokenManager.GetPayloadAsync(token);
+                        if (!string.IsNullOrEmpty(payload) && payload.Contains(deviceId))
+                        {
+                            await _tokenManager.TryRevokeAsync(token);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to revoke OpenIddict tokens for device {DeviceId}", deviceId);
+                }
+            }
+
             _logger.LogInformation("Revoked device session {DeviceId} for user {UserId}", session.DeviceId, userId);
         }
 
@@ -524,6 +591,7 @@ public sealed class ProfileController : ControllerBase
         var cacheKey = $"revoke_devices_code_{user.Id}";
         _memoryCache.Set(cacheKey, code, TimeSpan.FromMinutes(10));
         _memoryCache.Set(rateLimitKey, true, TimeSpan.FromSeconds(60));
+        _memoryCache.Remove($"revoke_devices_attempts_{user.Id}");
 
         try
         {
@@ -580,6 +648,15 @@ public sealed class ProfileController : ControllerBase
             else
             {
                 var cacheKey = $"revoke_devices_code_{user.Id}";
+                var attemptsKey = $"revoke_devices_attempts_{user.Id}";
+
+                int currentAttempts = _memoryCache.Get<int?>(attemptsKey) ?? 0;
+                if (currentAttempts >= MaxFailedVerificationAttempts)
+                {
+                    _memoryCache.Remove(cacheKey);
+                    return BadRequest(new { error = "Превышено максимальное количество попыток ввода кода. Код аннулирован в целях безопасности. Запросите новый код." });
+                }
+
                 if (!_memoryCache.TryGetValue(cacheKey, out string? cachedCode) || string.IsNullOrEmpty(cachedCode))
                 {
                     return BadRequest(new { error = "Срок действия проверочного кода истёк или код не запрашивался. Нажмите «Отправить код» повторно." });
@@ -588,10 +665,20 @@ public sealed class ProfileController : ControllerBase
                 isCodeValid = string.Equals(cachedCode.Trim(), dto.Code.Trim(), StringComparison.Ordinal);
                 if (!isCodeValid)
                 {
-                    return BadRequest(new { error = "Неверный проверочный код из письма. Проверьте цифры и повторите попытку." });
+                    currentAttempts++;
+                    if (currentAttempts >= MaxFailedVerificationAttempts)
+                    {
+                        _memoryCache.Remove(cacheKey);
+                        _memoryCache.Remove(attemptsKey);
+                        return BadRequest(new { error = "Превышено максимальное количество попыток ввода проверочного кода. Код аннулирован в целях безопасности. Запросите новый код." });
+                    }
+
+                    _memoryCache.Set(attemptsKey, currentAttempts, TimeSpan.FromMinutes(15));
+                    return BadRequest(new { error = $"Неверный проверочный код из письма. Осталось попыток: {MaxFailedVerificationAttempts - currentAttempts}." });
                 }
 
                 _memoryCache.Remove(cacheKey);
+                _memoryCache.Remove(attemptsKey);
             }
         }
         else
@@ -626,8 +713,29 @@ public sealed class ProfileController : ControllerBase
         if (otherSessions.Count > 0)
         {
             var count = otherSessions.Count;
+            var revokedDeviceIds = otherSessions.Select(s => s.DeviceId).Where(id => !string.IsNullOrEmpty(id)).ToHashSet();
             _db.UserDeviceSessions.RemoveRange(otherSessions);
             await _db.SaveChangesAsync();
+
+            if (_tokenManager != null && revokedDeviceIds.Count > 0)
+            {
+                try
+                {
+                    await foreach (var token in _tokenManager.FindBySubjectAsync(userId))
+                    {
+                        var payload = await _tokenManager.GetPayloadAsync(token);
+                        if (!string.IsNullOrEmpty(payload) && revokedDeviceIds.Any(d => payload.Contains(d)))
+                        {
+                            await _tokenManager.TryRevokeAsync(token);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to revoke OpenIddict tokens for other devices for user {UserId}", userId);
+                }
+            }
+
             _logger.LogInformation("Revoked {Count} other device sessions for user {UserId}", count, userId);
 
             var message = hasPrimaryOtherSession

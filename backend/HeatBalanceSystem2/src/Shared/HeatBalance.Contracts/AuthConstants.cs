@@ -16,6 +16,7 @@ public static class AuthConstants
         "datasets:delete",
         "runs:read",
         "runs:execute",
+        "runs:delete",
         "conveyor:calculate",
         "chamber:calculate",
         "electric:calculate",
@@ -35,6 +36,7 @@ public static class AuthConstants
         "datasets:delete",
         "runs:read",
         "runs:execute",
+        "runs:delete",
         "reports:generate",
         "admin",
         "conveyor:calculate",
@@ -60,6 +62,7 @@ public static class AuthPolicies
     public const string DatasetsDelete = "datasets:delete";
     public const string RunsRead = "runs:read";
     public const string RunsExecute = "runs:execute";
+    public const string RunsDelete = "runs:delete";
     public const string ReportsGenerate = "reports:generate";
     public const string Admin = "admin";
     public const string ConveyorCalculate = "conveyor:calculate";

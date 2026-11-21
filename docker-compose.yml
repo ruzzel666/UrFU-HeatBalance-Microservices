@@ -113,6 +113,8 @@ services:
       - Seed__AdminEmail=${ADMIN_SEED_EMAIL:-admin@example.com}
       - Seed__AdminPassword=${ADMIN_SEED_PASSWORD:?ADMIN_SEED_PASSWORD must be set in .env}
       - Clients__RunService__Secret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
+    volumes:
+      - auth_data:/app/App_Data
     ports:
       - "127.0.0.1:5001:8080"
     depends_on:
@@ -357,3 +359,4 @@ services:
 volumes:
   pgdata:
   rabbitmq_data:
+  auth_data:

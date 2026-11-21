@@ -17,6 +17,8 @@ namespace HeatBalance.Auth.Controllers;
 
 public sealed class AuthorizationController : Controller
 {
+    private const string SecurityStampClaim = "AspNet.Identity.SecurityStamp";
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IEmailSender _emailSender;
@@ -306,6 +308,17 @@ public sealed class AuthorizationController : Controller
                     .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                     .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user));
 
+            var securityStamp = await _userManager.GetSecurityStampAsync(user);
+            if (!string.IsNullOrEmpty(securityStamp))
+            {
+                identity.SetClaim(SecurityStampClaim, securityStamp);
+            }
+
+            if (!string.IsNullOrEmpty(deviceId))
+            {
+                identity.SetClaim("device_id", deviceId);
+            }
+
             var roles = await _userManager.GetRolesAsync(user);
             identity.SetClaims(Claims.Role, [.. roles]);
             identity.SetScopes(request.GetScopes());
@@ -324,6 +337,45 @@ public sealed class AuthorizationController : Controller
             var user = await _userManager.GetUserAsync(result.Principal!)
                        ?? throw new InvalidOperationException("User cannot be retrieved.");
 
+            // 1. Verify SecurityStamp (invalidates all old tokens if user changed password or security stamp)
+            var principalSecurityStamp = result.Principal?.FindFirst(SecurityStampClaim)?.Value;
+            var currentSecurityStamp = await _userManager.GetSecurityStampAsync(user);
+            if (!string.IsNullOrEmpty(principalSecurityStamp) && principalSecurityStamp != currentSecurityStamp)
+            {
+                _logger.LogWarning("Rejecting refresh token due to security stamp mismatch for user {UserId}", user.Id);
+                var properties = new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidGrant,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "Параметры безопасности учётной записи были изменены. Выполните повторный вход."
+                });
+                return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
+
+            // 2. Verify active device session when refreshing tokens
+            string? tokenDeviceId = result.Principal?.FindFirst("device_id")?.Value;
+            var requestDeviceId = request.GetParameter("device_id")?.Value?.ToString()?.Trim()
+                                  ?? Request.Headers["X-Device-Id"].FirstOrDefault();
+            var effectiveDeviceId = !string.IsNullOrEmpty(tokenDeviceId) ? tokenDeviceId : requestDeviceId;
+
+            if (request.IsRefreshTokenGrantType() && !string.IsNullOrEmpty(effectiveDeviceId))
+            {
+                var isSessionActive = await _db.UserDeviceSessions
+                    .AnyAsync(s => s.UserId == user.Id && s.DeviceId == effectiveDeviceId);
+
+                if (!isSessionActive)
+                {
+                    _logger.LogWarning("Rejecting refresh token for revoked device session {DeviceId} for user {UserId}",
+                        effectiveDeviceId, user.Id);
+
+                    var properties = new AuthenticationProperties(new Dictionary<string, string?>
+                    {
+                        [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidGrant,
+                        [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "Сессия данного устройства была отозвана. Требуется повторный вход в аккаунт."
+                    });
+                    return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+                }
+            }
+
             var identity = new ClaimsIdentity(result.Principal!.Claims,
                 authenticationType: TokenValidationParameters.DefaultAuthenticationType,
                 nameType: Claims.Name,
@@ -333,6 +385,16 @@ public sealed class AuthorizationController : Controller
                     .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
                     .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                     .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user));
+
+            if (!string.IsNullOrEmpty(currentSecurityStamp))
+            {
+                identity.SetClaim(SecurityStampClaim, currentSecurityStamp);
+            }
+
+            if (!string.IsNullOrEmpty(effectiveDeviceId))
+            {
+                identity.SetClaim("device_id", effectiveDeviceId);
+            }
 
             var roles = await _userManager.GetRolesAsync(user);
             identity.SetClaims(Claims.Role, [.. roles]);

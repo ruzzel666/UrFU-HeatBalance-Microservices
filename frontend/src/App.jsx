@@ -1,17 +1,21 @@
 import { Routes, Route } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import ruRU from 'antd/locale/ru_RU';
-import { createContext, useContext, useState, useEffect } from 'react';
-import MainLayout from './components/MainLayout/MainLayout';
-import { Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Spin } from 'antd';
+import MainLayout from './components/MainLayout/MainLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import { UnitsProvider } from './context/UnitsContext';
+import { ThemeContext, useTheme } from './context/ThemeContext';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import ErrorBoundary from './components/ErrorBoundary';
+import NotFoundPage from './pages/NotFound/NotFoundPage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import queryClient from './queryClient';
+
+// Re-export for any existing components importing from App.jsx
+export { ThemeContext, useTheme };
 
 // Dynamic code-splitting with resilient lazyWithRetry
 const HomePage = lazyWithRetry(() => import('./pages/HomePage/HomePage'));
@@ -32,13 +36,6 @@ const PageLoader = () => (
     <Spin size="large" tip="Загрузка модуля..." />
   </div>
 );
-
-export const ThemeContext = createContext({
-  themeName: 'light',
-  setThemeName: () => {},
-});
-
-export const useTheme = () => useContext(ThemeContext);
 
 const getAppTheme = (themeName) => {
   const isDark = themeName !== 'light';
@@ -114,8 +111,6 @@ const getAppTheme = (themeName) => {
   };
 };
 
-
-
 export default function App() {
   const [themeName, setThemeName] = useState(() => {
     return localStorage.getItem('theme') || 'light';
@@ -140,9 +135,15 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
+                  {/* Public Authentication Routes */}
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
+
+                  {/* Dedicated Error / Standalone Diagnostic Routes */}
+                  <Route path="/404" element={<NotFoundPage standalone />} />
+                  <Route path="/error" element={<NotFoundPage standalone />} />
                   
+                  {/* Protected Workspace Layout Routes */}
                   <Route element={
                     <ProtectedRoute>
                       <MainLayout />
@@ -159,7 +160,13 @@ export default function App() {
                     <Route path="analytics" element={<AnalyticsPage />} />
                     <Route path="scenario-compare" element={<ScenarioCompareView />} />
                     <Route path="compare" element={<ScenarioCompareView />} />
+                    
+                    {/* Catch-all inside workspace for authenticated users */}
+                    <Route path="*" element={<NotFoundPage />} />
                   </Route>
+
+                  {/* Fallback route outside workspace for unauthenticated users */}
+                  <Route path="*" element={<NotFoundPage standalone />} />
                 </Routes>
               </Suspense>
             </ErrorBoundary>
@@ -169,5 +176,3 @@ export default function App() {
     </QueryClientProvider>
   );
 }
-
-

@@ -65,6 +65,19 @@ public sealed class TelemetryReceivedConsumer : IConsumer<TelemetryReceivedEvent
             // 1. Fetch template dataset
             var dataset = await _datasetApiClient.GetDatasetAsync(device.DatasetId);
 
+            // Defense-in-depth: Ensure device owner matches dataset owner
+            if (!string.IsNullOrEmpty(device.OwnerId) && !string.IsNullOrEmpty(dataset.OwnerId) &&
+                !string.Equals(device.OwnerId, dataset.OwnerId, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "Security violation: Device {DeviceId} (owner {DeviceOwner}) is bound to foreign dataset {DatasetId} owned by {DatasetOwner}. Aborting telemetry processing.",
+                    device.Id, device.OwnerId, device.DatasetId, dataset.OwnerId);
+                log.Status = TelemetryStatus.CalculationError;
+                log.ErrorMessage = "Security violation: Device owner does not match dataset owner.";
+                await _dbContext.SaveChangesAsync();
+                return;
+            }
+
             // 2. Merge telemetry payload into dataset input
             var datasetNode = JsonNode.Parse(dataset.InputJson);
             var telemetryNode = JsonNode.Parse(message.PayloadJson);

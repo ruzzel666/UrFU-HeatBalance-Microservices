@@ -21,7 +21,7 @@ namespace HeatBalance.IoTService.Controllers;
 public sealed class DeviceGroupsController : ControllerBase
 {
     private readonly IoTDbContext _dbContext;
-    private readonly DatasetApiClient _datasetApiClient;
+    private readonly DatasetApiClient? _datasetApiClient;
     private readonly FurnaceCalculationClient _calculationClient;
     private readonly RunApiClient _runApiClient;
     private readonly IPublishEndpoint _publishEndpoint;
@@ -34,7 +34,7 @@ public sealed class DeviceGroupsController : ControllerBase
 
     public DeviceGroupsController(
         IoTDbContext dbContext,
-        DatasetApiClient datasetApiClient,
+        DatasetApiClient? datasetApiClient,
         FurnaceCalculationClient calculationClient,
         RunApiClient runApiClient,
         IPublishEndpoint publishEndpoint,
@@ -77,6 +77,29 @@ public sealed class DeviceGroupsController : ControllerBase
         if (request.DatasetId == Guid.Empty)
             return BadRequest("Dataset ID is required.");
 
+        bool isAdmin = User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin);
+
+        if (_datasetApiClient != null)
+        {
+            var dataset = await _datasetApiClient.GetDatasetForUserAsync(request.DatasetId, GetBearerToken(), ct);
+            if (dataset == null || (!isAdmin && !string.Equals(dataset.OwnerId, userId, StringComparison.OrdinalIgnoreCase)))
+            {
+                return BadRequest("Указанный датасет не существует или не принадлежит вашей учётной записи.");
+            }
+        }
+
+        if (request.DeviceIds != null && request.DeviceIds.Count > 0 && !isAdmin)
+        {
+            var distinctDeviceIds = request.DeviceIds.Distinct().ToList();
+            var ownedDeviceCount = await _dbContext.Devices
+                .CountAsync(d => distinctDeviceIds.Contains(d.Id) && d.OwnerId == userId, ct);
+
+            if (ownedDeviceCount != distinctDeviceIds.Count)
+            {
+                return BadRequest("Одно или несколько устройств не существуют или не принадлежат вашей учётной записи.");
+            }
+        }
+
         var group = new DeviceGroup
         {
             Id = Guid.NewGuid(),
@@ -102,7 +125,8 @@ public sealed class DeviceGroupsController : ControllerBase
         if (group == null)
             return NotFound("Group not found.");
 
-        if (group.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool isAdmin = User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin);
+        if (group.OwnerId != userId && !isAdmin)
         {
             return Forbid();
         }
@@ -110,11 +134,34 @@ public sealed class DeviceGroupsController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.Name))
             group.Name = request.Name;
 
-        if (request.DatasetId != Guid.Empty)
+        if (request.DatasetId != Guid.Empty && request.DatasetId != group.DatasetId)
+        {
+            if (_datasetApiClient != null)
+            {
+                var dataset = await _datasetApiClient.GetDatasetForUserAsync(request.DatasetId, GetBearerToken(), ct);
+                if (dataset == null || (!isAdmin && !string.Equals(dataset.OwnerId, userId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return BadRequest("Указанный датасет не существует или не принадлежит вашей учётной записи.");
+                }
+            }
             group.DatasetId = request.DatasetId;
+        }
 
         if (request.DeviceIds != null)
+        {
+            if (request.DeviceIds.Count > 0 && !isAdmin)
+            {
+                var distinctDeviceIds = request.DeviceIds.Distinct().ToList();
+                var ownedDeviceCount = await _dbContext.Devices
+                    .CountAsync(d => distinctDeviceIds.Contains(d.Id) && d.OwnerId == userId, ct);
+
+                if (ownedDeviceCount != distinctDeviceIds.Count)
+                {
+                    return BadRequest("Одно или несколько устройств не существуют или не принадлежат вашей учётной записи.");
+                }
+            }
             group.DeviceIds = request.DeviceIds;
+        }
 
         await _dbContext.SaveChangesAsync(ct);
         return Ok(group);
@@ -172,7 +219,8 @@ public sealed class DeviceGroupsController : ControllerBase
         if (group == null)
             return NotFound("Group not found.");
 
-        if (group.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool isAdmin = User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin);
+        if (group.OwnerId != userId && !isAdmin)
         {
             return Forbid();
         }
@@ -190,8 +238,25 @@ public sealed class DeviceGroupsController : ControllerBase
 
         try
         {
+            if (_datasetApiClient == null)
+            {
+                throw new InvalidOperationException("DatasetApiClient is not configured.");
+            }
+
             // 1. Fetch template dataset
             var dataset = await _datasetApiClient.GetDatasetAsync(group.DatasetId);
+
+            // Defense-in-depth: Ensure dataset owner matches group owner
+            if (!isAdmin && !string.IsNullOrEmpty(dataset.OwnerId) && !string.IsNullOrEmpty(group.OwnerId) &&
+                !string.Equals(dataset.OwnerId, group.OwnerId, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning("Security violation: Group {GroupId} owner {GroupOwner} attempted calculation with foreign dataset {DatasetId} owned by {DatasetOwner}",
+                    group.Id, group.OwnerId, group.DatasetId, dataset.OwnerId);
+                log.Status = TelemetryStatus.CalculationError;
+                log.ErrorMessage = "Access denied: dataset does not belong to group owner.";
+                await _dbContext.SaveChangesAsync(ct);
+                return Forbid();
+            }
 
             // 2. Aggregate latest telemetry payloads from all devices in the group
             var datasetNode = JsonNode.Parse(dataset.InputJson) as JsonObject ?? new JsonObject();
@@ -200,6 +265,13 @@ public sealed class DeviceGroupsController : ControllerBase
             {
                 foreach (var deviceId in group.DeviceIds)
                 {
+                    var device = await _dbContext.Devices.FirstOrDefaultAsync(d => d.Id == deviceId, ct);
+                    if (device == null || (!isAdmin && !string.Equals(device.OwnerId, group.OwnerId, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        _logger.LogWarning("Skipping unauthorized device {DeviceId} in group {GroupId}", deviceId, group.Id);
+                        continue;
+                    }
+
                     var deviceLogs = await _dbContext.TelemetryLogs
                         .Where(l => l.DeviceId == deviceId && !string.IsNullOrWhiteSpace(l.PayloadJson))
                         .ToListAsync(ct);
@@ -270,6 +342,16 @@ public sealed class DeviceGroupsController : ControllerBase
             await _dbContext.SaveChangesAsync(ct);
             return StatusCode(500, log);
         }
+    }
+
+    private string? GetBearerToken()
+    {
+        var authHeader = Request?.Headers.Authorization.ToString();
+        if (!string.IsNullOrEmpty(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return authHeader["Bearer ".Length..].Trim();
+        }
+        return null;
     }
 }
 

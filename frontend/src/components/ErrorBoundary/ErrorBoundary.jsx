@@ -1,11 +1,8 @@
 import React from 'react';
-import { Result, Button, Space, Typography } from 'antd';
-import { ReloadOutlined, HomeOutlined } from '@ant-design/icons';
-
-const { Paragraph, Text } = Typography;
+import NotFoundPage from '../../pages/NotFound/NotFoundPage';
 
 /**
- * Robust React Error Boundary using Ant Design components.
+ * Robust React Error Boundary using industrial Hallmark error styling.
  * Catches unhandled runtime and rendering errors in child component trees,
  * preventing total application blankouts and providing recovery actions.
  */
@@ -29,7 +26,9 @@ export class ErrorBoundary extends React.Component {
   }
 
   handleReload = () => {
-    window.location.reload();
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
   };
 
   handleGoHome = () => {
@@ -37,7 +36,9 @@ export class ErrorBoundary extends React.Component {
     if (this.props.onReset) {
       this.props.onReset();
     }
-    window.location.href = '/';
+    if (typeof window !== 'undefined') {
+      window.location.href = '/';
+    }
   };
 
   handleReset = () => {
@@ -60,65 +61,19 @@ export class ErrorBoundary extends React.Component {
         return this.props.fallback;
       }
 
-      const errorMessage = this.state.error?.message || 'Непредвиденное исключение во время рендеринга.';
-
       return (
-        <div
-          style={{
-            padding: '32px 16px',
-            minHeight: '50vh',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <Result
-            status="error"
-            title={this.props.title || 'Произошла непредвиденная ошибка'}
-            subTitle={
-              this.props.subTitle ||
-              'В работе интерфейса возникла ошибка. Вы можете обновить страницу или вернуться на главную.'
-            }
-            extra={
-              <Space wrap size="middle">
-                <Button type="primary" icon={<ReloadOutlined />} onClick={this.handleReload}>
-                  Перезагрузить страницу
-                </Button>
-                <Button icon={<HomeOutlined />} onClick={this.handleGoHome}>
-                  На главную
-                </Button>
-                {this.props.onReset && (
-                  <Button onClick={this.handleReset}>
-                    Повторить попытку
-                  </Button>
-                )}
-              </Space>
-            }
-          >
-            <div style={{ textAlign: 'left', maxWidth: 700, margin: '0 auto' }}>
-              <Paragraph>
-                <Text strong style={{ fontSize: 14 }}>
-                  Информация об ошибке:
-                </Text>
-              </Paragraph>
-              <Paragraph
-                code
-                copyable
-                style={{
-                  background: 'rgba(0, 0, 0, 0.04)',
-                  padding: '12px',
-                  borderRadius: '6px',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                  fontSize: 12,
-                }}
-              >
-                {errorMessage}
-              </Paragraph>
-            </div>
-          </Result>
-        </div>
+        <NotFoundPage
+          type="error"
+          error={this.state.error}
+          errorInfo={this.state.errorInfo}
+          title={this.props.title || 'Сбой выполнения компонента интерфейса'}
+          subTitle={
+            this.props.subTitle ||
+            'В процессе работы интерфейса возникла непредвиденная ошибка. Вы можете повторить операцию, перезагрузить страницу или вернуться на главную панель.'
+          }
+          onRetry={this.props.onReset ? this.handleReset : this.handleReload}
+          standalone={this.props.standalone ?? false}
+        />
       );
     }
 

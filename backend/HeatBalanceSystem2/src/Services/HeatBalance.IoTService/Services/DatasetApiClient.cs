@@ -34,4 +34,38 @@ public sealed class DatasetApiClient
         return await client.GetFromJsonAsync<DatasetDto>($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{id}", linkedCts.Token)
                ?? throw new InvalidOperationException("Dataset not found.");
     }
+
+    public async Task<DatasetDto?> GetDatasetForUserAsync(Guid id, string? userAccessToken, CancellationToken ct = default)
+    {
+        var baseUrl = _configuration["Services:Dataset"] ?? "http://localhost:5100";
+        var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
+
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(userAccessToken))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAccessToken);
+            }
+            else
+            {
+                var token = await _tokenProvider.GetTokenAsync(linkedCts.Token);
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            var response = await client.GetAsync($"{baseUrl.TrimEnd('/')}/api/v1/datasets/{id}", linkedCts.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            return await response.Content.ReadFromJsonAsync<DatasetDto>(cancellationToken: linkedCts.Token);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 }

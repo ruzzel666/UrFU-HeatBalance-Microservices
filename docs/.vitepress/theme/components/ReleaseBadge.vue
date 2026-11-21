@@ -45,9 +45,9 @@ onBeforeUnmount(() => {
       @click="openModal"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"
-      title="Посмотреть список изменений релиза v. 1.6.7"
+      title="Посмотреть список изменений релиза v. 1.6.8"
     >
-      <span class="release-tag">v. 1.6.7</span>
+      <span class="release-tag">v. 1.6.8</span>
       <span class="release-title">Что нового в обновлении</span>
       <span class="release-arrow" aria-hidden="true">→</span>
     </button>
@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
             <div class="cl-header">
               <div class="cl-header-info">
                 <div class="cl-version-row">
-                  <span class="cl-version-badge">Релиз v. 1.6.7</span>
+                  <span class="cl-version-badge">Релиз v. 1.6.8</span>
                   <span class="cl-date">Ноябрь 2026</span>
                   <span class="cl-status">Актуальная версия</span>
                 </div>
@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
                   UrFU HeatBalance · Платформа теплотехнических расчётов
                 </h2>
                 <p class="cl-subtitle">
-                  Сводка ключевых изменений и улучшений эргономики пользовательского интерфейса
+                  Сводка ключевых изменений, отказоустойчивости и страницы системных сбоев
                 </p>
               </div>
               <button
@@ -90,41 +90,31 @@ onBeforeUnmount(() => {
               </button>
             </div>
 
-            <!-- Тело модального окна: ТОЛЬКО текущий релиз v. 1.6.7 -->
+            <!-- Тело модального окна: ТОЛЬКО текущий релиз v. 1.6.8 -->
             <div class="cl-body">
               <div class="cl-section" style="border: 1px solid rgba(232, 89, 12, 0.45); background: rgba(232, 89, 12, 0.04); border-radius: 8px; padding: 16px; margin-bottom: 16px;">
                 <div class="cl-section-header">
-                  <span class="cl-section-icon">🎨</span>
-                  <h3 class="cl-section-title" style="color: #e8590c;">Комплексный редизайн фронтенда по стандартам Hallmark (Hard Floor & App Screens)</h3>
+                  <span class="cl-section-icon">🛡️</span>
+                  <h3 class="cl-section-title" style="color: #e8590c;">Отказоустойчивость, изоляция данных и страница системных сбоев</h3>
                 </div>
                 <ul class="cl-list">
                   <li>
-                    <strong>Ликвидация визуального шума («AI slop»)</strong>: удалены шаблонные hero-секции, радиальные градиенты, декоративные радужные иконки и избыточные эффекты наведения. Главная страница преобразована в строгий рабочий тулбар инженера с мгновенным доступом к документации и приоритетным реестром сохранённых расчётов.
+                    <strong>Инженерная страница системных сбоев и 404 (<code>NotFoundPage</code>)</strong>: создана специализированная страница в индустриальном стиле платформы, обрабатывающая 4 типа внештатных ситуаций (<code>404 Маршрут не найден</code>, <code>Офлайн / Потеря сети</code>, <code>503 Недоступность шлюза</code>, <code>Сбой рендеринга ErrorBoundary</code>). Страница оснащена интерактивной SVG-мнемосхемой печи, панелью телеметрии, кнопкой экспресс-тестирования связи с API и быстрым переходом к агрегатам.
                   </li>
                   <li>
-                    <strong>Сквозная система дизайн-токенов</strong>: все изолированные шестнадцатеричные цветовые литералы и чистый белый цвет <code>#fff</code> заменены на семантические токены платформы (<code>--bg-card</code>, <code>--border-color</code>, <code>--text-primary</code>, <code>--color-primary</code> и др.), обеспечив безупречную контрастность во всех 4 темах оформления (Light, Dark, Emerald, Ocean).
+                    <strong>Изоляция данных в IIoT-модуле (<code>IoTService</code>)</strong>: исключена возможность несанкционированной привязки физических датчиков к чужим наборам данных (<code>datasetId</code>). Внедрена строгая валидация владения датасетом через <code>DatasetApiClient</code> и сквозная передача JWT-токена в фоновых шинных событиях.
                   </li>
                   <li>
-                    <strong>Инженерная эргономика и доступность (:focus-visible)</strong>: для всех интерактивных контролов (кнопки, вкладки, селекторы, поля ввода) настроены контрастные двухпиксельные фокус-кольца с отступом (2px outline), гарантирующие удобное управление с клавиатуры. Графические SVG-элементы снабжены атрибутами доступности (<code>aria-label</code>, <code>aria-hidden</code>).
+                    <strong>Мгновенная инвалидация отозванных сессий (<code>HeatBalance.Auth</code>)</strong>: при отзыве устройств или сессий теперь выполняется немедленная ротация <code>SecurityStamp</code> пользователя и отзыв всех активных refresh-токенов OpenIddict, полностью блокируя дальнейшую работу со старых сессий.
                   </li>
                   <li>
-                    <strong>Поддержка пользователей с чувствительностью к движению (prefers-reduced-motion)</strong>: запрещено использование свойства <code>transition: all</code> в пользу точечных списков анимируемых свойств; во все стили внедрен блок <code>@media (prefers-reduced-motion: reduce)</code>.
+                    <strong>Защита от перебора одноразовых кодов (OTP Rate-Limiting)</strong>: внедрён строгий лимит попыток ввода кодов подтверждения (максимум 5 попыток) для верификации email, включения 2FA и управления доверенными устройствами.
                   </li>
                   <li>
-                    <strong>Строгая 4px-сетка отступов</strong>: все зазоры, внутренние и внешние отступы стандартизированы с шагом 4px (8px, 12px, 16px, 24px, 32px), исключая визуальный дребезг верстки.
+                    <strong>Разграничение привилегий (<code>RunService</code>)</strong>: удаление расчётных сценариев переведено с избыточной политики <code>runs:read</code> на строгую гранулированную политику наименьших привилегий <code>runs:delete</code>.
                   </li>
                   <li>
-                    <strong>Модернизация всех модулей фронтенда</strong>:
-                    <ul style="margin-top: 8px;">
-                      <li><em>Авторизация</em> (<code>LoginPage</code>, <code>RegisterPage</code>) — лаконичные карточки входа и 2FA с контрастным фокусом;</li>
-                      <li><em>Калькуляторы</em> (<code>ChamberFurnace</code>, <code>ConveyorFurnace</code>, <code>DrumDryer</code>, <code>ElectricFurnace</code>) — нейтральные подложки в шапках, упорядоченные таблицы режимов и гармоничные кнопки запуска;</li>
-                      <li><em>Мониторинг IIoT</em> (<code>IoTPanel</code>) — замена эмодзи на строгие векторные иконки Ant Design, удаление боковых статусных полос с карточек;</li>
-                      <li><em>Аналитика и A/B сравнение</em> (<code>AnalyticsPage</code>, <code>ScenarioCompareView</code>) — интеграция токенов в графики трендов и таблицы сравнения балансов;</li>
-                      <li><em>Администрирование и настройки</em> (<code>AdminPanel</code>, <code>SettingsPage</code>) — моноширинные табличные цифры (<code>tabular-nums</code>) для числовых метрик и селектор языка без эмодзи-флагов.</li>
-                    </ul>
-                  </li>
-                  <li>
-                    <strong>Автоматизированный контроль качества</strong>: достигнуто 100% соответствие правилам линтера Hallmark (48 файлов, 0 FAIL, 0 REFLEX, 0 WARN), подтверждено прохождение всех 140/140 тестов Vitest и чистая production-сборка Vite.
+                    <strong>Надёжная персистентность криптографических сертификатов OpenIddict</strong>: выполнена миграция на API .NET 9 (<code>X509CertificateLoader</code>), добавлена самогенерация постоянных сертификатов при первом запуске и выделенный Docker-том <code>auth_certs</code> для сохранения сессий между деплоями.
                   </li>
                 </ul>
               </div>

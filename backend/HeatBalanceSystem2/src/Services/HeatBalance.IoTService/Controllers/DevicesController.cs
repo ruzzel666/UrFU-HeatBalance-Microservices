@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using HeatBalance.Contracts;
 using HeatBalance.IoTService.Data;
 using HeatBalance.IoTService.Data.Entities;
+using HeatBalance.IoTService.Services;
 using HeatBalance.ServiceDefaults;
 
 namespace HeatBalance.IoTService.Controllers;
@@ -16,10 +17,12 @@ namespace HeatBalance.IoTService.Controllers;
 public sealed class DevicesController : ControllerBase
 {
     private readonly IoTDbContext _dbContext;
+    private readonly DatasetApiClient? _datasetApiClient;
 
-    public DevicesController(IoTDbContext dbContext)
+    public DevicesController(IoTDbContext dbContext, DatasetApiClient? datasetApiClient = null)
     {
         _dbContext = dbContext;
+        _datasetApiClient = datasetApiClient;
     }
 
     [HttpGet]
@@ -59,6 +62,16 @@ public sealed class DevicesController : ControllerBase
         if (request.DatasetId == Guid.Empty)
             return BadRequest("Dataset ID is required.");
 
+        bool isAdmin = User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin);
+        if (_datasetApiClient != null)
+        {
+            var dataset = await _datasetApiClient.GetDatasetForUserAsync(request.DatasetId, GetBearerToken(), ct);
+            if (dataset == null || (!isAdmin && !string.Equals(dataset.OwnerId, userId, StringComparison.OrdinalIgnoreCase)))
+            {
+                return BadRequest("Указанный датасет не существует или не принадлежит вашей учётной записи.");
+            }
+        }
+
         var device = new IoTDevice
         {
             Id = Guid.NewGuid(),
@@ -85,7 +98,8 @@ public sealed class DevicesController : ControllerBase
         if (device == null)
             return NotFound("Device not found.");
 
-        if (device.OwnerId != userId && !User.IsInRole(AuthConstants.AdminRole) && !User.HasScope(AuthPolicies.Admin))
+        bool isAdmin = User.IsInRole(AuthConstants.AdminRole) || User.HasScope(AuthPolicies.Admin);
+        if (device.OwnerId != userId && !isAdmin)
         {
             return Forbid();
         }
@@ -93,8 +107,18 @@ public sealed class DevicesController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.Name))
             device.Name = request.Name;
 
-        if (request.DatasetId != Guid.Empty)
+        if (request.DatasetId != Guid.Empty && request.DatasetId != device.DatasetId)
+        {
+            if (_datasetApiClient != null)
+            {
+                var dataset = await _datasetApiClient.GetDatasetForUserAsync(request.DatasetId, GetBearerToken(), ct);
+                if (dataset == null || (!isAdmin && !string.Equals(dataset.OwnerId, userId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return BadRequest("Указанный датасет не существует или не принадлежит вашей учётной записи.");
+                }
+            }
             device.DatasetId = request.DatasetId;
+        }
 
         if (request.SensorType.HasValue)
             device.SensorType = request.SensorType.Value;
@@ -123,6 +147,16 @@ public sealed class DevicesController : ControllerBase
         await _dbContext.SaveChangesAsync(ct);
 
         return NoContent();
+    }
+
+    private string? GetBearerToken()
+    {
+        var authHeader = Request?.Headers.Authorization.ToString();
+        if (!string.IsNullOrEmpty(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return authHeader["Bearer ".Length..].Trim();
+        }
+        return null;
     }
 
     private static string GenerateToken()
