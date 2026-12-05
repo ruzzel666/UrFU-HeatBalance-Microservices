@@ -80,7 +80,7 @@ export default function LoginPage() {
       params.append('username', values.username);
       params.append('password', values.password);
       params.append('client_id', 'heatbalance-web');
-      params.append('scope', 'openid profile email roles offline_access datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate');
+      params.append('scope', 'openid profile email roles offline_access datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate expert:read expert:write');
       params.append('device_id', getOrCreateDeviceId());
       params.append('device_name', getDeviceName());
 
@@ -139,7 +139,7 @@ export default function LoginPage() {
       params.append('username', credentials.username);
       params.append('password', credentials.password);
       params.append('client_id', 'heatbalance-web');
-      params.append('scope', 'openid profile email roles offline_access datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate');
+      params.append('scope', 'openid profile email roles offline_access datasets:read datasets:write datasets:delete runs:read runs:execute reports:generate admin conveyor:calculate chamber:calculate electric:calculate drum:calculate expert:read expert:write');
       params.append('two_factor_code', twoFactorCode.trim());
       params.append('two_factor_token', twoFactorData.token);
       params.append('two_factor_method', twoFactorData.method);

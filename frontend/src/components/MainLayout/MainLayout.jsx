@@ -24,6 +24,7 @@ import {
   MoonOutlined,
   CompassOutlined,
   BgColorsOutlined,
+  DeploymentUnitOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useTheme } from '../../App';
@@ -254,6 +255,12 @@ export default function MainLayout() {
     key: '/scenario-compare',
     icon: <DiffOutlined />,
     label: 'Сравнение A/B',
+  });
+
+  activeMenuItems.push({
+    key: '/expert-system',
+    icon: <DeploymentUnitOutlined />,
+    label: 'Экспертная система',
   });
 
   if (isAdmin) {

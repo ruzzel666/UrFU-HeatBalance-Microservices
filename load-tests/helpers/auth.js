@@ -19,7 +19,7 @@ export function getServiceToken(
   baseUrl = getBaseUrl(),
   clientId = 'heatbalance-run-service',
   clientSecret = getRunServiceSecret(),
-  scope = 'datasets:read conveyor:calculate chamber:calculate electric:calculate drum:calculate'
+  scope = 'datasets:read conveyor:calculate chamber:calculate electric:calculate drum:calculate expert:read'
 ) {
   const now = Date.now();
   if (cachedToken && tokenExpiry > now + 60000) {

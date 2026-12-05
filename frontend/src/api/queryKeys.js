@@ -39,6 +39,12 @@ export const QUERY_KEYS = {
     users: ['admin', 'users'],
     systemHealth: ['admin', 'systemHealth'],
     datasets: ['admin', 'datasets'],
+    expertKb: ['admin', 'expertKb'],
+  },
+  expert: {
+    all: ['expert'],
+    metadata: ['expert', 'metadata'],
+    consultations: (all = false) => ['expert', 'consultations', { all }],
   },
 };
 

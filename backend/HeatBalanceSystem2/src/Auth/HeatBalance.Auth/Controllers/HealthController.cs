@@ -34,7 +34,8 @@ public sealed class HealthController : ControllerBase
             new { Name = "Конвейерная печь (Conveyor)", Url = (_config["Services:ConveyorKiln"] ?? "http://127.0.0.1:5101").Replace("localhost", "127.0.0.1") + "/health" },
             new { Name = "Камерная печь (Chamber)", Url = (_config["Services:ChamberKiln"] ?? "http://127.0.0.1:5102").Replace("localhost", "127.0.0.1") + "/health" },
             new { Name = "Электрическая печь (Electric)", Url = (_config["Services:ElectricKiln"] ?? "http://127.0.0.1:5103").Replace("localhost", "127.0.0.1") + "/health" },
-            new { Name = "Сушильный барабан (Drum)", Url = (_config["Services:DrumDryer"] ?? "http://127.0.0.1:5104").Replace("localhost", "127.0.0.1") + "/health" }
+            new { Name = "Сушильный барабан (Drum)", Url = (_config["Services:DrumDryer"] ?? "http://127.0.0.1:5104").Replace("localhost", "127.0.0.1") + "/health" },
+            new { Name = "Экспертная система (Expert)", Url = (_config["Services:ExpertService"] ?? "http://127.0.0.1:5500").Replace("localhost", "127.0.0.1") + "/health" }
         };
 
         var client = _httpClientFactory.CreateClient();

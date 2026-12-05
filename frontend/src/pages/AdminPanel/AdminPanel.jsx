@@ -30,10 +30,12 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   InfoCircleOutlined,
+  DeploymentUnitOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { getUsers, deleteUser, getSystemHealth } from '../../api/usersApi';
 import { getDatasets, deleteDataset } from '../../api/datasetApi';
+import ExpertKnowledgeTab from './ExpertKnowledgeTab';
 import './AdminPanel.css';
 
 const { Title, Paragraph, Text } = Typography;
@@ -640,6 +642,16 @@ export default function AdminPanel() {
                 </Row>
               </div>
             ),
+          },
+          {
+            key: 'expert-kb',
+            label: (
+              <span>
+                <DeploymentUnitOutlined />
+                База знаний ЭС
+              </span>
+            ),
+            children: <ExpertKnowledgeTab />,
           },
         ]}
       />

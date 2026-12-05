@@ -11,6 +11,7 @@ import {
   Divider,
   Row,
   Col,
+  Alert,
   message,
 } from 'antd';
 import {
@@ -247,6 +248,27 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
           )}
         </div>
       </div>
+
+      {location.state?.expertProfile && (
+        <Alert
+          type="info"
+          showIcon
+          closable
+          style={{ marginBottom: 16 }}
+          message={`Рекомендация Экспертной системы: ${location.state.expertProfile.name}`}
+          description={
+            <div style={{ fontSize: 13 }}>
+              <div><strong>Qприх:</strong> {location.state.expertProfile.incomingEquation}</div>
+              <div><strong>Qрасх:</strong> {location.state.expertProfile.outgoingEquation}</div>
+              {location.state.expertProfile.activeArticles?.length > 0 && (
+                <div style={{ marginTop: 4 }}>
+                  <strong>Активные статьи баланса:</strong> {location.state.expertProfile.activeArticles.join(', ')}
+                </div>
+              )}
+            </div>
+          }
+        />
+      )}
 
       {/* Main Calculation Content */}
       <SplitPaneCalculator

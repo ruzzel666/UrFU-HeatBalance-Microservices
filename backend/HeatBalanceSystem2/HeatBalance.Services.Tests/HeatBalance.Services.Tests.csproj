@@ -22,6 +22,7 @@
     <ProjectReference Include="..\src\Services\HeatBalance.DatasetService\HeatBalance.DatasetService.csproj" />
     <ProjectReference Include="..\src\Services\HeatBalance.RunService\HeatBalance.RunService.csproj" />
     <ProjectReference Include="..\src\Services\HeatBalance.IoTService\HeatBalance.IoTService.csproj" />
+    <ProjectReference Include="..\src\Services\HeatBalance.ExpertService\HeatBalance.ExpertService.csproj" />
     <ProjectReference Include="..\src\Auth\HeatBalance.Auth\HeatBalance.Auth.csproj" />
   </ItemGroup>
 

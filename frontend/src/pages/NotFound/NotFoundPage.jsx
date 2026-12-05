@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button, Tooltip, message, Dropdown } from 'antd';
 import {
   HomeOutlined,
-  ArrowLeftOutlined,
   ReloadOutlined,
   CopyOutlined,
   CompassOutlined,
@@ -285,7 +284,6 @@ function NotFoundCore({
           description:
             customSubTitle ||
             'Потеряно сетевое соединение с брокером или локальной сетью предприятия. Проверьте кабельное/беспроводное подключение или статус сетевого шлюза.',
-          actionText: 'Проверить связь',
         };
       case '503':
       case 'server-error':
@@ -297,7 +295,6 @@ function NotFoundCore({
           description:
             customSubTitle ||
             'Микросервисы теплового баланса или API-шлюз не отвечают на запросы. Возможно, ведутся регламентные работы, обновление или перезапуск контейнеров.',
-          actionText: 'Повторить запрос',
         };
       case 'error':
         return {
@@ -308,7 +305,6 @@ function NotFoundCore({
           description:
             customSubTitle ||
             'В процессе рендеринга данных возникло непредвиденное исключение. Вы можете перезагрузить модуль или вернуться на главную панель.',
-          actionText: 'Перезагрузить модуль',
         };
       case '404':
       default:
@@ -320,7 +316,6 @@ function NotFoundCore({
           description:
             customSubTitle ||
             'Запрошенный технологический модуль, расчёт или страница не обнаружены в реестре системы. Проверьте корректность введённого URL или перейдите к доступным агрегатам.',
-          actionText: 'На главную',
         };
     }
   }, [activeMode, customTitle, customSubTitle]);
@@ -330,10 +325,10 @@ function NotFoundCore({
   // Navigation shortcuts
   const quickLinks = [
     { label: 'Главная (Сводка)', path: '/' },
-    { label: 'Шахтная печь', path: '/chamber-furnace' },
+    { label: 'Камерная печь', path: '/chamber-furnace' },
     { label: 'Конвейерная печь', path: '/conveyor-furnace' },
     { label: 'Электропечь', path: '/electric-furnace' },
-    { label: 'Барабанное сушило', path: '/drum-dryer' },
+    { label: 'Сушильный барабан', path: '/drum-dryer' },
     { label: 'IoT-мониторинг', path: '/iot' },
     { label: 'Аналитика', path: '/analytics' },
   ];
@@ -451,46 +446,6 @@ function NotFoundCore({
             <p className="system-error-description">
               {modeConfig.description}
             </p>
-
-            {/* Action Buttons */}
-            <div className="system-error-actions">
-              <Button
-                type="primary"
-                icon={<HomeOutlined />}
-                className="system-error-btn-primary"
-                onClick={() => navigate('/')}
-              >
-                На главную панель
-              </Button>
-
-              <Button
-                icon={<ArrowLeftOutlined />}
-                className="system-error-btn-secondary"
-                onClick={() => {
-                  if (typeof window !== 'undefined' && window.history?.length > 1) {
-                    navigate(-1);
-                  } else {
-                    navigate('/');
-                  }
-                }}
-              >
-                Вернуться назад
-              </Button>
-
-              <Button
-                icon={<ReloadOutlined spin={pingState.loading} />}
-                className="system-error-btn-secondary"
-                onClick={() => {
-                  if (onRetry) {
-                    onRetry();
-                  } else {
-                    handleTestConnection();
-                  }
-                }}
-              >
-                {modeConfig.actionText}
-              </Button>
-            </div>
           </div>
         </div>
 

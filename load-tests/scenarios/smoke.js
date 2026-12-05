@@ -96,5 +96,12 @@ export default function () {
     });
   });
 
+  group('07. Expert System Metadata', () => {
+    const res = http.get(`${baseUrl}/api/v1/expert/metadata`, { headers });
+    check(res, {
+      'expert: status 200': (r) => r.status === 200,
+    });
+  });
+
   sleep(1);
 }

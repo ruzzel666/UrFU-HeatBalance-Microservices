@@ -57,6 +57,8 @@ public static class JwtAuthExtensions
             options.AddPolicy(AuthPolicies.ChamberCalculate, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.ChamberCalculate));
             options.AddPolicy(AuthPolicies.ElectricCalculate, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.ElectricCalculate));
             options.AddPolicy(AuthPolicies.DrumCalculate, p => p.RequireAuthenticatedUser().RequireScope(AuthPolicies.DrumCalculate));
+            options.AddPolicy(AuthPolicies.ExpertRead, p => p.RequireAuthenticatedUser().RequireAssertion(ctx => ctx.User.HasScope(AuthPolicies.ExpertRead) || ctx.User.HasScope(AuthPolicies.DatasetsRead)));
+            options.AddPolicy(AuthPolicies.ExpertWrite, p => p.RequireAuthenticatedUser().RequireAssertion(ctx => ctx.User.HasScope(AuthPolicies.ExpertWrite) || ctx.User.HasScope(AuthPolicies.DatasetsWrite)));
         });
 
         return services;

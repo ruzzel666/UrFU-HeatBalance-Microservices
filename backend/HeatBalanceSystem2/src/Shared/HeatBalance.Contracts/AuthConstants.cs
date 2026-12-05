@@ -22,6 +22,8 @@ public static class AuthConstants
         "electric:calculate",
         "drum:calculate",
         "reports:generate",
+        "expert:read",
+        "expert:write",
         "admin"
     ];
 
@@ -42,7 +44,9 @@ public static class AuthConstants
         "conveyor:calculate",
         "chamber:calculate",
         "electric:calculate",
-        "drum:calculate"
+        "drum:calculate",
+        "expert:read",
+        "expert:write"
     ];
 
     public static readonly string[] RunServiceScopes =
@@ -51,7 +55,9 @@ public static class AuthConstants
         "conveyor:calculate",
         "chamber:calculate",
         "electric:calculate",
-        "drum:calculate"
+        "drum:calculate",
+        "expert:read",
+        "expert:write"
     ];
 }
 
@@ -69,4 +75,6 @@ public static class AuthPolicies
     public const string ChamberCalculate = "chamber:calculate";
     public const string ElectricCalculate = "electric:calculate";
     public const string DrumCalculate = "drum:calculate";
+    public const string ExpertRead = "expert:read";
+    public const string ExpertWrite = "expert:write";
 }

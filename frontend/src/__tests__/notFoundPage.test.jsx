@@ -50,15 +50,14 @@ describe('NotFound & System Error Page Component', () => {
     // Node indicator
     expect(screen.getByText(/УЗЕЛ: \[ \/some\/unknown\/route \]/i)).toBeInTheDocument();
 
-    // Action buttons
-    expect(screen.getByRole('button', { name: /На главную панель/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Вернуться назад/i })).toBeInTheDocument();
-
     // Quick links
-    expect(screen.getByText('Шахтная печь')).toBeInTheDocument();
+    expect(screen.getByText('Главная (Сводка)')).toBeInTheDocument();
+    expect(screen.getByText('Камерная печь')).toBeInTheDocument();
     expect(screen.getByText('Конвейерная печь')).toBeInTheDocument();
     expect(screen.getByText('Электропечь')).toBeInTheDocument();
-    expect(screen.getByText('Барабанное сушило')).toBeInTheDocument();
+    expect(screen.getByText('Сушильный барабан')).toBeInTheDocument();
+    expect(screen.getByText('IoT-мониторинг')).toBeInTheDocument();
+    expect(screen.getByText('Аналитика')).toBeInTheDocument();
   });
 
   it('allows interactive switching between 404, Offline, 503, and Crash modes', () => {

@@ -30,6 +30,7 @@ const SettingsPage = lazyWithRetry(() => import('./pages/Settings/SettingsPage')
 const IoTPanel = lazyWithRetry(() => import('./pages/IoTPanel/IoTPanel'));
 const AnalyticsPage = lazyWithRetry(() => import('./pages/AnalyticsPage/AnalyticsPage'));
 const ScenarioCompareView = lazyWithRetry(() => import('./pages/ScenarioCompare/ScenarioCompareView'));
+const ExpertSystemPage = lazyWithRetry(() => import('./pages/ExpertSystem/ExpertSystemPage'));
 
 const PageLoader = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
@@ -160,6 +161,7 @@ export default function App() {
                     <Route path="analytics" element={<AnalyticsPage />} />
                     <Route path="scenario-compare" element={<ScenarioCompareView />} />
                     <Route path="compare" element={<ScenarioCompareView />} />
+                    <Route path="expert-system" element={<ExpertSystemPage />} />
                     
                     {/* Catch-all inside workspace for authenticated users */}
                     <Route path="*" element={<NotFoundPage />} />

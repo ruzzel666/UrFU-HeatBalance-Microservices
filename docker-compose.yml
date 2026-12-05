@@ -103,6 +103,7 @@ services:
       - Services__DrumDryer=http://drum:8080
       - Services__IoTService=http://iot:8080
       - Services__AnalyticsService=http://analytics:8080
+      - Services__ExpertService=http://expert:8080
       - Email__SmtpHost=${SMTP_HOST:-smtp.mail.ru}
       - Email__SmtpPort=${SMTP_PORT:-465}
       - Email__SenderEmail=${SMTP_SENDER_EMAIL:-gnz29042003@mail.ru}
@@ -166,6 +167,7 @@ services:
       - ReverseProxy__Clusters__drum__Destinations__d1__Address=http://drum:8080
       - ReverseProxy__Clusters__iot__Destinations__d1__Address=http://iot:8080
       - ReverseProxy__Clusters__analytics__Destinations__d1__Address=http://analytics:8080
+      - ReverseProxy__Clusters__expert__Destinations__d1__Address=http://expert:8080
     depends_on:
       - auth
       - dataset
@@ -319,6 +321,25 @@ services:
       - auth
       - run-service
       - iot
+    restart: unless-stopped
+
+  expert:
+    image: heatbalance-expert:latest
+    build:
+      context: ./backend/HeatBalanceSystem2
+      dockerfile: src/Services/HeatBalance.ExpertService/Dockerfile
+    container_name: heatbalance-expert
+    environment:
+      - Database__Provider=Postgres
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_expert;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      - Auth__Authority=http://auth:8080
+    ports:
+      - "127.0.0.1:5500:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth:
+        condition: service_started
     restart: unless-stopped
 
   frontend:
