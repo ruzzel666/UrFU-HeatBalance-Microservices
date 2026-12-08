@@ -86,6 +86,7 @@ export default function SystemConfigTab() {
       { id: 'report', name: 'ReportService :5300', port: 5300, keywords: ['report', 'отчетов'] },
       { id: 'iot', name: 'IoTService :5400', port: 5400, keywords: ['iot'] },
       { id: 'analytics', name: 'AnalyticsService :5007', port: 5007, keywords: ['analytics', 'аналитик'] },
+      { id: 'expert', name: 'ExpertService :5500', port: 5500, keywords: ['expert', 'эксперт'] },
     ];
 
     const results = {};
@@ -118,16 +119,18 @@ export default function SystemConfigTab() {
             results[s.id] = {
               name: s.name,
               status: isHealthy ? 'healthy' : 'offline',
-              latency: isHealthy ? Math.max(1, Math.round(totalElapsed / 11 + Math.random() * 6)) : 0,
+              latency: typeof found.latencyMs === 'number'
+                ? Math.max(1, found.latencyMs)
+                : (isHealthy ? Math.max(1, Math.round(totalElapsed / servicesToCheck.length)) : 0),
               ok: isHealthy,
               details: found.details || found.url,
             };
           } else {
             results[s.id] = {
               name: s.name,
-              status: 'healthy',
-              latency: Math.max(1, Math.round(totalElapsed / 11)),
-              ok: true,
+              status: 'offline',
+              latency: 0,
+              ok: false,
             };
           }
         });
@@ -141,9 +144,20 @@ export default function SystemConfigTab() {
       console.warn('Backend cluster healthcheck unavailable, switching to parallel probes:', backendErr);
     }
 
-    // Fallback parallel probe
+    // Fallback parallel probe (only in local dev where microservice ports are directly reachable)
     const protocol = window.location.protocol;
     const host = window.location.hostname || 'localhost';
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+
+    if (!isLocalHost) {
+      servicesToCheck.forEach((s) => {
+        results[s.id] = { name: s.name, status: 'offline', latency: 0, ok: false, error: 'Health API unavailable' };
+      });
+      setHealthResults(results);
+      setHealthChecking(false);
+      message.error('Не удалось получить статус кластера от сервера диагностики');
+      return;
+    }
 
     await Promise.all(
       servicesToCheck.map(async (s) => {

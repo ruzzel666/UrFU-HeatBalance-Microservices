@@ -246,6 +246,8 @@ services:
       - Services__Furnaces__drum=http://drum:8080
     ports:
       - "127.0.0.1:5200:8080"
+    volumes:
+      - run_data:/app/App_Data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -381,3 +383,4 @@ volumes:
   pgdata:
   rabbitmq_data:
   auth_data:
+  run_data:

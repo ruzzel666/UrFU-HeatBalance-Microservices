@@ -5,7 +5,7 @@ using HeatBalance.Contracts;
 
 namespace HeatBalance.Auth.Controllers;
 
-[Authorize(AuthenticationSchemes = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme, Roles = AuthConstants.AdminRole)]
+[Authorize(AuthenticationSchemes = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)]
 [ApiController]
 [Route("api/auth/health")]
 public sealed class HealthController : ControllerBase
@@ -40,16 +40,17 @@ public sealed class HealthController : ControllerBase
 
         var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(2);
+        var isAdmin = User.IsInRole(AuthConstants.AdminRole);
 
-        var results = new List<object>();
-
-        foreach (var svc in services)
+        var tasks = services.Select(async svc =>
         {
             var status = "Offline";
             var details = "";
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 var response = await client.GetAsync(svc.Url);
+                sw.Stop();
                 if (response.IsSuccessStatusCode)
                 {
                     status = "Healthy";
@@ -62,18 +63,22 @@ public sealed class HealthController : ControllerBase
             }
             catch (Exception ex)
             {
+                sw.Stop();
                 status = "Offline";
-                details = ex.Message;
+                details = isAdmin ? ex.Message : "Service unreachable";
             }
 
-            results.Add(new
+            return (object)new
             {
                 name = svc.Name,
-                url = svc.Url,
+                url = isAdmin ? svc.Url : null,
                 status = status,
+                latencyMs = (int)sw.ElapsedMilliseconds,
                 details = details
-            });
-        }
+            };
+        });
+
+        var results = await Task.WhenAll(tasks);
 
         return Ok(results);
     }

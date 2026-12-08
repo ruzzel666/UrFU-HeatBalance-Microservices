@@ -45,10 +45,7 @@ public sealed class RunsController : ControllerBase
         int take = System.Math.Clamp(limit, 1, 500);
         int skip = System.Math.Max(0, offset);
 
-        var items = await query
-            .OrderByDescending(x => x.ExecutedAt)
-            .Skip(skip)
-            .Take(take)
+        var rows = await query
             .Select(x => new CalculationRunDto
             {
                 Id = x.Id,
@@ -60,7 +57,11 @@ public sealed class RunsController : ControllerBase
             })
             .ToListAsync(ct);
 
-        return items;
+        return rows
+            .OrderByDescending(x => x.ExecutedAt)
+            .Skip(skip)
+            .Take(take)
+            .ToList();
     }
 
     [HttpGet("summaries")]
@@ -81,10 +82,7 @@ public sealed class RunsController : ControllerBase
         int take = System.Math.Clamp(limit, 1, 1000);
         int skip = System.Math.Max(0, offset);
 
-        var items = await query
-            .OrderByDescending(x => x.ExecutedAt)
-            .Skip(skip)
-            .Take(take)
+        var rows = await query
             .Select(x => new CalculationRunSummaryDto
             {
                 Id = x.Id,
@@ -95,7 +93,11 @@ public sealed class RunsController : ControllerBase
             })
             .ToListAsync(ct);
 
-        return items;
+        return rows
+            .OrderByDescending(x => x.ExecutedAt)
+            .Skip(skip)
+            .Take(take)
+            .ToList();
     }
 
     [HttpPost]

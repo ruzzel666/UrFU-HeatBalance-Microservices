@@ -160,7 +160,17 @@ public sealed class ProfileController : ControllerBase
         }
         catch (Exception ex)
         {
+            _memoryCache.Remove(rateLimitKey);
+            _memoryCache.Remove(otpKey);
             _logger.LogError(ex, "Failed to send email confirmation for user ID {UserId}", user.Id);
+
+            if (ex.InnerException is MailKit.Net.Smtp.SmtpCommandException smtpEx &&
+                (smtpEx.ErrorCode == MailKit.Net.Smtp.SmtpErrorCode.RecipientNotAccepted ||
+                 smtpEx.Message.Contains("recipient", StringComparison.OrdinalIgnoreCase)))
+            {
+                return BadRequest(new { error = $"Почтовый сервер отклонил адрес «{user.Email}». Проверьте корректность E-mail в профиле." });
+            }
+
             return StatusCode(500, new { error = "Не удалось отправить письмо с кодом подтверждения. Проверьте доступность почтового сервиса." });
         }
     }

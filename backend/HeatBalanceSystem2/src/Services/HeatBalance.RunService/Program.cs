@@ -3,6 +3,7 @@ using HeatBalance.RunService.Services;
 using HeatBalance.RunService.Consumers;
 using HeatBalance.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,7 +13,9 @@ var connectionString = builder.Configuration.GetConnectionString("Runs")
                        ?? "Data Source=App_Data/runs.db";
 Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
 
-builder.Services.AddDbContext<RunDbContext>(options => options.UseSqlite(connectionString));
+builder.Services.AddDbContext<RunDbContext>(options =>
+    options.UseSqlite(connectionString)
+           .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 builder.Services.AddHttpClient("", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(30);
@@ -71,7 +74,8 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        app.Logger.LogWarning(ex, "Run database migration skipped or already applied.");
+        app.Logger.LogWarning(ex, "Run database migration failed; ensuring database exists.");
+        await db.Database.EnsureCreatedAsync();
     }
 }
 
