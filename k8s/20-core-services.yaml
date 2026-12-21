@@ -1,0 +1,416 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: heatbalance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+    spec:
+      containers:
+        - name: auth
+          image: heatbalance-auth:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATA_PROTECTION_KEYS_PATH
+              value: /app/dataprotection-keys
+            - name: Database__Provider
+              value: Postgres
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ConnectionStrings__Postgres
+              value: "Host=postgres;Port=5432;Database=heat_balance_auth;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)"
+            - name: Services__Auth
+              value: http://auth:8080
+            - name: Services__Gateway
+              value: http://gateway:8080
+            - name: Services__DatasetService
+              value: http://dataset:8080
+            - name: Services__RunService
+              value: http://run-service:8080
+            - name: Services__ReportService
+              value: http://report:8080
+            - name: Services__ConveyorKiln
+              value: http://conveyor:8080
+            - name: Services__ChamberKiln
+              value: http://chamber:8080
+            - name: Services__ElectricKiln
+              value: http://electric:8080
+            - name: Services__DrumDryer
+              value: http://drum:8080
+            - name: Services__IoTService
+              value: http://iot:8080
+            - name: Services__AnalyticsService
+              value: http://analytics:8080
+            - name: Services__ExpertService
+              value: http://expert:8080
+            - name: Email__SmtpHost
+              value: mailpit
+            - name: Email__SmtpPort
+              value: "1025"
+            - name: Email__SenderEmail
+              value: noreply@heatbalance.local
+            - name: Email__SenderName
+              value: UrFU HeatBalance K3s
+            - name: Email__EnableSsl
+              value: "false"
+            - name: Seed__AdminEmail
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: ADMIN_SEED_EMAIL
+            - name: Seed__AdminPassword
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: ADMIN_SEED_PASSWORD
+            - name: Clients__RunService__Secret
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: RUN_SERVICE_SECRET
+          resources:
+            requests:
+              memory: "128Mi"
+            limits:
+              memory: "384Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - name: auth-data
+              mountPath: /app/App_Data
+            - name: dp-keys
+              mountPath: /app/dataprotection-keys
+      volumes:
+        - name: auth-data
+          persistentVolumeClaim:
+            claimName: auth-data-pvc
+        - name: dp-keys
+          persistentVolumeClaim:
+            claimName: dataprotection-keys-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  namespace: heatbalance
+spec:
+  selector:
+    app: auth
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dataset
+  namespace: heatbalance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dataset
+  template:
+    metadata:
+      labels:
+        app: dataset
+    spec:
+      containers:
+        - name: dataset
+          image: heatbalance-dataset:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATA_PROTECTION_KEYS_PATH
+              value: /app/dataprotection-keys
+            - name: Database__Provider
+              value: Postgres
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ConnectionStrings__Postgres
+              value: "Host=postgres;Port=5432;Database=heat_balance_datasets;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)"
+            - name: Auth__Authority
+              value: http://auth:8080
+            - name: ConnectionStrings__Redis
+              value: redis:6379
+            - name: MessageBroker__Host
+              value: rabbitmq
+          resources:
+            requests:
+              memory: "96Mi"
+            limits:
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - name: dp-keys
+              mountPath: /app/dataprotection-keys
+      volumes:
+        - name: dp-keys
+          persistentVolumeClaim:
+            claimName: dataprotection-keys-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dataset
+  namespace: heatbalance
+spec:
+  selector:
+    app: dataset
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: heatbalance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: gateway
+          image: heatbalance-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATA_PROTECTION_KEYS_PATH
+              value: /app/dataprotection-keys
+            - name: ReverseProxy__Clusters__auth__Destinations__d1__Address
+              value: http://auth:8080
+            - name: ReverseProxy__Clusters__datasets__Destinations__d1__Address
+              value: http://dataset:8080
+            - name: ReverseProxy__Clusters__runs__Destinations__d1__Address
+              value: http://run-service:8080
+            - name: ReverseProxy__Clusters__reports__Destinations__d1__Address
+              value: http://report:8080
+            - name: ReverseProxy__Clusters__conveyor__Destinations__d1__Address
+              value: http://conveyor:8080
+            - name: ReverseProxy__Clusters__chamber__Destinations__d1__Address
+              value: http://chamber:8080
+            - name: ReverseProxy__Clusters__electric__Destinations__d1__Address
+              value: http://electric:8080
+            - name: ReverseProxy__Clusters__drum__Destinations__d1__Address
+              value: http://drum:8080
+            - name: ReverseProxy__Clusters__iot__Destinations__d1__Address
+              value: http://iot:8080
+            - name: ReverseProxy__Clusters__analytics__Destinations__d1__Address
+              value: http://analytics:8080
+            - name: ReverseProxy__Clusters__expert__Destinations__d1__Address
+              value: http://expert:8080
+          resources:
+            requests:
+              memory: "96Mi"
+            limits:
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          volumeMounts:
+            - name: dp-keys
+              mountPath: /app/dataprotection-keys
+      volumes:
+        - name: dp-keys
+          persistentVolumeClaim:
+            claimName: dataprotection-keys-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: heatbalance
+spec:
+  selector:
+    app: gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: run-service
+  namespace: heatbalance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: run-service
+  template:
+    metadata:
+      labels:
+        app: run-service
+    spec:
+      containers:
+        - name: run-service
+          image: heatbalance-run:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATA_PROTECTION_KEYS_PATH
+              value: /app/dataprotection-keys
+            - name: Auth__Authority
+              value: http://auth:8080
+            - name: MessageBroker__Host
+              value: rabbitmq
+            - name: Auth__RunServiceSecret
+              valueFrom:
+                secretKeyRef:
+                  name: heatbalance-secrets
+                  key: RUN_SERVICE_SECRET
+            - name: Services__Dataset
+              value: http://dataset:8080
+            - name: Services__Furnaces__conveyor
+              value: http://conveyor:8080
+            - name: Services__Furnaces__chamber
+              value: http://chamber:8080
+            - name: Services__Furnaces__electric
+              value: http://electric:8080
+            - name: Services__Furnaces__drum
+              value: http://drum:8080
+          resources:
+            requests:
+              memory: "96Mi"
+            limits:
+              memory: "320Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - name: run-data
+              mountPath: /app/App_Data
+            - name: dp-keys
+              mountPath: /app/dataprotection-keys
+      volumes:
+        - name: run-data
+          persistentVolumeClaim:
+            claimName: run-data-pvc
+        - name: dp-keys
+          persistentVolumeClaim:
+            claimName: dataprotection-keys-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: run-service
+  namespace: heatbalance
+spec:
+  selector:
+    app: run-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report
+  namespace: heatbalance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: report
+  template:
+    metadata:
+      labels:
+        app: report
+    spec:
+      containers:
+        - name: report
+          image: heatbalance-report:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATA_PROTECTION_KEYS_PATH
+              value: /app/dataprotection-keys
+            - name: Auth__Authority
+              value: http://auth:8080
+            - name: Services__Runs
+              value: http://run-service:8080
+            - name: Services__RunService
+              value: http://run-service:8080
+            - name: Services__Dataset
+              value: http://dataset:8080
+          resources:
+            requests:
+              memory: "128Mi"
+            limits:
+              memory: "384Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - name: dp-keys
+              mountPath: /app/dataprotection-keys
+      volumes:
+        - name: dp-keys
+          persistentVolumeClaim:
+            claimName: dataprotection-keys-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: report
+  namespace: heatbalance
+spec:
+  selector:
+    app: report
+  ports:
+    - port: 8080
+      targetPort: 8080
