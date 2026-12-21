@@ -114,55 +114,30 @@ const EMPTY_DEGRADATION = {
 
 export async function getAnalyticsSummary(params = {}) {
   if (getUseMocks()) return Promise.resolve(MOCK_SUMMARY);
-  try {
-    const response = await axiosInstance.get('/analytics/summary', { params });
-    return response.data;
-  } catch (e) {
-    console.warn('Analytics summary API error:', e);
-    return EMPTY_SUMMARY;
-  }
+  const response = await axiosInstance.get('/analytics/summary', { params });
+  return response.data;
 }
 
 export async function getEfficiencyTrend(params = {}) {
   if (getUseMocks()) return Promise.resolve(MOCK_TREND);
-  try {
-    const response = await axiosInstance.get('/analytics/efficiency-trend', { params });
-    return response.data;
-  } catch (e) {
-    console.warn('Analytics efficiency-trend API error:', e);
-    return EMPTY_TREND;
-  }
+  const response = await axiosInstance.get('/analytics/efficiency-trend', { params });
+  return response.data;
 }
 
 export async function getAnomalies(params = {}) {
   if (getUseMocks()) return Promise.resolve(MOCK_ANOMALIES);
-  try {
-    const response = await axiosInstance.get('/analytics/anomalies', { params });
-    return response.data;
-  } catch (e) {
-    console.warn('Analytics anomalies API error:', e);
-    return [];
-  }
+  const response = await axiosInstance.get('/analytics/anomalies', { params });
+  return response.data;
 }
 
 export async function getDegradationForecast(params = {}) {
   if (getUseMocks()) return Promise.resolve(MOCK_DEGRADATION);
-  try {
-    const response = await axiosInstance.get('/analytics/degradation', { params });
-    return response.data;
-  } catch (e) {
-    console.warn('Analytics degradation API error:', e);
-    return EMPTY_DEGRADATION;
-  }
+  const response = await axiosInstance.get('/analytics/degradation', { params });
+  return response.data;
 }
 
 export async function getRecommendations(params = {}) {
   if (getUseMocks()) return Promise.resolve(MOCK_SUMMARY.topRecommendations);
-  try {
-    const response = await axiosInstance.get('/analytics/recommendations', { params });
-    return response.data;
-  } catch (e) {
-    console.warn('Analytics recommendations API error:', e);
-    return [];
-  }
+  const response = await axiosInstance.get('/analytics/recommendations', { params });
+  return response.data;
 }

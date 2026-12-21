@@ -270,6 +270,72 @@ export const PROVENANCE_CATALOG = {
   },
 
   // --- Drum Dryer Articles (docs/models/drum.md) ---
+  'drum:Q1': {
+    symbol: 'Q₁',
+    name: 'Расход теплоты на испарение влаги и нагрев материала в барабане',
+    formula: 'Q_1 = W_{исп} \\cdot 2257 + G_{см} \\cdot c_м \\cdot (t_{с.а.вых} - t_{м.нач})',
+    methodology:
+      'Полезное тепло на испарение влаги и нагрев сыпучего материала при пересыпании во вращающемся барабане.',
+    sourceDoc: 'docs/models/drum.md',
+    sourceSection: 'Раздел 3.2. Полезный расход теплоты (Q₁)',
+    citation: 'Методика расчёта барабанных сушилок ВНИИМТ',
+    benchmark: 'Доля в балансе: 18–35%',
+  },
+  'drum:Q2': {
+    symbol: 'Q₂',
+    name: 'Потери теплоты с отходящими газами барабана',
+    formula: 'Q_2 = V_{\\alpha} \\cdot c_г \\cdot t_{с.а.вых} \\cdot B',
+    methodology:
+      'Физическое тепло отработавшего сушильного агента, покидающего разгрузочную камеру барабана.',
+    sourceDoc: 'docs/models/drum.md',
+    sourceSection: 'Раздел 3.3. Потери с отходящими газами (Q₂)',
+    citation: 'Методика расчёта барабанных сушилок ВНИИМТ',
+    benchmark: 'Доля в балансе: 20–30%',
+  },
+  'drum:Q3': {
+    symbol: 'Q₃',
+    name: 'Потери вследствие химического недожога топлива',
+    formula: 'Q_3 = 0.02 \\cdot Q_{общ}',
+    methodology:
+      'Нормативные потери теплоты из-за неполноты сгорания газообразного топлива в топке барабана.',
+    sourceDoc: 'docs/models/drum.md',
+    sourceSection: 'Раздел 3.3. Потери химического недожога (Q₃)',
+    citation: 'Методика расчёта барабанных сушилок ВНИИМТ',
+    benchmark: 'Доля в балансе: 1–2%',
+  },
+  'drum:Q5_furnace': {
+    symbol: 'Q₅ топ',
+    name: 'Потери теплоты топкой барабанной сушилки',
+    formula: 'Q_{5,топ} = 0.20 \\cdot Q_{общ}',
+    methodology:
+      'Потери теплоты через ограждения выносной топки и смесительной камеры сушильного барабана.',
+    sourceDoc: 'docs/models/drum.md',
+    sourceSection: 'Раздел 3.4. Потери тепла в окружающую среду',
+    citation: 'Методика расчёта барабанных сушилок ВНИИМТ',
+    benchmark: 'Доля в балансе: 15–20%',
+  },
+  'drum:Q5_walls': {
+    symbol: 'Q₅ ст',
+    name: 'Потери теплоты через вращающуюся обечайку барабана',
+    formula: 'Q_{5,ст} = \\pi \\cdot D_{б} \\cdot L_{б} \\cdot \\alpha_{нар} \\cdot (t_{ст} - t_{возд})',
+    methodology:
+      'Конвективно-радиационная теплоотдача наружной цилиндрической поверхности вращающегося стального корпуса в цех.',
+    sourceDoc: 'docs/models/drum.md',
+    sourceSection: 'Раздел 3.4. Потери тепла через стенки барабана',
+    citation: 'Критериальное уравнение теплоотдачи для горизонтального цилиндра',
+    benchmark: 'Доля в балансе: 15–26%',
+  },
+  'drum:Q6': {
+    symbol: 'Q₆',
+    name: 'Аккумулированное тепло корпусом барабана',
+    formula: 'Q_6 = Q_{общ} - (Q_1 + Q_2 + Q_3 + Q_{5,топ} + Q_{5,ст})',
+    methodology:
+      'Теплота, аккумулируемая стальной обечайкой и внутренними лопастными насадками барабана.',
+    sourceDoc: 'docs/models/drum.md',
+    sourceSection: 'Раздел 3.5. Замыкание теплового баланса барабана',
+    citation: 'Методика расчёта барабанных сушилок ВНИИМТ',
+    benchmark: 'Доля в балансе: 5–10%',
+  },
   'W_исп_барабан': {
     symbol: 'W_исп',
     name: 'Влагоудаление во взвешенном слое барабана',
@@ -336,15 +402,27 @@ export const PROVENANCE_CATALOG = {
  * @param {string} keyOrName 
  * @returns {typeof PROVENANCE_CATALOG[string] | null}
  */
-export function getProvenance(keyOrName) {
+export function getProvenance(keyOrName, furnaceType = null) {
   if (!keyOrName || typeof keyOrName !== 'string') return null;
+
+  const clean = keyOrName.trim();
+
+  // Furnace-type-specific override (e.g. 'drum:Q1' -> docs/models/drum.md)
+  if (furnaceType) {
+    const normalizedKey = clean.endsWith('p') && PROVENANCE_CATALOG[`${furnaceType}:${clean.slice(0, -1)}`]
+      ? clean.slice(0, -1)
+      : clean;
+    const scopedKey = `${furnaceType}:${normalizedKey}`;
+    if (PROVENANCE_CATALOG[scopedKey]) {
+      return PROVENANCE_CATALOG[scopedKey];
+    }
+  }
 
   // Direct match
   if (PROVENANCE_CATALOG[keyOrName]) {
     return PROVENANCE_CATALOG[keyOrName];
   }
 
-  const clean = keyOrName.trim();
   if (PROVENANCE_CATALOG[clean]) {
     return PROVENANCE_CATALOG[clean];
   }

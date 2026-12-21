@@ -179,7 +179,6 @@ function renderFieldsGrid(fields, form) {
               {field.dimension && DIMENSIONS[field.dimension] ? (
                 <UnitAwareInput
                   dimension={field.dimension}
-                  unit={field.unit}
                   step={field.step || 1}
                   precision={precision}
                   placeholder={field.placeholder || `${field.min ?? 0} — ${field.max ?? ''}`}
@@ -207,7 +206,7 @@ function renderFieldsGrid(fields, form) {
 /**
  * Declarative Form Tabs Renderer for Calculator Schemas
  */
-export default function CalculatorFormRenderer({ schema, form }) {
+export default function CalculatorFormRenderer({ schema, form, activeTabKey, onTabChange }) {
   if (!schema || !schema.tabs) {
     return null;
   }
@@ -245,9 +244,12 @@ export default function CalculatorFormRenderer({ schema, form }) {
   return (
     <Tabs
       items={tabItems}
+      activeKey={activeTabKey}
+      onChange={onTabChange}
       type="line"
       className="form-tabs"
-      size="large"
+      size="middle"
+      tabBarGutter={12}
     />
   );
 }

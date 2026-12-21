@@ -75,14 +75,14 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
     setLoadingPassword(true);
     try {
       await changePassword({
-        currentPassword: values.oldPassword,
+        oldPassword: values.oldPassword,
         newPassword: values.newPassword,
       });
       message.success('Пароль успешно обновлён!');
       passwordForm.resetFields();
     } catch (err) {
       console.error('Change password error:', err);
-      message.error(err.response?.data?.message || 'Не удалось обновить пароль');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось обновить пароль');
     } finally {
       setLoadingPassword(false);
     }
@@ -97,7 +97,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
       setAuthSetupModalVisible(true);
     } catch (err) {
       console.error('Setup 2FA Authenticator error:', err);
-      message.error(err.response?.data?.message || 'Не удалось получить данные для настройки');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось получить данные для настройки');
     } finally {
       setLoadingAuthSetup(false);
     }
@@ -110,14 +110,14 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
     }
     setEnablingAuth(true);
     try {
-      await enable2FaAuthenticator({ code: authCodeInput.trim() });
+      await enable2FaAuthenticator(authCodeInput.trim());
       message.success('Приложение-аутентификатор успешно подключено!');
       setAuthSetupModalVisible(false);
       setAuthCodeInput('');
       if (onProfileUpdated) onProfileUpdated();
     } catch (err) {
       console.error('Enable Authenticator error:', err);
-      message.error(err.response?.data?.message || 'Неверный код подтверждения');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Неверный код подтверждения');
     } finally {
       setEnablingAuth(false);
     }
@@ -132,7 +132,7 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
       setEmail2FaCountdown(60);
     } catch (err) {
       console.error('Send 2FA Email code error:', err);
-      message.error(err.response?.data?.message || 'Не удалось отправить код');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось отправить код');
     } finally {
       setSendingEmail2FaCode(false);
     }
@@ -145,14 +145,14 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
     }
     setEnablingEmail2Fa(true);
     try {
-      await enable2FaEmail({ code: email2FaCodeInput.trim() });
+      await enable2FaEmail(email2FaCodeInput.trim());
       message.success('Двухфакторная защита через Email успешно включена!');
       setEmail2FaVisible(false);
       setEmail2FaCodeInput('');
       if (onProfileUpdated) onProfileUpdated();
     } catch (err) {
       console.error('Enable Email 2FA error:', err);
-      message.error(err.response?.data?.message || 'Неверный код подтверждения');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Неверный код подтверждения');
     } finally {
       setEnablingEmail2Fa(false);
     }
@@ -161,12 +161,12 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
   const handleSetPreferredMethod = async (method) => {
     setUpdatingMethod(true);
     try {
-      await setPreferred2FaMethod({ method });
+      await setPreferred2FaMethod(method);
       message.success(`Приоритетный метод изменён на ${method === 'Authenticator' ? 'Приложение' : 'Email'}`);
       if (onProfileUpdated) onProfileUpdated();
     } catch (err) {
       console.error('Set preferred method error:', err);
-      message.error('Не удалось изменить приоритетный метод');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось изменить приоритетный метод');
     } finally {
       setUpdatingMethod(false);
     }
@@ -179,14 +179,14 @@ export default function SecurityTab({ profile, onProfileUpdated }) {
     }
     setDisabling2Fa(true);
     try {
-      await disable2Fa({ password: disablePasswordInput });
+      await disable2Fa(disablePasswordInput);
       message.success('Двухфакторная аутентификация отключена');
       setDisable2FaModalVisible(false);
       setDisablePasswordInput('');
       if (onProfileUpdated) onProfileUpdated();
     } catch (err) {
       console.error('Disable 2FA error:', err);
-      message.error(err.response?.data?.message || 'Не удалось отключить 2FA');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось отключить 2FA');
     } finally {
       setDisabling2Fa(false);
     }

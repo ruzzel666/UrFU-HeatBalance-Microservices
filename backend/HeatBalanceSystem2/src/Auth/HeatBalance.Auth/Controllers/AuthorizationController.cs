@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using HeatBalance.Contracts;
 using HeatBalance.Auth.Services;
@@ -334,8 +335,20 @@ public sealed class AuthorizationController : Controller
             if (!result.Succeeded)
                 return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
 
-            var user = await _userManager.GetUserAsync(result.Principal!)
-                       ?? throw new InvalidOperationException("User cannot be retrieved.");
+            var userId = result.Principal?.GetClaim(Claims.Subject)
+                         ?? result.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var user = !string.IsNullOrWhiteSpace(userId)
+                ? await _userManager.FindByIdAsync(userId)
+                : null;
+            if (user is null)
+            {
+                var properties = new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidGrant,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "Токен обновления больше не действителен."
+                });
+                return Forbid(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
 
             // 1. Verify SecurityStamp (invalidates all old tokens if user changed password or security stamp)
             var principalSecurityStamp = result.Principal?.FindFirst(SecurityStampClaim)?.Value;
@@ -410,31 +423,40 @@ public sealed class AuthorizationController : Controller
     [HttpPost("~/api/auth/register")]
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
-    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+    public async Task<IActionResult> Register([FromBody] RegisterRequest? request)
     {
-        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        if (request is null || string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
         {
             return BadRequest(new { error = "Имя пользователя и пароль обязательны." });
         }
 
-        var existingUser = await _userManager.FindByNameAsync(request.Username);
+        var username = request.Username.Trim();
+        if (username.Length > 244)
+        {
+            return BadRequest(new { error = "Имя пользователя не может превышать 244 символа." });
+        }
+
+        var existingUser = await _userManager.FindByNameAsync(username);
         if (existingUser != null)
         {
             return BadRequest(new { error = "Пользователь с таким именем уже существует." });
         }
 
-        var email = request.Email;
-        if (string.IsNullOrWhiteSpace(email))
+        var email = string.IsNullOrWhiteSpace(request.Email)
+            ? $"{username}@example.com"
+            : request.Email.Trim();
+
+        if (email.Length > 256)
         {
-            email = $"{request.Username}@example.com";
+            return BadRequest(new { error = "Email не может превышать 256 символов." });
         }
 
         var user = new ApplicationUser
         {
-            UserName = request.Username,
+            UserName = username,
             Email = email,
             EmailConfirmed = false,
-            DisplayName = request.Username
+            DisplayName = username.Length <= 100 ? username : username[..100]
         };
 
         var result = await _userManager.CreateAsync(user, request.Password);
@@ -450,8 +472,20 @@ public sealed class AuthorizationController : Controller
     [HttpGet("~/connect/userinfo")]
     public async Task<IActionResult> Userinfo()
     {
-        var user = await _userManager.GetUserAsync(User)
-                   ?? throw new InvalidOperationException("User cannot be retrieved.");
+        var userId = User.GetClaim(Claims.Subject)
+                     ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var user = !string.IsNullOrWhiteSpace(userId)
+            ? await _userManager.FindByIdAsync(userId)
+            : null;
+        if (user is null)
+        {
+            var properties = new AuthenticationProperties(new Dictionary<string, string?>
+            {
+                [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidToken,
+                [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "Пользователь не найден."
+            });
+            return Challenge(properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        }
 
         return Ok(new
         {
@@ -495,9 +529,9 @@ public sealed class AuthorizationController : Controller
     [HttpPost("~/api/auth/two-factor/send-email-code")]
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
-    public async Task<IActionResult> ResendTwoFactorEmailCode([FromBody] ResendTwoFactorEmailDto dto)
+    public async Task<IActionResult> ResendTwoFactorEmailCode([FromBody] ResendTwoFactorEmailDto? dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.TwoFactorToken))
+        if (dto is null || string.IsNullOrWhiteSpace(dto.TwoFactorToken))
         {
             return BadRequest(new { error = "Токен сессии обязателен." });
         }
@@ -544,9 +578,9 @@ public sealed class AuthorizationController : Controller
     [HttpPost("~/api/auth/two-factor/switch-method")]
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
-    public async Task<IActionResult> SwitchTwoFactorMethod([FromBody] SwitchTwoFactorMethodDto dto)
+    public async Task<IActionResult> SwitchTwoFactorMethod([FromBody] SwitchTwoFactorMethodDto? dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.TwoFactorToken) || string.IsNullOrWhiteSpace(dto.TargetMethod))
+        if (dto is null || string.IsNullOrWhiteSpace(dto.TwoFactorToken) || string.IsNullOrWhiteSpace(dto.TargetMethod))
         {
             return BadRequest(new { error = "Некорректные параметры запроса." });
         }
@@ -659,19 +693,25 @@ public sealed class TwoFactorLoginChallenge
 
 public sealed class ResendTwoFactorEmailDto
 {
-    public required string TwoFactorToken { get; set; }
+    public string TwoFactorToken { get; set; } = string.Empty;
 }
 
 public sealed class SwitchTwoFactorMethodDto
 {
-    public required string TwoFactorToken { get; set; }
-    public required string TargetMethod { get; set; }
+    public string TwoFactorToken { get; set; } = string.Empty;
+    public string TargetMethod { get; set; } = string.Empty;
 }
 
 public sealed class RegisterRequest
 {
-    public required string Username { get; set; }
-    public required string Password { get; set; }
+    [Required]
+    [MaxLength(244)]
+    public string Username { get; set; } = string.Empty;
+
+    [Required]
+    public string Password { get; set; } = string.Empty;
+
+    [MaxLength(256)]
     public string? Email { get; set; }
 }
 

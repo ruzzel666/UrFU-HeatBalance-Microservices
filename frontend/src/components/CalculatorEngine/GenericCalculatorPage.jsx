@@ -59,6 +59,7 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [lastInput, setLastInput] = useState(null);
+  const [activeTabKey, setActiveTabKey] = useState(() => schema?.tabs?.[0]?.key);
   const [messageApi, contextHolder] = message.useMessage();
 
   const location = useLocation();
@@ -144,9 +145,10 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
         ? schema.transformToApi(allFormValues)
         : allFormValues;
 
-      messageApi.success('Данные отправлены на расчёт!');
+      // 1. Validate & execute calculation on server BEFORE persisting dataset (prevents orphan datasets)
+      const data = await schema.calculateApi(calculationInput);
 
-      // Save or update dataset using the immutable calculationType constant
+      // 2. Save or update dataset only after server calculation succeeds
       try {
         if (location.state?.datasetId) {
           await updateDataset(location.state.datasetId, {
@@ -169,15 +171,32 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
         messageApi.warning('Расчет выполнен, но не удалось сохранить изменения в базу данных.');
       }
 
-      const data = await schema.calculateApi(calculationInput);
       setLastInput(calculationInput);
       setResults(data);
     } catch (err) {
       console.error('Calculation submit error:', err);
-      messageApi.error('Ошибка при отправке данных на расчет');
+      const serverErr = err?.response?.data?.error
+        || (err?.response?.data?.errors ? Object.values(err.response.data.errors).flat().join('; ') : null)
+        || err?.response?.data?.title;
+      messageApi.error(serverErr || 'Ошибка при выполнении расчёта. Проверьте исходные данные.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleFinishFailed = ({ errorFields }) => {
+    if (!errorFields || errorFields.length === 0) return;
+    const firstField = errorFields[0];
+    const firstName = Array.isArray(firstField.name) ? firstField.name[0] : firstField.name;
+    const targetTab = schema.tabs?.find((tab) => {
+      if (tab.customComponent === 'TempScheduleTable' && firstName === 'tempSchedule') return true;
+      return tab.fields?.some((f) => f.name === firstName);
+    });
+    if (targetTab) {
+      setActiveTabKey(targetTab.key);
+    }
+    const errText = firstField.errors?.[0] || 'Проверьте заполнение обязательных полей';
+    messageApi.warning(`Ошибка валидации${targetTab ? ` (вкладка «${targetTab.label}»)` : ''}: ${errText}`);
   };
 
   const handleReset = () => {
@@ -287,6 +306,7 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
             initialValues={schema.defaultValues}
             preserve={true}
             onFinish={handleSubmit}
+            onFinishFailed={handleFinishFailed}
             onValuesChange={onValuesChange}
             scrollToFirstError
             requiredMark="optional"
@@ -316,7 +336,12 @@ export default function GenericCalculatorPage({ schema, ResultsComponent }) {
             <Divider style={{ marginTop: 4, marginBottom: 16 }} />
 
             {/* Declarative Tabs and Input Fields */}
-            <CalculatorFormRenderer schema={schema} form={form} />
+            <CalculatorFormRenderer
+              schema={schema}
+              form={form}
+              activeTabKey={activeTabKey}
+              onTabChange={setActiveTabKey}
+            />
           </Form>
         )}
       </SplitPaneCalculator>

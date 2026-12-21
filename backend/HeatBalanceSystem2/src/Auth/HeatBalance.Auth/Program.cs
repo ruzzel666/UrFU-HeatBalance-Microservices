@@ -10,6 +10,7 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddHeatBalanceSerilog("Auth");
+builder.Services.AddHeatBalanceDataProtection("HeatBalance.Auth");
 
 var dbProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
 var isPostgres = dbProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) || 

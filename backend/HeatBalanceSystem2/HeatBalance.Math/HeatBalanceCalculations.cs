@@ -4,37 +4,46 @@ public static class HeatBalanceCalculations
 {
     public static HeatBalanceResult Calculate(ConveyorKilnInput input)
     {
-        if (input.MaterialParameters == null || 
-            input.TransportParameters == null || 
-            input.CombustionParameters == null || 
-            input.MaterialParameters.DryMass <= 0)
-        {
-            // Legacy / simple mode
-            double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
-            var legacyResult = CalculateCommon(DryerUnitType.ConveyorKiln,
-                wetMaterialMassFlowKgPerHour: wetFlow,
-                moistureInMassFraction: input.MoistureInMassFraction,
-                moistureOutMassFraction: input.MoistureOutMassFraction,
-                materialTempInC: input.MaterialTempInC,
-                materialTempOutC: input.MaterialTempOutC,
-                totalInputKJPerHour: input.FuelMassFlowKgPerHour * input.FuelLowerHeatingValueKJPerKg,
-                heatLossFraction: input.HeatLossFraction);
+        ArgumentNullException.ThrowIfNull(input);
 
-            PopulateCompatibilityConveyorSections(legacyResult, input);
-            return legacyResult;
+        bool hasAnyDetailed = input.MaterialParameters != null || input.TransportParameters != null || input.CombustionParameters != null;
+        if (hasAnyDetailed)
+        {
+            if (input.MaterialParameters == null || input.TransportParameters == null || input.CombustionParameters == null)
+                throw new ArgumentException("Для детального расчёта конвейерной печи необходимо передать materialParameters, transportParameters и combustionParameters.");
+            if (input.MaterialParameters.DryMass <= 0)
+                throw new ArgumentException("Масса сухого материала (dryMass) должна быть больше 0.");
+
+            return EnsureAllFinite(CalculateDetailedConveyor(input));
         }
 
-        return CalculateDetailedConveyor(input);
+        if (input.WetMaterialMassFlowKgPerHour <= 0)
+            throw new ArgumentException("Не переданы входные параметры расчёта конвейерной печи.");
+
+        var legacyResult = CalculateCommon(DryerUnitType.ConveyorKiln,
+            wetMaterialMassFlowKgPerHour: input.WetMaterialMassFlowKgPerHour,
+            moistureInMassFraction: input.MoistureInMassFraction,
+            moistureOutMassFraction: input.MoistureOutMassFraction,
+            materialTempInC: input.MaterialTempInC,
+            materialTempOutC: input.MaterialTempOutC,
+            totalInputKJPerHour: input.FuelMassFlowKgPerHour * input.FuelLowerHeatingValueKJPerKg,
+            heatLossFraction: input.HeatLossFraction);
+
+        PopulateCompatibilityConveyorSections(legacyResult, input);
+        return EnsureAllFinite(legacyResult);
     }
 
     public static HeatBalanceResult Calculate(ChamberKilnInput input)
     {
+        ArgumentNullException.ThrowIfNull(input);
+
         if (input.DryMaterialMass <= 0)
         {
-            // Legacy / simple mode
-            double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
+            if (input.WetMaterialMassFlowKgPerHour <= 0)
+                throw new ArgumentException("Не переданы входные параметры расчёта камерной печи (dryMaterialMass или wetMaterialMassFlowKgPerHour).");
+
             var legacyResult = CalculateCommon(DryerUnitType.ChamberKiln,
-                wetMaterialMassFlowKgPerHour: wetFlow,
+                wetMaterialMassFlowKgPerHour: input.WetMaterialMassFlowKgPerHour,
                 moistureInMassFraction: input.MoistureInMassFraction,
                 moistureOutMassFraction: input.MoistureOutMassFraction,
                 materialTempInC: input.MaterialTempInC,
@@ -44,44 +53,54 @@ public static class HeatBalanceCalculations
 
             // Populate compatibility sections so React frontend doesn't throw null errors
             PopulateCompatibilityChamberSections(legacyResult, input);
-            return legacyResult;
+            return EnsureAllFinite(legacyResult);
         }
 
-        return CalculateDetailedChamber(input);
+        return EnsureAllFinite(CalculateDetailedChamber(input));
     }
 
     public static HeatBalanceResult Calculate(ElectricKilnInput input)
     {
-        if (input.MaterialParameters == null || 
-            input.ElectricalParameters == null || 
-            input.VentilationParameters == null || 
-            input.MaterialParameters.DryMass <= 0)
-        {
-            // Legacy / simple mode
-            var legacyResult = CalculateCommon(DryerUnitType.ElectricKiln,
-                wetMaterialMassFlowKgPerHour: input.WetMaterialMassFlowKgPerHour,
-                moistureInMassFraction: input.MoistureInMassFraction,
-                moistureOutMassFraction: input.MoistureOutMassFraction,
-                materialTempInC: input.MaterialTempInC,
-                materialTempOutC: input.MaterialTempOutC,
-                totalInputKJPerHour: input.ElectricPowerKw * 3600.0,
-                heatLossFraction: input.HeatLossFraction);
+        ArgumentNullException.ThrowIfNull(input);
 
-            PopulateCompatibilityElectricSections(legacyResult, input);
-            return legacyResult;
+        bool hasAnyDetailed = input.MaterialParameters != null || input.ElectricalParameters != null || input.VentilationParameters != null;
+        if (hasAnyDetailed)
+        {
+            if (input.MaterialParameters == null || input.ElectricalParameters == null || input.VentilationParameters == null)
+                throw new ArgumentException("Для детального расчёта электрической печи необходимо передать materialParameters, electricalParameters и ventilationParameters.");
+            if (input.MaterialParameters.DryMass <= 0)
+                throw new ArgumentException("Масса сухого материала (dryMass) должна быть больше 0.");
+
+            return EnsureAllFinite(CalculateDetailedElectric(input));
         }
 
-        return CalculateDetailedElectric(input);
+        if (input.WetMaterialMassFlowKgPerHour <= 0)
+            throw new ArgumentException("Не переданы входные параметры расчёта электрической печи.");
+
+        var legacyResult = CalculateCommon(DryerUnitType.ElectricKiln,
+            wetMaterialMassFlowKgPerHour: input.WetMaterialMassFlowKgPerHour,
+            moistureInMassFraction: input.MoistureInMassFraction,
+            moistureOutMassFraction: input.MoistureOutMassFraction,
+            materialTempInC: input.MaterialTempInC,
+            materialTempOutC: input.MaterialTempOutC,
+            totalInputKJPerHour: input.ElectricPowerKw * 3600.0,
+            heatLossFraction: input.HeatLossFraction);
+
+        PopulateCompatibilityElectricSections(legacyResult, input);
+        return EnsureAllFinite(legacyResult);
     }
 
     public static HeatBalanceResult Calculate(DrumDryerInput input)
     {
+        ArgumentNullException.ThrowIfNull(input);
+
         if (input.DryMaterialMass <= 0)
         {
-            // Legacy / simple mode
-            double wetFlow = input.WetMaterialMassFlowKgPerHour > 0 ? input.WetMaterialMassFlowKgPerHour : 1000.0;
+            if (input.WetMaterialMassFlowKgPerHour <= 0)
+                throw new ArgumentException("Не переданы входные параметры расчёта сушильного барабана (dryMaterialMass или wetMaterialMassFlowKgPerHour).");
+
             var legacyResult = CalculateCommon(DryerUnitType.DrumDryer,
-                wetMaterialMassFlowKgPerHour: wetFlow,
+                wetMaterialMassFlowKgPerHour: input.WetMaterialMassFlowKgPerHour,
                 moistureInMassFraction: input.MoistureInMassFraction,
                 moistureOutMassFraction: input.MoistureOutMassFraction,
                 materialTempInC: input.MaterialTempInC,
@@ -90,10 +109,10 @@ public static class HeatBalanceCalculations
                 heatLossFraction: input.HeatLossFraction);
 
             PopulateCompatibilityDrumSections(legacyResult, input);
-            return legacyResult;
+            return EnsureAllFinite(legacyResult);
         }
 
-        return CalculateDetailedDrum(input);
+        return EnsureAllFinite(CalculateDetailedDrum(input));
     }
 
     private static HeatBalanceResult CalculateCommon(
@@ -106,12 +125,13 @@ public static class HeatBalanceCalculations
         double totalInputKJPerHour,
         double heatLossFraction)
     {
-        if (wetMaterialMassFlowKgPerHour <= 0) throw new ArgumentOutOfRangeException(nameof(wetMaterialMassFlowKgPerHour));
-        if (moistureInMassFraction < 0 || moistureInMassFraction >= 1) throw new ArgumentOutOfRangeException(nameof(moistureInMassFraction));
-        if (moistureOutMassFraction < 0 || moistureOutMassFraction >= 1) throw new ArgumentOutOfRangeException(nameof(moistureOutMassFraction));
+        if (!double.IsFinite(wetMaterialMassFlowKgPerHour) || wetMaterialMassFlowKgPerHour <= 0) throw new ArgumentOutOfRangeException(nameof(wetMaterialMassFlowKgPerHour));
+        if (!double.IsFinite(moistureInMassFraction) || moistureInMassFraction < 0 || moistureInMassFraction >= 1) throw new ArgumentOutOfRangeException(nameof(moistureInMassFraction));
+        if (!double.IsFinite(moistureOutMassFraction) || moistureOutMassFraction < 0 || moistureOutMassFraction >= 1) throw new ArgumentOutOfRangeException(nameof(moistureOutMassFraction));
         if (moistureOutMassFraction > moistureInMassFraction) throw new ArgumentException("Конечная влажность не может быть больше начальной.");
-        if (totalInputKJPerHour < 0) throw new ArgumentOutOfRangeException(nameof(totalInputKJPerHour));
-        if (heatLossFraction < 0 || heatLossFraction > 1) throw new ArgumentOutOfRangeException(nameof(heatLossFraction));
+        if (!double.IsFinite(materialTempInC) || !double.IsFinite(materialTempOutC)) throw new ArgumentException("Температуры материала должны быть конечными числами.");
+        if (!double.IsFinite(totalInputKJPerHour) || totalInputKJPerHour < 0) throw new ArgumentOutOfRangeException(nameof(totalInputKJPerHour));
+        if (!double.IsFinite(heatLossFraction) || heatLossFraction < 0 || heatLossFraction > 1) throw new ArgumentOutOfRangeException(nameof(heatLossFraction));
 
         // Конвенции: влажность задаётся на "влажной основе" (масса воды / масса мокрого материала).
         const double CpDryKJPerKgK = 1.3;     // условная теплоёмкость сухого вещества
@@ -187,9 +207,10 @@ public static class HeatBalanceCalculations
 
 private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input)
     {
-        double G_sm = input.DryMaterialMass > 0 ? input.DryMaterialMass : 10000;
-        double W1 = input.InitialMoisture > 0 ? input.InitialMoisture : 8;
-        double W2 = input.FinalMoisture > 0 ? input.FinalMoisture : 2;
+        double G_sm = input.DryMaterialMass;
+        double W1 = input.InitialMoisture;
+        double W2 = input.FinalMoisture;
+        ValidateMoisturePercent(W1, W2);
         double t_m_nach = input.InitialMaterialTemp;
         double alpha = input.AirFlowCoefficient > 0 ? input.AirFlowCoefficient : 1.15;
         double M_telega = input.CartAndFurnaceMass;
@@ -263,15 +284,17 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
 
         double Z = 1.0 + 0.5 * (0.155 * 2.0 / (D / 2.0) - 1.0);
         double K_coef = -0.001 * (0.5 * (i8 + i9)) + 1.3;
+        if (System.Math.Abs(K_coef) < 1e-6)
+            throw new ArgumentException("Некорректный температурный график камерной печи (вырожденный коэффициент K).");
         double i0 = (513.0 + Z * ((6.7851 * System.Math.Pow(Vco2, 0.6906)) - (6.7851 * System.Math.Pow(Vh2o, 0.6906)))) / K_coef;
         double t0 = i0 / 1.4;
         double i_temp_comb = 3299.42;
         double I_ph = i_temp_comb * 0.9;
-        double X_v = (I_ph - i0) / (i0 - 25.0);
+        double X_v = System.Math.Abs(i0 - 25.0) > 1e-6 ? (I_ph - i0) / (i0 - 25.0) : 0.0;
 
         double t_out_gases = j10;
-        double enthalpy_gases = System.Math.Pow(t_out_gases / 6.7851, 1.0 / 0.6906);
-        double enthalpy_air = 1.0286 * System.Math.Pow(t_2_sr, 1.0501);
+        double enthalpy_gases = t_out_gases > 0 ? System.Math.Pow(t_out_gases / 6.7851, 1.0 / 0.6906) : 0.0;
+        double enthalpy_air = t_2_sr > 0 ? 1.0286 * System.Math.Pow(t_2_sr, 1.0501) : 0.0;
         double q2 = (enthalpy_air + 1.3 * (enthalpy_gases - 25.0)) * Va;
 
         double Q2_temp = q2 * tau_sush;
@@ -281,7 +304,9 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         double t2_prime = 8.33 * (-(8.0 - 0.06 * t_vozd) + System.Math.Sqrt(System.Math.Pow(8.0 - 0.06 * t_vozd, 2) + 0.24 * (700.0 + 8.0 * t_vozd)));
         double lambda = 0.41 + 0.00035 * ((t_sr + t2_prime) / 2.0);
         double S = lambda * (t_sr - t2_prime) / (0.8 * 700.0);
-        double Q5_st = 0.01 * lambda * (t_sr - t2_prime) * 0.5 * (F_vnu + F_vne) * tau_sush / S;
+        double Q5_st = System.Math.Abs(S) > 1e-9
+            ? 0.01 * lambda * (t_sr - t2_prime) * 0.5 * (F_vnu + F_vne) * tau_sush / S
+            : 0.0;
         double lambda_k = 0.508 + 0.00035 * 0.5 * (t_1_sr + 295.0);
         double lambda_z = 0.077 + 0.000279 * 0.5 * (t2_prime + 295.0);
         double lambda_S_sv = 1.0 / (S_kirp / lambda_k + S_zasyp / lambda_z);
@@ -301,13 +326,24 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         double dt_sr_3 = 0.8 * (t_sr_2 - t_sr_nach);
         double dt_sr_poln = t_sr_1 - t_sr_nach;
         double lambda1 = 0.41 + 0.00035 * (dt_sr_12 + t_sr_nach);
-        double tau_prime = (tau_pod + tau_vyd) * System.Math.Pow(dt_sr_12 / dt_sr_poln, 2);
-        double tau_double_prime = tau_ohl * System.Math.Pow(dt_sr_3 / dt_sr_poln, 2);
-        double Q6 = (1.7725 * System.Math.Sqrt(lambda1 * 920.0 * 1300.0 * tau_prime * tau_double_prime) * dt_sr_12 * (F_svo + F_dveri + F_vnu)) / ((System.Math.Sqrt(tau_prime) + System.Math.Sqrt(tau_double_prime)) * 1000.0);
+        double Q6 = 0.0;
+        if (System.Math.Abs(dt_sr_poln) > 1e-6 && lambda1 > 0)
+        {
+            double tau_prime = (tau_pod + tau_vyd) * System.Math.Pow(dt_sr_12 / dt_sr_poln, 2);
+            double tau_double_prime = tau_ohl * System.Math.Pow(dt_sr_3 / dt_sr_poln, 2);
+            double sqrtSum = System.Math.Sqrt(tau_prime) + System.Math.Sqrt(tau_double_prime);
+            if (sqrtSum > 1e-9)
+            {
+                Q6 = (1.7725 * System.Math.Sqrt(lambda1 * 920.0 * 1300.0 * tau_prime * tau_double_prime) * dt_sr_12 * (F_svo + F_dveri + F_vnu)) / (sqrtSum * 1000.0);
+            }
+        }
 
         double Qxh = lowerHeatValue * tau_sush + 1.01 * t_vozd * La;
         double numerator = Q1 + Q5_walls_and_pr + Q6;
         double denominator = Qxh - Q2_temp - Q3_temp - Q5_furnace_temp;
+        if (denominator <= 0 || numerator <= 0)
+            throw new ArgumentException("Тепловой баланс камерной печи не сходится при заданных параметрах (отрицательный или нулевой энергетический баланс).");
+
         double B = numerator / denominator;
         double totalFuelHeat = Qxh * B;
 
@@ -315,10 +351,12 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         double Q3 = Q3_temp * B;
         double Q5_furnace = Q5_furnace_temp * B;
         double totalHeatCalculated = Q1 + Q2 + Q3 + Q5_furnace + Q5_walls_and_pr + Q6;
+        if (totalHeatCalculated <= 0 || Q1 < 0)
+            throw new ArgumentException("Суммарный тепловой баланс или полезное тепло камерной печи неположительны.");
 
         double efficiency = Q1 / totalHeatCalculated;
         double removedMoisture = G_sm * (W_cm_nach - W_cm_kon) * 0.01;
-        double heatPerKgMoisture = totalHeatCalculated / removedMoisture;
+        double heatPerKgMoisture = removedMoisture > 0 ? totalHeatCalculated / removedMoisture : 0.0;
 
         var (theoreticalCombustionTemp, balanceCombustionTemp) = CalculateCombustionTemperatures(lowerHeatValue, alpha, Lo, Va, t_vozd);
 
@@ -379,12 +417,16 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         double Q2_tempRec = q2Rec * tau_sush;
         double QxhRec = lowerHeatValue * tau_sush + 1.01 * t_vozd * LaRec;
         double denominatorRec = QxhRec - Q2_tempRec - Q3_temp - Q5_furnace_temp;
+        if (denominatorRec <= 0)
+            throw new ArgumentException("Тепловой баланс камерной печи с рециркуляцией не сходится при заданных параметрах.");
         double BRec = numerator / denominatorRec;
         double totalFuelHeatRec = QxhRec * BRec;
         double Q2Rec = Q2_tempRec * BRec;
         double Q3Rec = Q3_temp * BRec;
         double Q5_furnaceRec = Q5_furnace_temp * BRec;
         double totalHeatCalculatedRec = Q1 + Q2Rec + Q3Rec + Q5_furnaceRec + Q5_walls_and_pr + Q6;
+        if (totalHeatCalculatedRec <= 0)
+            throw new ArgumentException("Суммарный тепловой баланс камерной печи с рециркуляцией неположителен.");
 
         var balanceRec = new HeatBalanceTableResult();
         balanceRec.Items = new List<HeatBalanceItem>
@@ -432,9 +474,10 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
 
     private static HeatBalanceResult CalculateDetailedDrum(DrumDryerInput input)
     {
-        double G_sm = input.DryMaterialMass > 0 ? input.DryMaterialMass : 8000;
-        double W1 = input.InitialMoisture > 0 ? input.InitialMoisture : 12;
-        double W2 = input.FinalMoisture >= 0 ? input.FinalMoisture : 2;
+        double G_sm = input.DryMaterialMass;
+        double W1 = input.InitialMoisture;
+        double W2 = input.FinalMoisture;
+        ValidateMoisturePercent(W1, W2);
         double t_m_nach = input.InitialMaterialTemp;
         double alpha = input.AirFlowCoefficient > 0 ? input.AirFlowCoefficient : 1.15;
         double t_vozd = input.AirTemperature;
@@ -461,6 +504,8 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         // Useful heat Q1: sensible heating of material + latent heat of evaporation (2257 kJ/kg)
         double c_mat = input.MaterialHeatCapacity > 0 ? input.MaterialHeatCapacity : 0.84;
         double Q1 = removedMoisture * 2257.0 + G_sm * c_mat * (t_sa_out - t_m_nach);
+        if (Q1 <= 0)
+            throw new ArgumentException("Полезное тепло сушильного барабана (Q1) должно быть положительным. Проверьте влажность и температуры.");
 
         // Combustion characteristics of natural gas
         double lowerHeatValue = 37222.40;
@@ -680,9 +725,10 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         var comb = input.CombustionParameters!;
         var geom = input.GeometryParameters;
 
-        double G_sm = mat.DryMass > 0 ? mat.DryMass : 1000.0;
-        double W1 = mat.InitialMoisture > 0 ? mat.InitialMoisture : 10.0;
-        double W2 = mat.FinalMoisture >= 0 ? mat.FinalMoisture : 2.0;
+        double G_sm = mat.DryMass;
+        double W1 = mat.InitialMoisture;
+        double W2 = mat.FinalMoisture;
+        ValidateMoisturePercent(W1, W2);
         double t1 = mat.InitialTemp;
         double t2 = mat.FinalTemp;
         double c_m = mat.HeatCapacity > 0 ? mat.HeatCapacity : 1.2;
@@ -723,7 +769,7 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         double i0 = Q_n_r / 50.0;
         double t0 = i0 / 1.4;
         double I_ph = Q_n_r * 0.9;
-        double X_v = (I_ph - i0) / (i0 - 25.0);
+        double X_v = System.Math.Abs(i0 - 25.0) > 1e-6 ? (I_ph - i0) / (i0 - 25.0) : 0.0;
 
         var fc = new FuelCombustionResult();
         fc.Aerodynamics.RelativeConsumption = new CombustionParameter(Z, "", "Z", "Относительный расход");
@@ -779,6 +825,10 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         {
             foreach (var s in geom.Surfaces)
             {
+                if (s is null)
+                    throw new ArgumentException("Элемент списка поверхностей geometryParameters.surfaces не может быть null.");
+                if (!double.IsFinite(s.Area) || s.Area < 0 || !double.IsFinite(s.HeatTransferCoefficient) || s.HeatTransferCoefficient < 0 || !double.IsFinite(s.TempDifference))
+                    throw new ArgumentException("Параметры поверхности (area, heatTransferCoefficient, tempDifference) некорректны.");
                 Q_pot += s.Area * s.HeatTransferCoefficient * s.TempDifference * 3.6;
             }
         }
@@ -796,10 +846,16 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         double c_g = 1.35 + 0.0001 * t_uh;
 
         // Fuel consumption B (m3/h)
-        double B = (Q_vl + Q_m + Q_tr + Q_pot) / (Q_prih - Va * c_g * t_uh);
-        if (B <= 0 || double.IsNaN(B) || double.IsInfinity(B))
+        double netFuelHeat = Q_prih - Va * c_g * t_uh;
+        double usefulAndLosses = Q_vl + Q_m + Q_tr + Q_pot;
+        if (netFuelHeat <= 0 || usefulAndLosses <= 0)
         {
-            B = 0.001; // fallback prevent divide by zero
+            throw new ArgumentException("Тепловой баланс конвейерной печи не сходится: теплота сгорания топлива недостаточна для покрытия потерь или полезное тепло неположительно.");
+        }
+        double B = usefulAndLosses / netFuelHeat;
+        if (B <= 0 || !double.IsFinite(B))
+        {
+            throw new ArgumentException("Расчётный расход топлива конвейерной печи некорректен.");
         }
 
         double totalHeatNoRec = B * Q_prih;
@@ -907,9 +963,10 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         var vent = input.VentilationParameters!;
         var geom = input.GeometryParameters;
 
-        double G_sm = mat.DryMass > 0 ? mat.DryMass : 1000.0;
-        double W1 = mat.InitialMoisture > 0 ? mat.InitialMoisture : 10.0;
-        double W2 = mat.FinalMoisture >= 0 ? mat.FinalMoisture : 2.0;
+        double G_sm = mat.DryMass;
+        double W1 = mat.InitialMoisture;
+        double W2 = mat.FinalMoisture;
+        ValidateMoisturePercent(W1, W2);
         double t1 = mat.InitialTemp;
         double t2 = mat.FinalTemp;
         double c_m = mat.HeatCapacity > 0 ? mat.HeatCapacity : 1.2;
@@ -941,6 +998,10 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         {
             foreach (var s in geom.Surfaces)
             {
+                if (s is null)
+                    throw new ArgumentException("Элемент списка поверхностей geometryParameters.surfaces не может быть null.");
+                if (!double.IsFinite(s.Area) || s.Area < 0 || !double.IsFinite(s.HeatTransferCoefficient) || s.HeatTransferCoefficient < 0 || !double.IsFinite(s.TempDifference))
+                    throw new ArgumentException("Параметры поверхности (area, heatTransferCoefficient, tempDifference) некорректны.");
                 Q_pot += s.Area * s.HeatTransferCoefficient * s.TempDifference * 3.6;
             }
         }
@@ -952,6 +1013,8 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         // 4. Discrepancy and Efficiency
         double Q_nev = Q_prih - (Q_m + Q_vl + Q_vent + Q_pot);
         double efficiencyPercent = Q_prih > 0 ? ((Q_m + Q_vl) / (P_el * 3600.0)) * 100.0 : 0.0;
+        if (efficiencyPercent < 0.0 || efficiencyPercent > 100.0)
+            throw new ArgumentException($"Физически невозможный энергетический баланс электрической печи (КПД = {efficiencyPercent:F1}%). Проверьте мощность и параметры материала.");
         double q_el = W_isp > 0 ? P_el / W_isp : 0.0;
 
         var components = new List<HeatBalanceComponent>
@@ -1026,6 +1089,75 @@ private static HeatBalanceResult CalculateDetailedChamber(ChamberKilnInput input
         summ.RemovedMoisture = new SummaryMetric(System.Math.Round(removedMoisture, 2), "кг/ч", "W_исп", "Масса испаренной влаги");
         summ.Productivity = new SummaryMetric(System.Math.Round(dryMass, 2), "кг/ч", "G_см", "Производительность по сухому материалу");
         res.Summary = summ;
+    }
+
+    private static void ValidateMoisturePercent(double w1, double w2)
+    {
+        if (!double.IsFinite(w1) || !double.IsFinite(w2))
+            throw new ArgumentException("Значения влажности должны быть конечными числами.");
+        if (w1 < 0.0 || w1 >= 100.0)
+            throw new ArgumentException("Начальная влажность должна быть в диапазоне [0, 100).");
+        if (w2 < 0.0 || w2 >= 100.0)
+            throw new ArgumentException("Конечная влажность должна быть в диапазоне [0, 100).");
+        if (w2 > w1)
+            throw new ArgumentException("Конечная влажность не может превышать начальную.");
+    }
+
+    private static HeatBalanceResult EnsureAllFinite(HeatBalanceResult result)
+    {
+        static void Check(double value, string name)
+        {
+            if (!double.IsFinite(value))
+                throw new ArgumentException($"Результат расчёта содержит некорректное нечисловое или бесконечное значение ({name}). Проверьте входные данные.");
+        }
+
+        Check(result.TotalInputKJPerHour, nameof(result.TotalInputKJPerHour));
+        Check(result.UsefulHeatKJPerHour, nameof(result.UsefulHeatKJPerHour));
+        Check(result.LossesKJPerHour, nameof(result.LossesKJPerHour));
+        Check(result.UnaccountedKJPerHour, nameof(result.UnaccountedKJPerHour));
+        Check(result.Efficiency, nameof(result.Efficiency));
+
+        foreach (var c in result.Components)
+            Check(c.ValueKJPerHour, c.Name);
+
+        static void CheckTable(HeatBalanceTableResult? table)
+        {
+            if (table is null) return;
+            Check(table.TotalHeat.Value, "TotalHeat");
+            foreach (var item in table.Items)
+            {
+                Check(item.Value, item.Key);
+                Check(item.Percent, $"{item.Key}%");
+            }
+        }
+
+        CheckTable(result.HeatBalanceNoRecirculation);
+        CheckTable(result.HeatBalanceWithRecirculation);
+
+        if (result.Summary is { } s)
+        {
+            if (s.Efficiency != null) Check(s.Efficiency.Value, "Summary.Efficiency");
+            if (s.FuelConsumption != null) Check(s.FuelConsumption.Value, "Summary.FuelConsumption");
+            if (s.TotalFuelHeat != null) Check(s.TotalFuelHeat.Value, "Summary.TotalFuelHeat");
+            if (s.HeatPerKgMoisture != null) Check(s.HeatPerKgMoisture.Value, "Summary.HeatPerKgMoisture");
+            if (s.RemovedMoisture != null) Check(s.RemovedMoisture.Value, "Summary.RemovedMoisture");
+            if (s.DrumVolume != null) Check(s.DrumVolume.Value, "Summary.DrumVolume");
+            if (s.Productivity != null) Check(s.Productivity.Value, "Summary.Productivity");
+        }
+
+        if (result.FuelCombustion is { } fc)
+        {
+            Check(fc.Aerodynamics.RelativeConsumption.Value, "Z");
+            Check(fc.Aerodynamics.ExitEnthalpy.Value, "i0");
+            Check(fc.Aerodynamics.ExitTemperature.Value, "t0");
+            Check(fc.Aerodynamics.FlueGasEnthalpy.Value, "Iph");
+            Check(fc.Aerodynamics.AirAmountToReduce.Value, "Xv");
+            Check(fc.CombustionHeat.LowerHeatValue.Value, "Qn");
+            Check(fc.CombustionHeat.TheoreticalCombustionTemp.Value, "Tth");
+            Check(fc.CombustionHeat.BalanceCombustionTemp.Value, "Tbal");
+        }
+
+        return result;
     }
 }
 

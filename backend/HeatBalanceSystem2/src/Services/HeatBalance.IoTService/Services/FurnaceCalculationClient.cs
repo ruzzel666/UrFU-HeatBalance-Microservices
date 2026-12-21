@@ -53,10 +53,19 @@ public sealed class FurnaceCalculationClient
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadAsStringAsync(linkedCts.Token);
+            if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                throw new IoTCalculationValidationException($"Ошибка валидации расчёта: {error}");
+            }
             throw new InvalidOperationException($"Furnace service error ({response.StatusCode}): {error}");
         }
 
         // Return the exact JSON string
         return await response.Content.ReadAsStringAsync(linkedCts.Token);
     }
+}
+
+public sealed class IoTCalculationValidationException : Exception
+{
+    public IoTCalculationValidationException(string message) : base(message) { }
 }

@@ -26,6 +26,7 @@ import {
   revokeOtherDevices,
   sendRevokeDevicesEmailCode,
 } from '../../../api/profileApi';
+import { getOrCreateDeviceId } from '../../../utils/deviceInfo';
 
 const { Text, Paragraph } = Typography;
 
@@ -45,7 +46,7 @@ export default function DevicesTab({ profile }) {
   const loadDevices = useCallback(async () => {
     setLoadingDevices(true);
     try {
-      const data = await getUserDevices();
+      const data = await getUserDevices(getOrCreateDeviceId());
       setDevices(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Failed to load devices:', err);
@@ -80,7 +81,7 @@ export default function DevicesTab({ profile }) {
           loadDevices();
         } catch (err) {
           console.error('Revoke device error:', err);
-          message.error(err.response?.data?.message || 'Не удалось отвязать устройство');
+          message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось отвязать устройство');
         }
       },
     });
@@ -101,7 +102,7 @@ export default function DevicesTab({ profile }) {
       setRevokeEmailCountdown(60);
     } catch (err) {
       console.error('Send revoke email code error:', err);
-      message.error(err.response?.data?.message || 'Не удалось отправить код');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось отправить код');
     } finally {
       setSendingRevokeEmailCode(false);
     }
@@ -110,23 +111,25 @@ export default function DevicesTab({ profile }) {
   const handleConfirmRevokeOtherDevices = async () => {
     setRevokingOthers(true);
     try {
-      const payload = {};
+      const payload = {
+        currentDeviceId: getOrCreateDeviceId(),
+      };
       if (profile?.twoFactorEnabled) {
-        payload.twoFactorCode = revokeCodeInput.trim();
-        payload.twoFactorMethod = revokeMethod;
+        payload.code = revokeCodeInput.trim();
+        payload.method = revokeMethod;
       } else {
         payload.password = revokePasswordInput;
       }
 
-      await revokeOtherDevices(payload);
-      message.success('Все остальные сессии успешно завершены!');
+      const res = await revokeOtherDevices(payload);
+      message.success(res?.message || 'Все остальные сессии успешно завершены!');
       setRevokeModalVisible(false);
       setRevokeCodeInput('');
       setRevokePasswordInput('');
       loadDevices();
     } catch (err) {
       console.error('Revoke other devices error:', err);
-      message.error(err.response?.data?.message || 'Не удалось завершить сессии');
+      message.error(err.response?.data?.error || err.response?.data?.message || 'Не удалось завершить сессии');
     } finally {
       setRevokingOthers(false);
     }

@@ -307,6 +307,7 @@ export default function DrumDryerResultsView({ data, inputData, onBack }) {
               <ResultsTable
                 items={activeBalance.items}
                 totalHeat={activeBalance.totalHeat}
+                furnaceType="drum"
               />
             </Col>
             <Col xs={24} xl={10}>

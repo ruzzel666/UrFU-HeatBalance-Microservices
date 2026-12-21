@@ -128,6 +128,11 @@ public sealed class FurnaceCalculationClient
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadAsStringAsync(linkedCts.Token);
+            if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                _logger.LogWarning("Furnace calculation validation failed (400): {Error}", error);
+                throw new CalculationValidationException(error);
+            }
             _logger.LogError("Furnace calculation failed ({StatusCode}): {Error}", response.StatusCode, error);
             throw new InvalidOperationException($"Furnace service error ({response.StatusCode}): {error}");
         }
@@ -135,6 +140,11 @@ public sealed class FurnaceCalculationClient
         var result = await response.Content.ReadFromJsonAsync<HeatBalanceResult>(JsonOptions, linkedCts.Token);
         return result ?? throw new InvalidOperationException("Calculation result was null.");
     }
+}
+
+public sealed class CalculationValidationException : Exception
+{
+    public CalculationValidationException(string message) : base(message) { }
 }
 
 public sealed class DatasetApiClient

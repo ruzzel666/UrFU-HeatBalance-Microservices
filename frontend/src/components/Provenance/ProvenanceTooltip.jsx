@@ -13,11 +13,12 @@ const { Text, Paragraph } = Typography;
 export default function ProvenanceTooltip({
   itemKey,
   itemName,
+  furnaceType,
   children,
   placement = 'top',
   showIcon = true,
 }) {
-  const meta = getProvenance(itemKey || itemName);
+  const meta = getProvenance(itemKey || itemName, furnaceType);
 
   if (!meta) {
     return children || <span>{itemName || itemKey}</span>;

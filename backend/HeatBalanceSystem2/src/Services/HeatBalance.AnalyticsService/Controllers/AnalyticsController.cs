@@ -27,14 +27,18 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] string? scope,
         [FromQuery] int? calculationType,
         [FromQuery] int? days,
-        CancellationToken ct)
+        [FromQuery] bool refresh = false,
+        CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
 
+        if (days.HasValue && (days.Value < 1 || days.Value > 36500))
+            return BadRequest(new { error = "Параметр days должен быть в диапазоне от 1 до 36500." });
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, refresh, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, days);
 
         return Ok(_engine.GetSummary(filtered));
@@ -46,14 +50,20 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] int? calculationType,
         [FromQuery] int? days,
         [FromQuery] int windowSize = 5,
+        [FromQuery] bool refresh = false,
         CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
 
+        if (windowSize < 1 || windowSize > 365)
+            return BadRequest(new { error = "Параметр windowSize должен быть в диапазоне от 1 до 365." });
+        if (days.HasValue && (days.Value < 1 || days.Value > 36500))
+            return BadRequest(new { error = "Параметр days должен быть в диапазоне от 1 до 36500." });
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, refresh, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, days);
 
         return Ok(_engine.GetEfficiencyTrend(filtered, windowSize));
@@ -64,14 +74,18 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] string? scope,
         [FromQuery] int? calculationType,
         [FromQuery] int? days,
-        CancellationToken ct)
+        [FromQuery] bool refresh = false,
+        CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
 
+        if (days.HasValue && (days.Value < 1 || days.Value > 36500))
+            return BadRequest(new { error = "Параметр days должен быть в диапазоне от 1 до 36500." });
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, refresh, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, days);
 
         return Ok(_engine.DetectAnomalies(filtered));
@@ -82,14 +96,18 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] string? scope,
         [FromQuery] int? calculationType,
         [FromQuery] double threshold = 15.0,
+        [FromQuery] bool refresh = false,
         CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
 
+        if (!double.IsFinite(threshold) || threshold < 0.0 || threshold > 100.0)
+            return BadRequest(new { error = "Параметр threshold должен быть конечным числом в диапазоне от 0 до 100." });
+
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, refresh, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, null);
 
         return Ok(_engine.GetDegradationForecast(filtered, threshold));
@@ -99,14 +117,15 @@ public sealed class AnalyticsController : ControllerBase
     public async Task<ActionResult<List<RecommendationDto>>> GetRecommendations(
         [FromQuery] string? scope,
         [FromQuery] int? calculationType,
-        CancellationToken ct)
+        [FromQuery] bool refresh = false,
+        CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
 
         var token = GetUserToken();
-        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, ct);
+        var allRecords = await _engine.FetchAllRecordsAsync(token, userId, refresh, ct);
         var filtered = FilterRecords(allRecords, scope, calculationType, null);
 
         return Ok(_engine.GenerateRecommendations(filtered));

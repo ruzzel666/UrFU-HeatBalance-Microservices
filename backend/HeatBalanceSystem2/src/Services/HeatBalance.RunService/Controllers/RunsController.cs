@@ -125,7 +125,23 @@ public sealed class RunsController : ControllerBase
         if (!CanAccessDataset(dataset, userId))
             return Forbid();
 
-        var result = await _furnaceClient.CalculateAsync(dataset, ct);
+        HeatBalance.Math.HeatBalanceResult result;
+        try
+        {
+            result = await _furnaceClient.CalculateAsync(dataset, ct);
+        }
+        catch (CalculationValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (Polly.CircuitBreaker.BrokenCircuitException)
+        {
+            return StatusCode(503, new { error = "Расчётный сервис временно недоступен. Повторите попытку через несколько секунд." });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(502, new { error = $"Ошибка при выполнении расчёта: {ex.Message}" });
+        }
         var run = new CalculationRunEntity
         {
             InputDataSetId = dataset.Id,

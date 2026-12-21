@@ -66,7 +66,7 @@ export default function DeviceModal({
           label="Имя устройства / Название датчика"
           rules={[{ required: true, message: 'Введите имя прибора!' }]}
         >
-          <Input placeholder="Например, Расходомер сушильного барабана №1" />
+          <Input maxLength={200} placeholder="Например, Расходомер сушильного барабана №1" />
         </Form.Item>
 
         <Form.Item

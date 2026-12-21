@@ -74,6 +74,10 @@ public sealed class DeviceGroupsController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest("Group name is required.");
 
+        var trimmedName = request.Name.Trim();
+        if (trimmedName.Length > 200)
+            return BadRequest("Group name cannot exceed 200 characters.");
+
         if (request.DatasetId == Guid.Empty)
             return BadRequest("Dataset ID is required.");
 
@@ -104,7 +108,7 @@ public sealed class DeviceGroupsController : ControllerBase
         {
             Id = Guid.NewGuid(),
             OwnerId = userId,
-            Name = request.Name,
+            Name = trimmedName,
             CalculationType = request.CalculationType,
             DatasetId = request.DatasetId,
             DeviceIds = request.DeviceIds ?? new List<Guid>(),
@@ -132,7 +136,12 @@ public sealed class DeviceGroupsController : ControllerBase
         }
 
         if (!string.IsNullOrWhiteSpace(request.Name))
-            group.Name = request.Name;
+        {
+            var trimmedName = request.Name.Trim();
+            if (trimmedName.Length > 200)
+                return BadRequest("Group name cannot exceed 200 characters.");
+            group.Name = trimmedName;
+        }
 
         if (request.DatasetId != Guid.Empty && request.DatasetId != group.DatasetId)
         {
@@ -334,13 +343,21 @@ public sealed class DeviceGroupsController : ControllerBase
 
             return Ok(log);
         }
+        catch (IoTCalculationValidationException ex)
+        {
+            _logger.LogWarning(ex, "Validation error during group calculation for group {GroupId}", group.Id);
+            log.Status = TelemetryStatus.CalculationError;
+            log.ErrorMessage = ex.Message;
+            await _dbContext.SaveChangesAsync(ct);
+            return BadRequest(new { error = ex.Message, log });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to execute group calculation for group {GroupId}", group.Id);
             log.Status = TelemetryStatus.CalculationError;
             log.ErrorMessage = ex.Message;
             await _dbContext.SaveChangesAsync(ct);
-            return StatusCode(500, log);
+            return StatusCode(500, new { error = ex.Message, log });
         }
     }
 
@@ -357,6 +374,7 @@ public sealed class DeviceGroupsController : ControllerBase
 
 public sealed class CreateDeviceGroupRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
     public string Name { get; set; } = string.Empty;
     public CalculationType CalculationType { get; set; }
     public Guid DatasetId { get; set; }
@@ -365,6 +383,7 @@ public sealed class CreateDeviceGroupRequest
 
 public sealed class UpdateDeviceGroupRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
     public string? Name { get; set; }
     public Guid DatasetId { get; set; }
     public List<Guid>? DeviceIds { get; set; }

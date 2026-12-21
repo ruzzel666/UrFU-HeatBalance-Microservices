@@ -370,19 +370,21 @@ public sealed class ExpertInferenceEngine
             ThresholdValue = alphaThreshold
         });
 
-        // D04 (Узел 903): deltaAlpha < threshold (0.85)
+        // D04 (Узел 903): deltaAlpha < threshold (0.85) — не применяется к электропечам / косвенному нагреву
         var d04Rule = rules.GetValueOrDefault("D04");
         var deltaThreshold = d04Rule?.ThresholdValue ?? 0.85;
         var d04Enabled = d04Rule?.IsEnabled ?? true;
-        bool d04Valid = !d04Enabled || req.DeltaAlpha < deltaThreshold;
+        bool d04Valid = !d04Enabled || isIndirectElectricOrSteam || req.DeltaAlpha < deltaThreshold;
         checks.Add(new VerificationCheckDto
         {
             RuleCode = "D04",
             NodeCode = "903",
             Status = d04Valid ? "OK" : MapSeverity(d04Rule?.Severity, "ERROR"),
-            Message = d04Valid
-                ? $"Доля рециркуляции Δα < {deltaThreshold:0.##} (устойчивое горение факела)"
-                : $"ОШИБКА [D04, Узел 903]: доля рециркуляции Δα >= {deltaThreshold:0.##} (срыв факела в топке)",
+            Message = isIndirectElectricOrSteam
+                ? "Для косвенного/электронагрева контроль срыва факела не требуется"
+                : d04Valid
+                    ? $"Доля рециркуляции Δα < {deltaThreshold:0.##} (устойчивое горение факела)"
+                    : $"ОШИБКА [D04, Узел 903]: доля рециркуляции Δα >= {deltaThreshold:0.##} (срыв факела в топке)",
             ObservedValue = $"Δα={req.DeltaAlpha:0.##}",
             ThresholdValue = deltaThreshold
         });

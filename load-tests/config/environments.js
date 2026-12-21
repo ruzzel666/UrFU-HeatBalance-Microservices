@@ -33,5 +33,8 @@ export function getBaseUrl() {
 }
 
 export function getRunServiceSecret() {
-  return __ENV.RUN_SERVICE_SECRET || 'run-service-secret-dev';
+  if (!__ENV.RUN_SERVICE_SECRET) {
+    throw new Error('RUN_SERVICE_SECRET environment variable is required for k6 tests.');
+  }
+  return __ENV.RUN_SERVICE_SECRET;
 }

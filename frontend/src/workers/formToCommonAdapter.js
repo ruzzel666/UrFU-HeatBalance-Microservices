@@ -98,7 +98,7 @@ export function adaptFormToCommonInput(unitType, formValues = {}) {
   }
 
   // 4. Heat loss fraction (0..1)
-  let heatLoss = 0.15;
+  let heatLoss = unitType === DryerUnitType.ElectricKiln ? 0.10 : 0.15;
   if (formValues.heatLossFraction !== undefined) {
     const val = Number(formValues.heatLossFraction);
     heatLoss = val > 1 ? val / 100.0 : val;
@@ -113,7 +113,7 @@ export function adaptFormToCommonInput(unitType, formValues = {}) {
   if (formValues.totalInputKJPerHour && Number(formValues.totalInputKJPerHour) > 0) {
     totalInput = Number(formValues.totalInputKJPerHour);
   } else if (unitType === DryerUnitType.ElectricKiln) {
-    // Electric kiln: Power in kW * 3600 kJ/kWh
+    // Electric kiln: Power in kW * 3600 kJ/kWh * heater efficiency
     const kw = Number(
       formValues.electricPowerKw ||
       formValues.electricPower ||
@@ -129,13 +129,28 @@ export function adaptFormToCommonInput(unitType, formValues = {}) {
       comb.lowerHeatValue ||
       PHYSICAL_CONSTANTS.NaturalGasLHV
     );
-    const fuelFlow = Number(
+    const explicitFuelFlow = Number(
       formValues.fuelMassFlowKgPerHour ||
       formValues.fuelConsumption ||
       comb.fuelConsumption ||
-      25.0
+      0
     );
-    totalInput = Math.max(0.001, fuelFlow) * Math.max(1000.0, lhv);
+    if (explicitFuelFlow > 0) {
+      totalInput = explicitFuelFlow * Math.max(1000.0, lhv);
+    } else {
+      // Estimate fuel energy input from useful drying load so detailed forms without explicit fuel flow
+      // do not trigger false "energy imbalance" errors in live preview.
+      const mDry = wetFlow * (1.0 - wIn);
+      const mWaterIn = wetFlow * wIn;
+      const mWaterOut = mDry * (wOut / (1.0 - wOut));
+      const mEvap = Math.max(0.0, mWaterIn - mWaterOut);
+      const estUseful =
+        mDry * PHYSICAL_CONSTANTS.CpDryKJPerKgK * (tOut - tIn) +
+        mEvap * PHYSICAL_CONSTANTS.CpWaterKJPerKgK * Math.max(0.0, 100.0 - tIn) +
+        mEvap * PHYSICAL_CONSTANTS.LatentKJPerKg;
+      const typicalEff = unitType === DryerUnitType.DrumDryer ? 0.25 : 0.35;
+      totalInput = Math.max(estUseful / typicalEff, 25.0 * Math.max(1000.0, lhv));
+    }
   }
 
   return {

@@ -26,7 +26,7 @@ flowchart TD
     end
 
     Sensors -->|Токовые петли 4-20 мА, Pt100, RS-485| PLC
-    PLC -->|Modbus TCP / OPC UA (IEC 62541)| Gateway
+    PLC -->|"Modbus TCP / OPC UA (IEC 62541)"| Gateway
     Gateway -->|HTTPS POST / TLS 1.3 / Port 443| Proxy
     Proxy --> IoTService
     IoTService --> Bus

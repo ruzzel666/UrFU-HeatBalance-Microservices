@@ -81,7 +81,15 @@ public sealed class ProfileController : ControllerBase
         if (user is null)
             return NotFound();
 
-        user.DisplayName = dto.DisplayName;
+        var displayName = dto.DisplayName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(displayName))
+            return BadRequest(new { error = "Отображаемое имя не может быть пустым." });
+        if (displayName.Length > 100)
+            return BadRequest(new { error = "Отображаемое имя не может превышать 100 символов." });
+        if (displayName.Any(c => char.IsControl(c) || c == '<' || c == '>'))
+            return BadRequest(new { error = "Отображаемое имя содержит недопустимые символы." });
+
+        user.DisplayName = displayName;
         var result = await _userManager.UpdateAsync(user);
 
         if (!result.Succeeded)
@@ -861,6 +869,7 @@ public sealed class ProfileController : ControllerBase
 public sealed class UpdateProfileDto
 {
     [Required(ErrorMessage = "Отображаемое имя обязательно.")]
+    [StringLength(100, MinimumLength = 1, ErrorMessage = "Отображаемое имя должно содержать от 1 до 100 символов.")]
     public string DisplayName { get; set; } = string.Empty;
 }
 

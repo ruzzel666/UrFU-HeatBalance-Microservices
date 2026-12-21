@@ -104,12 +104,16 @@ pipeline {
                     elif [ -f .env ]; then
                         echo "Using existing workspace .env..."
                     else
-                        echo "WARNING: /var/lib/jenkins/app-config/.env not found! Creating default .env template..."
+                        echo "WARNING: /var/lib/jenkins/app-config/.env not found! Generating cryptographically random secrets..."
                         cp .env.example /var/lib/jenkins/app-config/.env
-                        sed -i 's/generate_a_secure_db_password_here/hb_secure_pass_2026/g' /var/lib/jenkins/app-config/.env
-                        sed -i 's/Generate_A_Strong_Admin_Password_123!/Admin123$/g' /var/lib/jenkins/app-config/.env
-                        sed -i 's/generate_random_m2m_secret_token_here/run-service-secret-dev/g' /var/lib/jenkins/app-config/.env
+                        GEN_DB_PASS="$(openssl rand -hex 24)"
+                        GEN_ADMIN_PASS="HbAdm!$(openssl rand -hex 12)"
+                        GEN_M2M_SECRET="$(openssl rand -hex 32)"
+                        sed -i "s/generate_a_secure_db_password_here/${GEN_DB_PASS}/g" /var/lib/jenkins/app-config/.env
+                        sed -i "s/Generate_A_Strong_Admin_Password_123!/${GEN_ADMIN_PASS}/g" /var/lib/jenkins/app-config/.env
+                        sed -i "s/generate_random_m2m_secret_token_here/${GEN_M2M_SECRET}/g" /var/lib/jenkins/app-config/.env
                         sed -i 's/put_your_secure_smtp_app_password_here//g' /var/lib/jenkins/app-config/.env
+                        chmod 600 /var/lib/jenkins/app-config/.env
                         cp /var/lib/jenkins/app-config/.env .env
                     fi
                 '''
@@ -145,11 +149,14 @@ pipeline {
                 
                 echo 'Running automated k6 smoke test suite against microservices stack...'
                 sh '''
+                    set -a
+                    [ -f .env ] && . ./.env
+                    set +a
                     chmod -R a+rX load-tests
                     docker run --rm \
                         --network urfu-heatbalance-microservices_default \
                         -e BASE_URL=http://gateway:8080 \
-                        -e RUN_SERVICE_SECRET="${RUN_SERVICE_SECRET:-run-service-secret-dev}" \
+                        -e RUN_SERVICE_SECRET="${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}" \
                         -v "$(pwd)/load-tests:/scripts:ro" \
                         grafana/k6:latest run /scripts/scenarios/smoke.js
                 '''

@@ -110,14 +110,14 @@ export default function DeviceGroupsTab({
               cancelText="Отмена"
               okButtonProps={{ danger: true }}
             >
-              <Tooltip title="Удалить группу">
-                <Button
-                  type="primary"
-                  danger
-                  size="small"
-                  icon={<DeleteOutlined />}
-                />
-              </Tooltip>
+              <Button
+                type="primary"
+                danger
+                size="small"
+                icon={<DeleteOutlined />}
+                title="Удалить группу"
+                aria-label="Удалить группу"
+              />
             </Popconfirm>
           </Space>
         </Space>

@@ -28,7 +28,7 @@ export default function UnitsConfigTab() {
     preset,
     setUnit,
     applyPreset,
-    resetUnitsToDefaults,
+    resetToDefaults,
     convertFromCanonical,
     getLabel,
   } = useUnits();
@@ -101,7 +101,7 @@ export default function UnitsConfigTab() {
             extra={
               <Button
                 icon={<ReloadOutlined />}
-                onClick={resetUnitsToDefaults}
+                onClick={resetToDefaults}
                 size="middle"
               >
                 Сбросить к канонической СИ

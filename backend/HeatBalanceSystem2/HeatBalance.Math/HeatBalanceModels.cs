@@ -15,10 +15,10 @@ public sealed class ConveyorMaterialParameters
     [Range(0.01, 1000000.0)]
     public double DryMass { get; set; } = 1000;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double InitialMoisture { get; set; } = 10;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double FinalMoisture { get; set; } = 2;
 
     [Range(-50.0, 1500.0)]
@@ -64,8 +64,14 @@ public sealed class ConveyorCombustionParameters
 public sealed class ConveyorGeometrySurface
 {
     public string Name { get; set; } = string.Empty;
+
+    [Range(0.0, 1000000.0)]
     public double Area { get; set; }
+
+    [Range(0.0, 1000000.0)]
     public double HeatTransferCoefficient { get; set; }
+
+    [Range(-1000.0, 5000.0)]
     public double TempDifference { get; set; }
 }
 
@@ -77,25 +83,28 @@ public sealed class ConveyorGeometryParameters
 public sealed class ConveyorKilnInput
 {
     // Legacy properties for backward compatibility
-    [Range(0.0001, double.MaxValue)]
-    public double WetMaterialMassFlowKgPerHour { get; set; } = 1000;
+    [Range(0.0, 1000000000.0)]
+    public double WetMaterialMassFlowKgPerHour { get; set; }
 
     [Range(0.0, 0.9999)]
-    public double MoistureInMassFraction { get; set; } = 0.1;
+    public double MoistureInMassFraction { get; set; }
 
     [Range(0.0, 0.9999)]
-    public double MoistureOutMassFraction { get; set; } = 0.02;
+    public double MoistureOutMassFraction { get; set; }
 
+    [Range(-273.15, 3000.0)]
     public double MaterialTempInC { get; set; } = 15;
+
+    [Range(-273.15, 3000.0)]
     public double MaterialTempOutC { get; set; } = 90;
 
     [Range(0.0, 1.0)]
     public double HeatLossFraction { get; set; } = 0.15;
 
-    [Range(0.0001, double.MaxValue)]
+    [Range(0.0001, 1000000000.0)]
     public double FuelLowerHeatingValueKJPerKg { get; set; } = 42000;
 
-    [Range(0.0, double.MaxValue)]
+    [Range(0.0, 1000000000.0)]
     public double FuelMassFlowKgPerHour { get; set; }
 
     // Detailed structured properties based on the spec
@@ -108,15 +117,21 @@ public sealed class ConveyorKilnInput
 public sealed class TempScheduleItem
 {
     public int Period { get; set; }
+
+    [Range(-273.15, 3000.0)]
     public double TStart { get; set; }
+
+    [Range(-273.15, 3000.0)]
     public double TMid { get; set; }
+
+    [Range(-273.15, 3000.0)]
     public double TEnd { get; set; }
 }
 
 public sealed class ChamberKilnInput
 {
     // Legacy properties for Compatibility with ProductWebApp pages
-    [Range(0.0, double.MaxValue)]
+    [Range(0.0, 1000000000.0)]
     public double WetMaterialMassFlowKgPerHour { get; set; }
 
     [Range(0.0, 0.9999)]
@@ -125,26 +140,29 @@ public sealed class ChamberKilnInput
     [Range(0.0, 0.9999)]
     public double MoistureOutMassFraction { get; set; }
 
+    [Range(-273.15, 3000.0)]
     public double MaterialTempInC { get; set; }
+
+    [Range(-273.15, 3000.0)]
     public double MaterialTempOutC { get; set; }
 
     [Range(0.0, 1.0)]
     public double HeatLossFraction { get; set; } = 0.2;
 
-    [Range(0.0001, double.MaxValue)]
+    [Range(0.0001, 1000000000.0)]
     public double FuelLowerHeatingValueKJPerKg { get; set; } = 42000;
 
-    [Range(0.0, double.MaxValue)]
+    [Range(0.0, 1000000000.0)]
     public double FuelMassFlowKgPerHour { get; set; }
 
     // React detailed form properties
     [Range(0.0, 1000000.0)]
     public double DryMaterialMass { get; set; } = 0;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double InitialMoisture { get; set; } = 0;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double FinalMoisture { get; set; } = 0;
 
     [Range(-50.0, 1500.0)]
@@ -217,10 +235,10 @@ public sealed class ElectricMaterialParameters
     [Range(0.01, 1000000.0)]
     public double DryMass { get; set; } = 1000;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double InitialMoisture { get; set; } = 10;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double FinalMoisture { get; set; } = 2;
 
     [Range(-50.0, 1500.0)]
@@ -260,8 +278,14 @@ public sealed class ElectricVentilationParameters
 public sealed class ElectricGeometrySurface
 {
     public string Name { get; set; } = string.Empty;
+
+    [Range(0.0, 1000000.0)]
     public double Area { get; set; }
+
+    [Range(0.0, 1000000.0)]
     public double HeatTransferCoefficient { get; set; }
+
+    [Range(-1000.0, 5000.0)]
     public double TempDifference { get; set; }
 }
 
@@ -272,23 +296,26 @@ public sealed class ElectricGeometryParameters
 
 public sealed class ElectricKilnInput
 {
-    [Range(0.0001, double.MaxValue)]
-    public double WetMaterialMassFlowKgPerHour { get; set; } = 1000;
+    [Range(0.0, 1000000000.0)]
+    public double WetMaterialMassFlowKgPerHour { get; set; }
 
     [Range(0.0, 0.9999)]
-    public double MoistureInMassFraction { get; set; } = 0.1;
+    public double MoistureInMassFraction { get; set; }
 
     [Range(0.0, 0.9999)]
-    public double MoistureOutMassFraction { get; set; } = 0.02;
+    public double MoistureOutMassFraction { get; set; }
 
+    [Range(-273.15, 3000.0)]
     public double MaterialTempInC { get; set; } = 15;
+
+    [Range(-273.15, 3000.0)]
     public double MaterialTempOutC { get; set; } = 90;
 
     [Range(0.0, 1.0)]
     public double HeatLossFraction { get; set; } = 0.1;
 
-    [Range(0.0, double.MaxValue)]
-    public double ElectricPowerKw { get; set; } = 100;
+    [Range(0.0, 1000000000.0)]
+    public double ElectricPowerKw { get; set; }
 
     // Detailed structured properties based on the spec
     public ElectricMaterialParameters? MaterialParameters { get; set; }
@@ -300,7 +327,7 @@ public sealed class ElectricKilnInput
 public sealed class DrumDryerInput
 {
     // Legacy properties for Compatibility
-    [Range(0.0, double.MaxValue)]
+    [Range(0.0, 1000000000.0)]
     public double WetMaterialMassFlowKgPerHour { get; set; }
 
     [Range(0.0, 0.9999)]
@@ -309,26 +336,29 @@ public sealed class DrumDryerInput
     [Range(0.0, 0.9999)]
     public double MoistureOutMassFraction { get; set; }
 
+    [Range(-273.15, 3000.0)]
     public double MaterialTempInC { get; set; }
+
+    [Range(-273.15, 3000.0)]
     public double MaterialTempOutC { get; set; }
 
     [Range(0.0, 1.0)]
     public double HeatLossFraction { get; set; } = 0.18;
 
-    [Range(0.0001, double.MaxValue)]
+    [Range(0.0001, 1000000000.0)]
     public double FuelLowerHeatingValueKJPerKg { get; set; } = 42000;
 
-    [Range(0.0, double.MaxValue)]
+    [Range(0.0, 1000000000.0)]
     public double FuelMassFlowKgPerHour { get; set; }
 
     // React detailed form properties
     [Range(0.0, 1000000.0)]
     public double DryMaterialMass { get; set; } = 0;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double InitialMoisture { get; set; } = 0;
 
-    [Range(0.0, 100.0)]
+    [Range(0.0, 99.9)]
     public double FinalMoisture { get; set; } = 0;
 
     [Range(-50.0, 1500.0)]

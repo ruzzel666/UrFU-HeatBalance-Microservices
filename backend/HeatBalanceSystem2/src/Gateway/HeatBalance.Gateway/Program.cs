@@ -1,6 +1,7 @@
 using HeatBalance.ServiceDefaults;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddHeatBalanceSerilog("Gateway");
+builder.Services.AddHeatBalanceDataProtection("HeatBalance.Gateway");
 
 builder.Services.AddCors(options =>
 {

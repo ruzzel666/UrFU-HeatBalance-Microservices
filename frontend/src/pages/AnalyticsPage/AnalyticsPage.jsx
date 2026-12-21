@@ -49,6 +49,7 @@ const { Title, Paragraph, Text } = Typography;
 export default function AnalyticsPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [scope, setScope] = useState('all');
   const [days, setDays] = useState(0);
 
@@ -59,10 +60,15 @@ export default function AnalyticsPage() {
   const [degradation, setDegradation] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
 
-  const loadAnalytics = useCallback(async () => {
+  const loadAnalytics = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setError(null);
     try {
-      const params = { scope, days: days > 0 ? days : undefined };
+      const params = {
+        scope,
+        days: days > 0 ? days : undefined,
+        ...(forceRefresh ? { refresh: true } : {}),
+      };
       const [sumRes, trendRes, anomRes, degRes, recRes] = await Promise.all([
         getAnalyticsSummary(params),
         getEfficiencyTrend(params),
@@ -78,13 +84,14 @@ export default function AnalyticsPage() {
       setRecommendations(recRes || []);
     } catch (e) {
       console.error('Failed to load analytics:', e);
+      setError(e?.response?.data?.error || e?.message || 'Не удалось загрузить данные аналитики.');
     } finally {
       setLoading(false);
     }
   }, [scope, days]);
 
   useEffect(() => {
-    loadAnalytics();
+    loadAnalytics(false);
   }, [loadAnalytics]);
 
   const getTrendIcon = (trend) => {
@@ -205,11 +212,26 @@ export default function AnalyticsPage() {
               { label: 'За 7 дней', value: 7 }
             ]}
           />
-          <Button icon={<ReloadOutlined />} onClick={loadAnalytics} loading={loading}>
+          <Button icon={<ReloadOutlined />} onClick={() => loadAnalytics(true)} loading={loading}>
             Обновить
           </Button>
         </Space>
       </div>
+
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          message="Ошибка загрузки аналитики"
+          description={error}
+          style={{ marginBottom: 20 }}
+          action={
+            <Button size="small" onClick={() => loadAnalytics(true)}>
+              Повторить
+            </Button>
+          }
+        />
+      )}
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: '80px 0' }}>

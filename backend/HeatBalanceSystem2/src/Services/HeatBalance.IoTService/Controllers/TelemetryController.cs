@@ -38,6 +38,9 @@ public sealed class TelemetryController : ControllerBase
         if (device is null)
             return Unauthorized("Invalid device access token.");
 
+        if (payload.ValueKind != JsonValueKind.Object)
+            return BadRequest(new { error = "Telemetry payload must be a JSON object." });
+
         var rawJson = payload.GetRawText();
         var log = new TelemetryLog
         {

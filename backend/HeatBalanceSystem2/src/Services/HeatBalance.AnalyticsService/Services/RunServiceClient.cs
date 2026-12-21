@@ -24,8 +24,11 @@ public sealed class RunServiceClient
         _logger = logger;
     }
 
+    public bool LastFetchSucceeded { get; private set; } = true;
+
     public async Task<List<CalculationRunDto>> GetAllRunsAsync(string userToken, CancellationToken ct = default)
     {
+        LastFetchSucceeded = false;
         var baseUrl = _configuration["Services:RunService"] ?? "http://127.0.0.1:5200";
         var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(15);
@@ -47,6 +50,7 @@ public sealed class RunServiceClient
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
 
             var result = await client.GetFromJsonAsync<List<CalculationRunDto>>($"{baseUrl.TrimEnd('/')}/api/v1/runs", linkedCts.Token);
+            LastFetchSucceeded = true;
             return result ?? new List<CalculationRunDto>();
         }
         catch (Exception ex)

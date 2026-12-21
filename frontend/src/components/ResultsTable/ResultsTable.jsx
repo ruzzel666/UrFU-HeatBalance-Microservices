@@ -9,14 +9,14 @@ const { Text } = Typography;
  * Универсальная таблица результатов теплового баланса.
  * @param {{ items: Array<{key, label, value, percent, unit}>, totalHeat: {value, unit, label} }} props
  */
-function ResultsTable({ items, totalHeat }) {
+function ResultsTable({ items, totalHeat, furnaceType }) {
   const columns = [
     {
       title: 'Статья баланса',
       dataIndex: 'label',
       key: 'label',
       render: (text, record) => (
-        <ProvenanceTooltip itemKey={record?.key || text} itemName={text}>
+        <ProvenanceTooltip itemKey={record?.key || text} itemName={text} furnaceType={furnaceType}>
           <Text strong={false}>{text}</Text>
         </ProvenanceTooltip>
       ),
@@ -58,7 +58,7 @@ function ResultsTable({ items, totalHeat }) {
     <Table.Summary fixed>
       <Table.Summary.Row className="summary-row">
         <Table.Summary.Cell index={0}>
-          <ProvenanceTooltip itemKey={totalHeat?.key || totalHeat?.label} itemName={totalHeat?.label}>
+          <ProvenanceTooltip itemKey={totalHeat?.key || totalHeat?.label} itemName={totalHeat?.label} furnaceType={furnaceType}>
             <Text strong>{totalHeat?.label}</Text>
           </ProvenanceTooltip>
         </Table.Summary.Cell>

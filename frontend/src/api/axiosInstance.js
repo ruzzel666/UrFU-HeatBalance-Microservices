@@ -193,6 +193,18 @@ axiosInstance.interceptors.response.use(
     }
 
     switch (response.status) {
+      case 400: {
+        const data = response.data;
+        const msg =
+          (typeof data === 'string' && data) ||
+          data?.error ||
+          (data?.errors ? Object.values(data.errors).flat().join('; ') : null) ||
+          data?.title ||
+          data?.message ||
+          'Некорректные входные данные.';
+        message.error(msg);
+        break;
+      }
       case 403:
         message.error('Недостаточно прав для выполнения операции.');
         break;

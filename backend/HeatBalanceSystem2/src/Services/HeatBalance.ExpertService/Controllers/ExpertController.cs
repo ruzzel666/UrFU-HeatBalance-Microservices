@@ -62,6 +62,10 @@ public sealed class ExpertController : ControllerBase
     [Authorize(Policy = AuthPolicies.ExpertRead)]
     public async Task<ActionResult<ExpertEvaluateResponse>> Evaluate([FromBody] ExpertEvaluateRequest request, CancellationToken ct)
     {
+        var validationError = ValidateEvaluateRequest(request);
+        if (validationError is not null)
+            return BadRequest(new { error = validationError });
+
         var result = await _engine.EvaluateAsync(request, ct);
         return Ok(result);
     }
@@ -73,6 +77,10 @@ public sealed class ExpertController : ControllerBase
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(userId))
             return Unauthorized();
+
+        var validationError = ValidateEvaluateRequest(request);
+        if (validationError is not null)
+            return BadRequest(new { error = validationError });
 
         var userName = User.FindFirstValue("name") ?? User.FindFirstValue(ClaimTypes.Email) ?? userId;
         var result = await _engine.EvaluateAsync(request, ct);
@@ -105,6 +113,18 @@ public sealed class ExpertController : ControllerBase
             Inputs = request,
             Result = result
         });
+    }
+
+    private static string? ValidateEvaluateRequest(ExpertEvaluateRequest? req)
+    {
+        if (req is null) return "Тело запроса обязательно.";
+        if (!string.IsNullOrEmpty(req.UnitName) && req.UnitName.Trim().Length > 256)
+            return "Наименование установки (unitName) не может превышать 256 символов.";
+        if (!double.IsFinite(req.W1Start) || !double.IsFinite(req.W2End) ||
+            !double.IsFinite(req.T2Exhaust) || !double.IsFinite(req.Alpha) ||
+            !double.IsFinite(req.DeltaAlpha) || !double.IsFinite(req.MaterialTempStart))
+            return "Все числовые параметры должны быть конечными числами (NaN и Infinity недопустимы).";
+        return null;
     }
 
     [HttpGet("consultations")]

@@ -23,7 +23,6 @@ var app = builder.Build();
 
 app.UseHeatBalanceApiDefaults();
 
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy", service = "Analytics" }));
 app.MapGet("/", () => Results.Ok(new { service = "analytics" }));
 
 app.Run();

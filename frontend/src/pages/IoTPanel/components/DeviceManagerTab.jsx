@@ -112,14 +112,14 @@ export default function DeviceManagerTab({
             cancelText="Отмена"
             okButtonProps={{ danger: true }}
           >
-            <Tooltip title="Удалить устройство">
-              <Button
-                type="primary"
-                danger
-                size="small"
-                icon={<DeleteOutlined />}
-              />
-            </Tooltip>
+            <Button
+              type="primary"
+              danger
+              size="small"
+              icon={<DeleteOutlined />}
+              title="Удалить устройство"
+              aria-label="Удалить устройство"
+            />
           </Popconfirm>
         </Space>
       ),

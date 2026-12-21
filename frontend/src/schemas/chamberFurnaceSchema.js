@@ -60,7 +60,7 @@ export const chamberFurnaceSchema = Object.freeze({
         {
           name: 'dryMaterialMass',
           label: 'Масса сухого материала',
-          dimension: 'massFlow',
+          dimension: 'mass',
           unit: 'кг',
           symbol: 'G с.м',
           min: 0.1,
@@ -74,7 +74,7 @@ export const chamberFurnaceSchema = Object.freeze({
           unit: '%',
           symbol: 'W₁нач',
           min: 0,
-          max: 100,
+          max: 99.9,
           step: 0.1,
           required: true,
         },
@@ -84,7 +84,7 @@ export const chamberFurnaceSchema = Object.freeze({
           unit: '%',
           symbol: 'W₂кон',
           min: 0,
-          max: 100,
+          max: 99.9,
           step: 0.1,
           required: true,
           validate: (value, getFieldValue) => {
@@ -114,7 +114,7 @@ export const chamberFurnaceSchema = Object.freeze({
       icon: 'FireOutlined',
       description: 'Параметры сжигания топлива: коэффициент расхода воздуха, температуры, рециркуляция.',
       fields: [
-        { name: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха', unit: '', symbol: 'α', min: 0.1, max: 10, step: 0.01, required: true },
+        { name: 'airFlowCoefficient', label: 'Коэффициент расхода воздуха', unit: '', symbol: 'α', min: 0.5, max: 10, step: 0.01, required: true },
         { name: 'cartAndFurnaceMass', label: 'Масса выносной топки и тележки', dimension: 'mass', unit: 'кг', symbol: 'Мтоп+тел', min: 0, max: 100000, step: 10, required: true },
         { name: 'airTemperature', label: 'Температура воздуха', dimension: 'temperature', unit: '°С', symbol: 'tвозд', min: -50, max: 100, required: true },
         { name: 'recirculateTemp', label: 'Температура рециркулята в конце сушки', dimension: 'temperature', unit: '°С', symbol: 'tрец', min: 0, max: 1000, required: true },

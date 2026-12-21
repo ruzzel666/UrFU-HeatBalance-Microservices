@@ -1,5 +1,6 @@
 <template>
   <!-- Монтирование логики Pan & Zoom для крупных схем документации -->
+  <span class="mpz-anchor" hidden aria-hidden="true"></span>
 </template>
 
 <script setup>

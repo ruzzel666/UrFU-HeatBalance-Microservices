@@ -81,10 +81,14 @@ public sealed class AnalyticsEngine
         _logger = logger;
     }
 
-    public async Task<List<CalculationDataRecord>> FetchAllRecordsAsync(string userToken, string? userId = null, CancellationToken ct = default)
+    public async Task<List<CalculationDataRecord>> FetchAllRecordsAsync(string userToken, string? userId = null, bool forceRefresh = false, CancellationToken ct = default)
     {
         var cacheKey = $"analytics_records_{userId ?? "all"}";
-        if (_cache.TryGetValue<List<CalculationDataRecord>>(cacheKey, out var cachedRecords) && cachedRecords != null)
+        if (forceRefresh)
+        {
+            _cache.Remove(cacheKey);
+        }
+        else if (_cache.TryGetValue<List<CalculationDataRecord>>(cacheKey, out var cachedRecords) && cachedRecords != null)
         {
             return cachedRecords;
         }
@@ -208,11 +212,17 @@ public sealed class AnalyticsEngine
         }
 
         var sorted = records.OrderBy(r => r.Timestamp).ToList();
-        _cache.Set(cacheKey, sorted, new MemoryCacheEntryOptions
+        bool allDownstreamOk = _runServiceClient.LastFetchSucceeded
+                               && _datasetServiceClient.LastFetchSucceeded
+                               && _ioTServiceClient.LastFetchSucceeded;
+        if (allDownstreamOk)
         {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(90),
-            SlidingExpiration = TimeSpan.FromSeconds(30)
-        });
+            _cache.Set(cacheKey, sorted, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(90),
+                SlidingExpiration = TimeSpan.FromSeconds(30)
+            });
+        }
         return sorted;
     }
 
@@ -250,6 +260,8 @@ public sealed class AnalyticsEngine
             return new EfficiencyTrendDto(new List<EfficiencyPointDto>(), "stable", 0, 0);
         }
 
+        windowSize = System.Math.Clamp(windowSize, 1, 365);
+
         var points = new List<EfficiencyPointDto>();
         for (int i = 0; i < records.Count; i++)
         {
@@ -280,8 +292,8 @@ public sealed class AnalyticsEngine
         var anomalies = new List<AnomalyDto>();
         if (records.Count == 0) return anomalies;
 
-        // Group records by Parameter key across inputs
-        var paramValues = new Dictionary<string, List<(CalculationDataRecord record, double value)>>();
+        // Group records by (CalculationType, Parameter key) so scope=all never mixes incompatible furnace types
+        var paramValues = new Dictionary<(int CalcType, string Key), List<(CalculationDataRecord record, double value)>>();
 
         foreach (var rec in records)
         {
@@ -292,12 +304,13 @@ public sealed class AnalyticsEngine
                 {
                     foreach (var prop in obj)
                     {
-                        if (prop.Value is JsonValue val && val.TryGetValue<double>(out var dVal))
+                        if (prop.Value is JsonValue val && val.TryGetValue<double>(out var dVal) && double.IsFinite(dVal))
                         {
-                            if (!paramValues.ContainsKey(prop.Key))
-                                paramValues[prop.Key] = new List<(CalculationDataRecord, double)>();
+                            var compositeKey = (rec.CalculationType, prop.Key);
+                            if (!paramValues.ContainsKey(compositeKey))
+                                paramValues[compositeKey] = new List<(CalculationDataRecord, double)>();
 
-                            paramValues[prop.Key].Add((rec, dVal));
+                            paramValues[compositeKey].Add((rec, dVal));
                         }
                     }
                 }
@@ -305,13 +318,15 @@ public sealed class AnalyticsEngine
             catch { }
         }
 
-        foreach (var (key, list) in paramValues)
+        foreach (var ((_, key), list) in paramValues)
         {
-            if (list.Count < 3) continue;
+            // Sample stdDev with N >= 5 ensures |z| >= 2.0 is mathematically reachable
+            if (list.Count < 5) continue;
 
             var vals = list.Select(x => x.value).ToList();
             var mean = vals.Average();
-            var stdDev = System.Math.Sqrt(vals.Select(v => System.Math.Pow(v - mean, 2)).Average());
+            var variance = vals.Sum(v => System.Math.Pow(v - mean, 2)) / (vals.Count - 1);
+            var stdDev = System.Math.Sqrt(variance);
 
             if (stdDev < 1e-6) continue;
 
@@ -341,21 +356,29 @@ public sealed class AnalyticsEngine
 
     public DegradationForecastDto GetDegradationForecast(List<CalculationDataRecord> records, double threshold = 15.0)
     {
+        if (!double.IsFinite(threshold)) threshold = 15.0;
+
         if (records.Count < 2)
         {
             var currentAvg = records.Count > 0 ? records.Average(r => r.Efficiency) : 0;
-            return new DegradationForecastDto(0, System.Math.Round(currentAvg, 2), null, threshold, "low");
+            var singleRisk = records.Count > 0 && currentAvg <= threshold ? "critical" : "low";
+            return new DegradationForecastDto(0, System.Math.Round(currentAvg, 2), null, threshold, singleRisk);
         }
 
         var slope = CalculateSlope(records);
         var currentAvgEff = System.Math.Round(records.Average(r => r.Efficiency), 2);
+        var lastRecord = records.Last();
 
         DateTimeOffset? estimatedDate = null;
         string riskLevel = "low";
 
-        if (slope < 0)
+        if (lastRecord.Efficiency <= threshold)
         {
-            var lastRecord = records.Last();
+            estimatedDate = lastRecord.Timestamp;
+            riskLevel = "critical";
+        }
+        else if (slope < 0)
+        {
             var daysRemaining = (threshold - lastRecord.Efficiency) / slope;
             if (daysRemaining > 0 && daysRemaining < 365)
             {
@@ -378,8 +401,10 @@ public sealed class AnalyticsEngine
         var recommendations = new List<RecommendationDto>();
         if (records.Count == 0) return recommendations;
 
-        var bestRecord = records.OrderByDescending(r => r.Efficiency).First();
         var lastRecord = records.Last();
+        var sameTypeRecords = records.Where(r => r.CalculationType == lastRecord.CalculationType).ToList();
+        if (sameTypeRecords.Count < 2) return recommendations;
+        var bestRecord = sameTypeRecords.OrderByDescending(r => r.Efficiency).First();
 
         if (bestRecord.Id == lastRecord.Id) return recommendations;
 

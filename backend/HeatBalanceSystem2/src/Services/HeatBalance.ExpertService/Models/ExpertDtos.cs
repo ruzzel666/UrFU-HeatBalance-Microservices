@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace HeatBalance.ExpertService.Models;
 
 public sealed class ExpertEvaluateRequest
 {
+    [MaxLength(256)]
     public string UnitName { get; set; } = "Камерная сушильная печь СБК-Рециркул";
     public string FurnaceKey { get; set; } = "chamber"; // chamber | conveyor | electric | drum
     public string EnergyCarrier { get; set; } = "Природный газ";

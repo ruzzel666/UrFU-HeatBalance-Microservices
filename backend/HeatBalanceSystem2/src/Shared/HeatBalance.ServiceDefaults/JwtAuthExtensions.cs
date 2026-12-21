@@ -66,6 +66,7 @@ public static class JwtAuthExtensions
 
     public static IServiceCollection AddHeatBalanceApiDefaults(this IServiceCollection services)
     {
+        services.AddHeatBalanceDataProtection();
         services.AddControllers();
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen();

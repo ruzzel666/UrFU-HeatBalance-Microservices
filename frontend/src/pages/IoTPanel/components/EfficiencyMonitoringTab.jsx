@@ -158,9 +158,9 @@ export default function EfficiencyMonitoringTab({
           <Card
             size="small"
             style={{
-              background: 'rgba(15, 23, 42, 0.4)',
+              background: 'var(--bg-card, var(--ant-color-bg-container))',
               borderRadius: 8,
-              borderColor: 'rgba(255,255,255,0.08)',
+              borderColor: 'var(--border-color, rgba(148, 163, 184, 0.25))',
             }}
           >
             <Statistic
@@ -176,9 +176,9 @@ export default function EfficiencyMonitoringTab({
           <Card
             size="small"
             style={{
-              background: 'rgba(15, 23, 42, 0.4)',
+              background: 'var(--bg-card, var(--ant-color-bg-container))',
               borderRadius: 8,
-              borderColor: 'rgba(255,255,255,0.08)',
+              borderColor: 'var(--border-color, rgba(148, 163, 184, 0.25))',
             }}
           >
             <Statistic
@@ -193,9 +193,9 @@ export default function EfficiencyMonitoringTab({
           <Card
             size="small"
             style={{
-              background: 'rgba(15, 23, 42, 0.4)',
+              background: 'var(--bg-card, var(--ant-color-bg-container))',
               borderRadius: 8,
-              borderColor: 'rgba(255,255,255,0.08)',
+              borderColor: 'var(--border-color, rgba(148, 163, 184, 0.25))',
             }}
           >
             <Statistic
@@ -209,9 +209,9 @@ export default function EfficiencyMonitoringTab({
           <Card
             size="small"
             style={{
-              background: 'rgba(15, 23, 42, 0.4)',
+              background: 'var(--bg-card, var(--ant-color-bg-container))',
               borderRadius: 8,
-              borderColor: 'rgba(255,255,255,0.08)',
+              borderColor: 'var(--border-color, rgba(148, 163, 184, 0.25))',
             }}
           >
             <Statistic
@@ -227,11 +227,11 @@ export default function EfficiencyMonitoringTab({
       {chartLogs.length === 0 ? (
         <Card
           style={{
-            background: 'rgba(15, 23, 42, 0.3)',
+            background: 'var(--bg-card, var(--ant-color-bg-container))',
             textAlign: 'center',
             padding: '30px 0',
             borderRadius: 8,
-            borderColor: 'rgba(255,255,255,0.08)',
+            borderColor: 'var(--border-color, rgba(148, 163, 184, 0.25))',
           }}
         >
           <Empty
@@ -271,13 +271,13 @@ export default function EfficiencyMonitoringTab({
                     y1={yPos}
                     x2={chartWidth - padRight}
                     y2={yPos}
-                    stroke="rgba(255,255,255,0.06)"
+                    stroke="var(--border-color, rgba(148, 163, 184, 0.25))"
                     strokeDasharray="3 3"
                   />
                   <text
                     x={padLeft - 8}
                     y={yPos + 4}
-                    fill="rgba(255,255,255,0.45)"
+                    fill="var(--text-secondary, #64748b)"
                     fontSize="10"
                     textAnchor="end"
                   >

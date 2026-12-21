@@ -83,7 +83,7 @@ export default function GroupModal({
           label="Название группы / установки"
           rules={[{ required: true, message: 'Введите название группы!' }]}
         >
-          <Input placeholder="Например, Комплекс сушки и обжига печи №1" />
+          <Input maxLength={200} placeholder="Например, Комплекс сушки и обжига печи №1" />
         </Form.Item>
 
         <Form.Item

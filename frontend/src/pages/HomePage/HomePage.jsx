@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Typography, Card, Row, Col, Tag, Space, Table, Button, message, Tooltip, Input, Select, Modal } from 'antd';
+import { Typography, Card, Row, Col, Tag, Space, Table, Button, message, Tooltip, Input, Select, Modal, Popconfirm } from 'antd';
 import {
   FireOutlined,
   ExperimentOutlined,
@@ -405,17 +405,24 @@ export default function HomePage() {
                 aria-label="Изменить параметры"
               />
             </Tooltip>
-            <Tooltip title="Удалить расчёт" placement="top">
+            <Popconfirm
+              title="Удалить расчёт?"
+              description="Это действие нельзя отменить."
+              onConfirm={() => handleDelete(record.id)}
+              okText="Удалить"
+              cancelText="Отмена"
+              okButtonProps={{ danger: true }}
+            >
               <Button
                 type="primary"
                 danger
                 ghost
                 icon={<DeleteOutlined />}
-                onClick={() => handleDelete(record.id)}
                 className="variant-action-btn"
+                title="Удалить расчёт"
                 aria-label="Удалить расчёт"
               />
-            </Tooltip>
+            </Popconfirm>
           </Space>
         ),
       },

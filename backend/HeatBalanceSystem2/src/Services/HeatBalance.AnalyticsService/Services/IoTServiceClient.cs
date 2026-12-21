@@ -76,13 +76,17 @@ public sealed class IoTServiceClient
         _logger = logger;
     }
 
+    public bool LastFetchSucceeded { get; private set; } = true;
+
     public async Task<List<IoTGroupDto>> GetGroupsAsync(string userToken, CancellationToken ct = default)
     {
+        LastFetchSucceeded = false;
         var baseUrl = _configuration["Services:IoTService"] ?? _configuration["Services:IoT"] ?? "http://localhost:5400";
         var client = CreateClient(userToken);
         try
         {
             var res = await client.GetFromJsonAsync<List<IoTGroupDto>>($"{baseUrl.TrimEnd('/')}/api/v1/iot/groups", ct);
+            LastFetchSucceeded = true;
             return res ?? new List<IoTGroupDto>();
         }
         catch (Exception ex)
@@ -119,6 +123,7 @@ public sealed class IoTServiceClient
         }
         catch (Exception ex)
         {
+            LastFetchSucceeded = false;
             _logger.LogWarning(ex, "Failed to fetch IoT devices");
             return new List<IoTDeviceDto>();
         }

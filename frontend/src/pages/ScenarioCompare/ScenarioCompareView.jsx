@@ -27,8 +27,43 @@ import {
 import { useDatasetsQuery } from '../../hooks/useDatasetsQuery';
 import { calculateCommon, DryerUnitType } from '../../workers/calculateCommon';
 import { adaptFormToCommonInput } from '../../workers/formToCommonAdapter';
+import { calculateConveyor } from '../../api/conveyorApi';
+import { calculateChamberFurnace } from '../../api/chamberFurnaceApi';
+import { calculateElectric } from '../../api/electricApi';
+import { calculateDrumDryer } from '../../api/drumDryerApi';
 import ProvenanceTooltip from '../../components/Provenance/ProvenanceTooltip';
 import './ScenarioCompareView.css';
+
+function normalizeServerResult(raw) {
+  if (!raw) return null;
+  const rawItems = raw.heatBalanceNoRecirculation?.items || raw.components || [];
+  const items = rawItems.map((item) => ({
+    name: item.label || item.name || item.key || 'Статья',
+    valueKJPerHour: Number(item.valueKJ ?? item.valueKJPerHour ?? item.value ?? 0),
+    percentage: Number(item.percentage ?? item.percent ?? 0),
+  }));
+  const eff = typeof raw.efficiency === 'number'
+    ? raw.efficiency
+    : (typeof raw.summary?.efficiency?.value === 'number' ? raw.summary.efficiency.value / 100.0 : 0);
+
+  return {
+    totalInputKJPerHour: Number(raw.totalInputKJPerHour ?? raw.heatBalanceNoRecirculation?.totalHeat?.value ?? 0),
+    usefulHeatKJPerHour: Number(raw.usefulHeatKJPerHour ?? 0),
+    lossesKJPerHour: Number(raw.lossesKJPerHour ?? 0),
+    unaccountedKJPerHour: Number(raw.unaccountedKJPerHour ?? 0),
+    efficiency: eff,
+    heatBalanceNoRecirculation: { items },
+  };
+}
+
+async function calculateScenarioOnServer(scenario, parsedInput) {
+  const type = Number(scenario.calculationType);
+  if (type === DryerUnitType.ConveyorKiln) return normalizeServerResult(await calculateConveyor(parsedInput));
+  if (type === DryerUnitType.ChamberKiln) return normalizeServerResult(await calculateChamberFurnace(parsedInput));
+  if (type === DryerUnitType.ElectricKiln) return normalizeServerResult(await calculateElectric(parsedInput));
+  if (type === DryerUnitType.DrumDryer) return normalizeServerResult(await calculateDrumDryer(parsedInput));
+  return null;
+}
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -92,21 +127,23 @@ export default function ScenarioCompareView() {
 
   const [scenarioAId, setScenarioAId] = useState(null);
   const [scenarioBId, setScenarioBId] = useState(null);
+  const [serverResultsMap, setServerResultsMap] = useState({});
 
   // Load datasets from TanStack Query with preset fallback
   const { data: remoteData, isLoading: loadingQuery, refetch: fetchDatasets } = useDatasetsQuery();
 
   useEffect(() => {
+    if (loadingQuery) return;
     const list = Array.isArray(remoteData) && remoteData.length > 0 ? remoteData : DEFAULT_PRESET_SCENARIOS;
     setDatasets(list);
     if (list.length >= 2) {
-      setScenarioAId((prev) => prev || list[0].id);
-      setScenarioBId((prev) => prev || list[1].id);
+      setScenarioAId((prev) => (prev && list.some((d) => String(d.id) === String(prev)) ? prev : list[0].id));
+      setScenarioBId((prev) => (prev && list.some((d) => String(d.id) === String(prev)) ? prev : list[1].id));
     } else if (list.length === 1) {
-      setScenarioAId((prev) => prev || list[0].id);
-      setScenarioBId((prev) => prev || list[0].id);
+      setScenarioAId((prev) => (prev && list.some((d) => String(d.id) === String(prev)) ? prev : list[0].id));
+      setScenarioBId((prev) => (prev && list.some((d) => String(d.id) === String(prev)) ? prev : list[0].id));
     }
-  }, [remoteData]);
+  }, [remoteData, loadingQuery]);
 
   const scenarioA = useMemo(
     () => datasets.find((d) => String(d.id) === String(scenarioAId)) || null,
@@ -118,7 +155,47 @@ export default function ScenarioCompareView() {
     [datasets, scenarioBId]
   );
 
-  // Compute calculation results for Scenario A and Scenario B
+  // Fetch authoritative server calculations for non-preset scenarios
+  useEffect(() => {
+    let cancelled = false;
+    const targets = [scenarioA, scenarioB].filter(
+      (s) => s && !String(s.id).startsWith('preset-') && !serverResultsMap[String(s.id)]
+    );
+    if (targets.length === 0) return;
+
+    const loadServerResults = async () => {
+      setLoading(true);
+      try {
+        const entries = await Promise.all(
+          targets.map(async (s) => {
+            try {
+              const parsed = typeof s.inputJson === 'string' ? JSON.parse(s.inputJson) : (s.inputJson || {});
+              const res = await calculateScenarioOnServer(s, parsed);
+              return [String(s.id), res];
+            } catch {
+              return [String(s.id), null];
+            }
+          })
+        );
+        if (!cancelled) {
+          setServerResultsMap((prev) => {
+            const next = { ...prev };
+            entries.forEach(([id, res]) => {
+              if (res) next[id] = res;
+            });
+            return next;
+          });
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadServerResults();
+    return () => { cancelled = true; };
+  }, [scenarioA, scenarioB, serverResultsMap]);
+
+  // Compute calculation results for Scenario A and Scenario B (preferring authoritative server results)
   const calculationData = useMemo(() => {
     if (!scenarioA || !scenarioB) return null;
 
@@ -152,8 +229,8 @@ export default function ScenarioCompareView() {
       parsedInputB
     );
 
-    const resultA = calculateCommon(commonInputA);
-    const resultB = calculateCommon(commonInputB);
+    const resultA = serverResultsMap[String(scenarioA.id)] || calculateCommon(commonInputA);
+    const resultB = serverResultsMap[String(scenarioB.id)] || calculateCommon(commonInputB);
 
     return {
       parsedInputA,
@@ -163,7 +240,7 @@ export default function ScenarioCompareView() {
       resultA,
       resultB,
     };
-  }, [scenarioA, scenarioB]);
+  }, [scenarioA, scenarioB, serverResultsMap]);
 
   // Swap Scenarios A and B
   const handleSwap = () => {

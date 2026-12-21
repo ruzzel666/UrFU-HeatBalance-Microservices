@@ -221,9 +221,30 @@ export const getStatusTag = (status) => {
   }
 };
 
-export const copyToClipboard = (text, label) => {
-  navigator.clipboard.writeText(text);
-  message.success(`${label} скопирован в буфер обмена!`);
+export const copyToClipboard = async (text, label) => {
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      message.success(`${label} скопирован в буфер обмена!`);
+      return true;
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (ok) {
+      message.success(`${label} скопирован в буфер обмена!`);
+      return true;
+    }
+    throw new Error('Copy command failed');
+  } catch {
+    message.error(`Не удалось скопировать ${label.toLowerCase()}. Скопируйте вручную.`);
+    return false;
+  }
 };
 
 export const parseResultSummary = (resultJson) => {

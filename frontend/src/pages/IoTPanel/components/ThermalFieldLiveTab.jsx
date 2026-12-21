@@ -153,8 +153,8 @@ export default function ThermalFieldLiveTab({
       {/* Sub-header with furnace layout info and statistics */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.45)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          background: 'var(--bg-card, var(--ant-color-bg-container))',
+          border: '1px solid var(--border-color, rgba(148, 163, 184, 0.25))',
           borderRadius: 10,
           padding: '12px 16px',
           marginBottom: 20,

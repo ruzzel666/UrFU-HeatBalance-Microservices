@@ -1,9 +1,17 @@
 name: urfu-heatbalance-microservices
 
+x-dotnet-healthcheck: &dotnet-healthcheck
+  test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
+  interval: 20s
+  timeout: 5s
+  retries: 5
+  start_period: 25s
+
 services:
   postgres:
     image: postgres:15-alpine
     container_name: heatbalance-db
+    mem_limit: 768m
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
@@ -21,6 +29,7 @@ services:
   postgres-backup:
     image: postgres:15-alpine
     container_name: heatbalance-db-backup
+    mem_limit: 128m
     environment:
       - POSTGRES_HOST=postgres
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
@@ -49,6 +58,8 @@ services:
   redis:
     image: redis:7-alpine
     container_name: heatbalance-redis
+    mem_limit: 320m
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -62,6 +73,7 @@ services:
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: heatbalance-rabbitmq
+    mem_limit: 512m
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     ports:
@@ -78,9 +90,16 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     container_name: heatbalance-mailpit
+    mem_limit: 128m
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     restart: unless-stopped
 
   auth:
@@ -89,7 +108,9 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Auth/HeatBalance.Auth/Dockerfile
     container_name: heatbalance-auth
+    mem_limit: 384m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Database__Provider=Postgres
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_auth;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - Services__Auth=http://auth:8080
@@ -116,8 +137,10 @@ services:
       - Clients__RunService__Secret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
     volumes:
       - auth_data:/app/App_Data
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5001:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       postgres:
         condition: service_healthy
@@ -131,14 +154,19 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.DatasetService/Dockerfile
     container_name: heatbalance-dataset
+    mem_limit: 256m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Database__Provider=Postgres
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_datasets;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - Auth__Authority=http://auth:8080
       - ConnectionStrings__Redis=redis:6379
       - MessageBroker__Host=rabbitmq
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5100:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       postgres:
         condition: service_healthy
@@ -156,7 +184,9 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Gateway/HeatBalance.Gateway/Dockerfile
     container_name: heatbalance-gateway
+    mem_limit: 256m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - ReverseProxy__Clusters__auth__Destinations__d1__Address=http://auth:8080
       - ReverseProxy__Clusters__datasets__Destinations__d1__Address=http://dataset:8080
       - ReverseProxy__Clusters__runs__Destinations__d1__Address=http://run-service:8080
@@ -168,6 +198,9 @@ services:
       - ReverseProxy__Clusters__iot__Destinations__d1__Address=http://iot:8080
       - ReverseProxy__Clusters__analytics__Destinations__d1__Address=http://analytics:8080
       - ReverseProxy__Clusters__expert__Destinations__d1__Address=http://expert:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
+    healthcheck: *dotnet-healthcheck
     depends_on:
       - auth
       - dataset
@@ -179,10 +212,15 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ConveyorKilnService/Dockerfile
     container_name: heatbalance-conveyor
+    mem_limit: 256m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Auth__Authority=http://auth:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5101:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       - auth
     restart: unless-stopped
@@ -193,10 +231,15 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ChamberKilnService/Dockerfile
     container_name: heatbalance-chamber
+    mem_limit: 256m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Auth__Authority=http://auth:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5102:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       - auth
     restart: unless-stopped
@@ -207,10 +250,15 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ElectricKilnService/Dockerfile
     container_name: heatbalance-electric
+    mem_limit: 256m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Auth__Authority=http://auth:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5103:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       - auth
     restart: unless-stopped
@@ -221,10 +269,15 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.DrumDryerService/Dockerfile
     container_name: heatbalance-drum
+    mem_limit: 256m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Auth__Authority=http://auth:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5104:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       - auth
     restart: unless-stopped
@@ -235,7 +288,9 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.RunService/Dockerfile
     container_name: heatbalance-run
+    mem_limit: 320m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Auth__Authority=http://auth:8080
       - MessageBroker__Host=rabbitmq
       - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
@@ -248,6 +303,8 @@ services:
       - "127.0.0.1:5200:8080"
     volumes:
       - run_data:/app/App_Data
+      - dataprotection_keys:/app/dataprotection-keys
+    healthcheck: *dotnet-healthcheck
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -261,13 +318,18 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ReportService/Dockerfile
     container_name: heatbalance-report
+    mem_limit: 384m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Auth__Authority=http://auth:8080
       - Services__Runs=http://run-service:8080
       - Services__RunService=http://run-service:8080
       - Services__Dataset=http://dataset:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5300:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       - auth
     restart: unless-stopped
@@ -278,7 +340,9 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.IoTService/Dockerfile
     container_name: heatbalance-iot
+    mem_limit: 320m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Database__Provider=Postgres
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_iot;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - Auth__Authority=http://auth:8080
@@ -291,8 +355,11 @@ services:
       - Services__Furnaces__chamber=http://chamber:8080
       - Services__Furnaces__electric=http://electric:8080
       - Services__Furnaces__drum=http://drum:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5400:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       postgres:
         condition: service_healthy
@@ -310,15 +377,20 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.AnalyticsService/Dockerfile
     container_name: heatbalance-analytics
+    mem_limit: 320m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Services__Auth=http://auth:8080
       - Services__RunService=http://run-service:8080
       - Services__IoTService=http://iot:8080
       - Services__DatasetService=http://dataset:8080
       - Auth__Authority=http://auth:8080
       - Auth__RunServiceSecret=${RUN_SERVICE_SECRET:?RUN_SERVICE_SECRET must be set in .env}
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5007:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       - auth
       - run-service
@@ -331,12 +403,17 @@ services:
       context: ./backend/HeatBalanceSystem2
       dockerfile: src/Services/HeatBalance.ExpertService/Dockerfile
     container_name: heatbalance-expert
+    mem_limit: 256m
     environment:
+      - DATA_PROTECTION_KEYS_PATH=/app/dataprotection-keys
       - Database__Provider=Postgres
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=heat_balance_expert;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - Auth__Authority=http://auth:8080
+    volumes:
+      - dataprotection_keys:/app/dataprotection-keys
     ports:
       - "127.0.0.1:5500:8080"
+    healthcheck: *dotnet-healthcheck
     depends_on:
       postgres:
         condition: service_healthy
@@ -350,6 +427,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: heatbalance-frontend
+    mem_limit: 128m
     depends_on:
       - gateway
     restart: unless-stopped
@@ -360,11 +438,13 @@ services:
       context: ./docs
       dockerfile: Dockerfile
     container_name: heatbalance-docs
+    mem_limit: 128m
     restart: unless-stopped
 
   nginx:
     image: nginx:alpine
     container_name: heatbalance-nginx
+    mem_limit: 128m
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -373,6 +453,12 @@ services:
     volumes:
       - ${NGINX_CONF_PATH:-./nginx/nginx.conf}:/etc/nginx/nginx.conf:ro
       - ${NGINX_SSL_PATH:-./nginx/ssl}:/etc/nginx/ssl:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     depends_on:
       - frontend
       - docs
@@ -384,3 +470,4 @@ volumes:
   rabbitmq_data:
   auth_data:
   run_data:
+  dataprotection_keys:

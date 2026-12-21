@@ -263,7 +263,7 @@ export default function ExpertSystemPage() {
     if (inputs.energyCarrier !== 'Электрообогрев' && inputs.energyCarrier !== 'Парокалориферный нагрев' && inputs.alpha < 1.05) {
       list.push({ type: 'warning', text: 'D03 (Узел 902): Коэффициент расхода воздуха α < 1.05 — риск химического недожога Q3.' });
     }
-    if (inputs.deltaAlpha >= 0.85) {
+    if (inputs.energyCarrier !== 'Электрообогрев' && inputs.energyCarrier !== 'Парокалориферный нагрев' && inputs.deltaAlpha >= 0.85) {
       list.push({ type: 'error', text: 'D04 (Узел 903): Доля рециркуляции Δα >= 0.85 — возможен срыв факела в топке.' });
     }
     const isFrozen = (inputs.feedstockState || '').startsWith('Мёрзлое');
@@ -299,6 +299,7 @@ export default function ExpertSystemPage() {
               <Text strong>Наименование печи / установки:</Text>
               <Input
                 size="large"
+                maxLength={256}
                 style={{ marginTop: 6 }}
                 value={inputs.unitName}
                 onChange={(e) => setInputs((p) => ({ ...p, unitName: e.target.value }))}
@@ -956,6 +957,7 @@ export default function ExpertSystemPage() {
             columns={historyColumns}
             dataSource={history}
             pagination={{ pageSize: 10 }}
+            scroll={{ x: 'max-content' }}
           />
         </Card>
       )}

@@ -38,7 +38,7 @@ export default function SystemConfigTab() {
   const [healthResults, setHealthResults] = useState(null);
   const [storageStats, setStorageStats] = useState({ bytes: 0, keys: 0 });
 
-  const { resetUnitsToDefaults } = useUnits();
+  const { resetToDefaults } = useUnits();
   const { setThemeName } = useTheme();
 
   const updateStorageStats = useCallback(() => {
@@ -213,7 +213,7 @@ export default function SystemConfigTab() {
       cancelText: 'Отмена',
       okType: 'danger',
       onOk: () => {
-        resetUnitsToDefaults();
+        resetToDefaults();
         setThemeName('light');
         setUseMocks(false);
         setUseMocksState(false);

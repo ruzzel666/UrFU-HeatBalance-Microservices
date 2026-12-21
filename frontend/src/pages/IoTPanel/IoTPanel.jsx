@@ -182,6 +182,21 @@ export default function IoTPanel() {
     }
   }, [activeTab, monitoringType, groups, devices]);
 
+const extractErrorMessage = (e) => {
+  const data = e?.response?.data;
+  if (typeof data === 'string' && data.trim()) return data;
+  if (data && typeof data === 'object') {
+    if (typeof data.error === 'string' && data.error.trim()) return data.error;
+    if (typeof data.errorMessage === 'string' && data.errorMessage.trim()) return data.errorMessage;
+    if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    if (typeof data.title === 'string' && data.title.trim()) return data.title;
+    if (data.errors && typeof data.errors === 'object') {
+      return Object.values(data.errors).flat().join('; ');
+    }
+  }
+  return e?.message || 'Неизвестная ошибка';
+};
+
   // Load Monitoring Data
   const fetchMonitoringData = useCallback(async (type, targetId) => {
     if (!targetId) {
@@ -192,6 +207,7 @@ export default function IoTPanel() {
     try {
       if (type === 'group') {
         const history = await getGroupHistory(targetId);
+        const targetGroup = groups.find((g) => g.id === targetId);
         const mapped = (history || []).map((h) => {
           const effPct =
             h.efficiency != null
@@ -202,27 +218,35 @@ export default function IoTPanel() {
           return {
             id: h.id,
             timestamp: h.timestamp,
-            targetName: h.groupName,
+            targetName: h.groupName || targetGroup?.name || 'Группа устройств',
             status: h.status,
             efficiencyValue: effPct,
             resultJson: h.resultJson,
-            inputJson: h.inputJson,
-            calculationType: h.calculationType,
+            inputJson: h.mergedPayloadJson || h.inputJson,
+            calculationType: h.calculationType ?? targetGroup?.calculationType,
           };
         });
         setMonitoringLogs(mapped);
       } else {
         const logs = await getTelemetryLogs(targetId);
+        const targetDevice = devices.find((d) => d.id === targetId);
         const mapped = (logs || []).map((l) => {
           let eff = null;
-          if (l.resultSummaryJson) {
+          if (l.efficiency != null) {
+            eff = l.efficiency <= 1.0 ? l.efficiency * 100 : l.efficiency;
+          }
+          const rawResult = l.resultJson || l.resultSummaryJson;
+          if (eff == null && rawResult) {
             try {
-              const res = JSON.parse(l.resultSummaryJson);
-              eff =
+              const res = JSON.parse(rawResult);
+              const parsedEff =
                 res?.summary?.efficiency?.value ??
                 res?.summary?.thermalEfficiency?.value ??
                 res?.efficiency ??
                 null;
+              if (parsedEff != null) {
+                eff = parsedEff <= 1.0 ? parsedEff * 100 : parsedEff;
+              }
             } catch {
               // ignore
             }
@@ -230,12 +254,12 @@ export default function IoTPanel() {
           return {
             id: l.id,
             timestamp: l.timestamp,
-            targetName: l.deviceName,
+            targetName: l.deviceName || targetDevice?.name || 'Датчик',
             status: l.status,
             efficiencyValue: eff,
-            resultJson: l.resultSummaryJson,
+            resultJson: rawResult,
             inputJson: l.payloadJson,
-            calculationType: l.calculationType,
+            calculationType: l.calculationType ?? targetDevice?.calculationType,
           };
         });
         setMonitoringLogs(mapped);
@@ -246,7 +270,7 @@ export default function IoTPanel() {
     } finally {
       setMonitoringLoading(false);
     }
-  }, []);
+  }, [devices, groups]);
 
   useEffect(() => {
     if (activeTab === 'monitoring' && selectedMonitoringTargetId) {
@@ -277,12 +301,12 @@ export default function IoTPanel() {
     const boundDevices = currentThermalGroup
       ? devices.filter((d) => (currentThermalGroup.deviceIds || []).includes(d.id))
       : [];
-    const sensors = mapDevicesToSensors(currentThermalLayout, boundDevices);
+    const sensors = mapDevicesToSensors(currentThermalCalcType, boundDevices);
     setLiveSensors(sensors);
     if (sensors.length > 0 && !activeSensorId) {
       setActiveSensorId(sensors[0].id);
     }
-  }, [currentThermalLayout, currentThermalGroup, devices, activeSensorId]);
+  }, [currentThermalCalcType, currentThermalGroup, devices, activeSensorId]);
 
   // Live Micro-fluctuation timer for SCADA stream
   useEffect(() => {
@@ -304,7 +328,7 @@ export default function IoTPanel() {
       loadDevices();
     } catch (e) {
       console.error(e);
-      message.error('Ошибка при регистрации устройства: ' + (e.response?.data || e.message));
+      message.error('Ошибка при регистрации устройства: ' + extractErrorMessage(e));
     } finally {
       setIsSubmittingDevice(false);
     }
@@ -322,7 +346,7 @@ export default function IoTPanel() {
       loadDevices();
     } catch (e) {
       console.error(e);
-      message.error('Ошибка при обновлении устройства: ' + (e.response?.data || e.message));
+      message.error('Ошибка при обновлении устройства: ' + extractErrorMessage(e));
     } finally {
       setIsEditingDevice(false);
     }
@@ -335,7 +359,7 @@ export default function IoTPanel() {
       loadDevices();
     } catch (e) {
       console.error(e);
-      message.error('Ошибка при удалении устройства: ' + (e.response?.data || e.message));
+      message.error('Ошибка при удалении устройства: ' + extractErrorMessage(e));
     }
   };
 
@@ -350,7 +374,7 @@ export default function IoTPanel() {
       loadGroups();
     } catch (e) {
       console.error(e);
-      message.error('Ошибка при создании группы: ' + (e.response?.data || e.message));
+      message.error('Ошибка при создании группы: ' + extractErrorMessage(e));
     } finally {
       setIsSubmittingGroup(false);
     }
@@ -368,7 +392,7 @@ export default function IoTPanel() {
       loadGroups();
     } catch (e) {
       console.error(e);
-      message.error('Ошибка при обновлении группы: ' + (e.response?.data || e.message));
+      message.error('Ошибка при обновлении группы: ' + extractErrorMessage(e));
     } finally {
       setIsEditingGroup(false);
     }
@@ -381,7 +405,7 @@ export default function IoTPanel() {
       loadGroups();
     } catch (e) {
       console.error(e);
-      message.error('Ошибка при удалении группы: ' + (e.response?.data || e.message));
+      message.error('Ошибка при удалении группы: ' + extractErrorMessage(e));
     }
   };
 
@@ -400,7 +424,7 @@ export default function IoTPanel() {
       loadGroups();
     } catch (e) {
       console.error(e);
-      message.error('Ошибка при выполнении расчёта группы: ' + (e.response?.data || e.message));
+      message.error('Ошибка при выполнении расчёта группы: ' + extractErrorMessage(e));
     } finally {
       setCalculatingGroupId(null);
     }
@@ -453,7 +477,7 @@ export default function IoTPanel() {
     } catch (e) {
       if (!e.errorFields) {
         console.error(e);
-        message.error('Ошибка при отправке телеметрии: ' + (e.response?.data || e.message));
+        message.error('Ошибка при отправке телеметрии: ' + extractErrorMessage(e));
       }
     } finally {
       setIsSending(false);

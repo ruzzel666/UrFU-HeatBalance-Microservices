@@ -59,6 +59,10 @@ public sealed class DevicesController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest("Device name is required.");
 
+        var trimmedName = request.Name.Trim();
+        if (trimmedName.Length > 200)
+            return BadRequest("Device name cannot exceed 200 characters.");
+
         if (request.DatasetId == Guid.Empty)
             return BadRequest("Dataset ID is required.");
 
@@ -76,7 +80,7 @@ public sealed class DevicesController : ControllerBase
         {
             Id = Guid.NewGuid(),
             OwnerId = userId,
-            Name = request.Name,
+            Name = trimmedName,
             CalculationType = request.CalculationType,
             DatasetId = request.DatasetId,
             SensorType = request.SensorType,
@@ -105,7 +109,12 @@ public sealed class DevicesController : ControllerBase
         }
 
         if (!string.IsNullOrWhiteSpace(request.Name))
-            device.Name = request.Name;
+        {
+            var trimmedName = request.Name.Trim();
+            if (trimmedName.Length > 200)
+                return BadRequest("Device name cannot exceed 200 characters.");
+            device.Name = trimmedName;
+        }
 
         if (request.DatasetId != Guid.Empty && request.DatasetId != device.DatasetId)
         {
@@ -176,6 +185,7 @@ public sealed class DevicesController : ControllerBase
 
 public sealed class CreateDeviceRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
     public string Name { get; set; } = string.Empty;
     public CalculationType CalculationType { get; set; }
     public Guid DatasetId { get; set; }
@@ -184,6 +194,7 @@ public sealed class CreateDeviceRequest
 
 public sealed class UpdateDeviceRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
     public string? Name { get; set; }
     public Guid DatasetId { get; set; }
     public int? SensorType { get; set; }

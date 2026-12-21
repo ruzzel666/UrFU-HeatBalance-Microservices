@@ -53,7 +53,8 @@ onBeforeUnmount(() => {
     </button>
 
     <!-- Модальное окно чейнджлога -->
-    <Teleport to="body">
+    <ClientOnly>
+      <Teleport to="body">
       <Transition name="cl-fade">
         <div
           v-if="isOpen"
@@ -136,5 +137,6 @@ onBeforeUnmount(() => {
         </div>
       </Transition>
     </Teleport>
+    </ClientOnly>
   </div>
 </template>
